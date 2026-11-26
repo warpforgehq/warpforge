@@ -15,6 +15,7 @@ import MemoryPage from "./pages/Memory";
 import NotificationsPage from "./pages/Notifications";
 import SpacesPage from "./pages/Spaces";
 import TasksPage from "./pages/Tasks";
+import VoicePage from "./pages/Voice";
 
 const PAGES: Record<SettingsPage, () => React.ReactElement> = {
   appearance: AppearancePage,
@@ -24,6 +25,7 @@ const PAGES: Record<SettingsPage, () => React.ReactElement> = {
   spaces: SpacesPage,
   tasks: TasksPage,
   memory: MemoryPage,
+  voice: VoicePage,
   advanced: AdvancedPage,
 };
 
