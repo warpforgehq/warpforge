@@ -84,6 +84,16 @@ const index = {
     ["linear", "Linear", "issue tracker integration API key teams connect"],
     ["github", "GitHub", "issue tracker integration personal access token connect"],
   ],
+  voice: [
+    ["speech-model", "Speech model", "dictation voice whisper download model transcribe offline"],
+    [
+      "dictation-language",
+      "Dictation language",
+      "voice speech ukrainian russian english auto-detect",
+    ],
+    ["custom-words", "Custom words", "dictation vocabulary names terms spelling"],
+    ["dictation-microphone", "Microphone", "voice input device audio dictation"],
+  ],
   memory: [["embedding-mode", "Embedding mode", "memory search keywords fts hybrid fastembed"]],
   advanced: [
     ["backlog-storage", "Backlog storage", "sqlite yaml files"],
