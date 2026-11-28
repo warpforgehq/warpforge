@@ -34,7 +34,7 @@ function message(error: unknown): string {
 }
 
 export function dictationCanFinish(phase: DictationPhase): boolean {
-  return phase.kind === "starting" || phase.kind === "recording";
+  return phase.kind === "starting" || phase.kind === "recording" || phase.kind === "transcribing";
 }
 
 interface Recording {
@@ -97,11 +97,15 @@ export function useDictation(
         hints: [project, branch].filter((hint): hint is string => !!hint),
       });
       if (!recording.cancelled) {
-        if (text.trim()) latest.current.onTranscript(text, recording.send);
-        else toast.info("No speech was heard.");
+        const heardSpeech = Boolean(text.trim());
+        if (heardSpeech || recording.send) latest.current.onTranscript(text, recording.send);
+        if (!heardSpeech) toast.info("No speech was heard.");
       }
     } catch (error) {
-      if (!recording.cancelled) toast.error(message(error));
+      if (!recording.cancelled) {
+        const detail = message(error);
+        toast.error(recording.send ? `Draft kept. Dictation failed. ${detail}` : detail);
+      }
     }
     clear(recording);
   }, [clear, setPhase]);
