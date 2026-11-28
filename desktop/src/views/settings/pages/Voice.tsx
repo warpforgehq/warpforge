@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
+  DEFAULT_DICTATION_MODEL,
   dictation,
   DICTATION_LANGUAGES,
   type DictationModel,
@@ -21,7 +22,7 @@ import {
   SettingsSection,
   Toggle,
 } from "../primitives";
-import { LanguageDetectorNotice, NewDefaultModelNotice } from "./VoiceModelNotices";
+import { LanguageDetectorNotice } from "./VoiceModelNotices";
 import { SpokenLanguages, VoiceVocabulary } from "./VoiceRecognition";
 
 const MODELS_KEY = ["dictation", "models"];
@@ -154,7 +155,6 @@ export default function VoicePage() {
         </SettingsSection>
       )}
       <SettingsSection id="speech-model" title="Speech model">
-        <NewDefaultModelNotice {...notices} />
         {speechModels.map((model) => {
           const active = model.installed && model.id === activeModel;
           return (
@@ -164,6 +164,9 @@ export default function VoicePage() {
               meta={
                 <>
                   <SettingsBadge>{formatBytes(model.sizeBytes)}</SettingsBadge>
+                  {model.id === DEFAULT_DICTATION_MODEL && (
+                    <SettingsBadge>Recommended</SettingsBadge>
+                  )}
                   {active && <SettingsBadge>In use</SettingsBadge>}
                 </>
               }
