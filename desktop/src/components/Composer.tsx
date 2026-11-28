@@ -120,6 +120,7 @@ export const Composer = forwardRef<
     const [contexts, setContexts] = useState<ContextChip[]>([]);
     const [sending, setSending] = useState(false);
     const [stopping, setStopping] = useState(false);
+    const rootRef = useRef<HTMLDivElement>(null);
     const textRef = useRef<HTMLTextAreaElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const sendActionRef = useRef<(dictatedDraft?: string) => void>(() => {});
@@ -164,7 +165,7 @@ export const Composer = forwardRef<
       voice,
       onDictationPendingChange,
     );
-    useDictationShortcut(dictation, voiceEnabled && !disabled && !sending);
+    useDictationShortcut(dictation, voiceEnabled && !disabled && !sending, rootRef);
     const cancelDictation = dictation.cancel;
     useLayoutEffect(() => {
       if (!voiceEnabled || disabled) void cancelDictation("navigation");
@@ -375,7 +376,11 @@ export const Composer = forwardRef<
     const action =
       onCancel && !hasSubmission && !dictationPending && !dictationBusy ? "stop" : "send";
     return (
-      <div className={cn("relative", compact ? "p-1.5" : "p-2", className)} {...drop.handlers}>
+      <div
+        ref={rootRef}
+        className={cn("relative", compact ? "p-1.5" : "p-2", className)}
+        {...drop.handlers}
+      >
         {mentionOpen && (
           <FileMentionMenu
             files={mentionMatches}
