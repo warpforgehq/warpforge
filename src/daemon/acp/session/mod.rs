@@ -124,6 +124,9 @@ pub(crate) fn spawn_acp_session(
 ) -> anyhow::Result<AcpHandle> {
     let run_id = NEXT_RUN_ID.fetch_add(1, Ordering::Relaxed);
     let mut child_command = Command::new("sh");
+    let inherits_path =
+        !env.set.contains_key("PATH") && !env.remove.iter().any(|key| key == "PATH");
+    crate::runtime_path::apply(&mut child_command);
     child_command
         .args(["-c", &command])
         .current_dir(&cwd)
@@ -138,7 +141,11 @@ pub(crate) fn spawn_acp_session(
         .kill_on_drop(true);
     #[cfg(unix)]
     child_command.process_group(0);
-    let mut child = child_command.spawn()?;
+    let mut child = child_command.spawn().inspect_err(|error| {
+        if inherits_path && error.kind() == std::io::ErrorKind::NotFound {
+            crate::runtime_path::refresh();
+        }
+    })?;
 
     let stdin = child.stdin.take().expect("piped stdin");
     let stdout = child.stdout.take().expect("piped stdout");
@@ -196,6 +203,12 @@ pub(crate) fn spawn_acp_session(
                     status: format!("wait failed: {error}"),
                 },
             };
+            if !stopping.load(Ordering::Acquire)
+                && inherits_path
+                && crate::runtime_path::command_missing(exit.code, &stderr)
+            {
+                crate::runtime_path::refresh();
+            }
             exit_tx.send_replace(ChildState::Exited(exit.clone()));
             if !stopping.load(Ordering::Acquire) {
                 reporter.report(child_exit_message(&command, &exit, &stderr));

@@ -25,13 +25,19 @@ enum FoundDaemon {
     /// Wait for it without a signal, then start a new one.
     AwaitExit,
     Replace,
+    ReplaceIncompatible,
+    ReportIncompatible,
     /// Started outside the app: leave it running and tell the user.
     Report,
 }
 
 fn found_daemon_action(probe: Probe, owner: DaemonOwner, pid_alive: bool) -> FoundDaemon {
     match (probe, pid_alive, owner) {
-        (Probe::Answered, _, _) => FoundDaemon::Reuse,
+        (Probe::Answered, _, _) | (Probe::Incompatible, _, DaemonOwner::External) => {
+            FoundDaemon::Reuse
+        }
+        (Probe::Incompatible, true, DaemonOwner::Desktop) => FoundDaemon::ReplaceIncompatible,
+        (Probe::Incompatible, false, DaemonOwner::Desktop) => FoundDaemon::ReportIncompatible,
         (_, false, _) => FoundDaemon::Spawn,
         (Probe::NotListening, true, _) => FoundDaemon::AwaitExit,
         (Probe::Silent, true, DaemonOwner::Desktop) => FoundDaemon::Replace,
@@ -73,9 +79,23 @@ pub(crate) fn start(app: &AppHandle, sidecar_log: &SidecarLog) -> DaemonProcess 
             );
             eprintln!("warpforge: {note}");
             sidecar_log.error(&note);
-            stop::stop_unresponsive(&found, UNRESPONSIVE_EXIT_TIMEOUT);
+            stop::stop_found(&found, UNRESPONSIVE_EXIT_TIMEOUT);
             spawn::spawn(app, sidecar_log)
         }
+        FoundDaemon::ReplaceIncompatible => {
+            let note = format!(
+                "daemon pid {} is incompatible with this app; shutting it down before starting a new one",
+                found.pid
+            );
+            sidecar_log.lifecycle(&note);
+            stop::stop_found(&found, SHUTDOWN_EXIT_TIMEOUT);
+            if stop::await_exit(found.pid, Some(&found), UNRESPONSIVE_EXIT_TIMEOUT) {
+                spawn::spawn(app, sidecar_log)
+            } else {
+                report_incompatible(found.pid, sidecar_log)
+            }
+        }
+        FoundDaemon::ReportIncompatible => report_incompatible(found.pid, sidecar_log),
         FoundDaemon::Report => {
             let reason = format!(
                 "The running daemon (pid {}) is not responding. It was started outside Warpforge, so it was left running: stop it, then relaunch Warpforge.",
@@ -91,6 +111,17 @@ pub(crate) fn start(app: &AppHandle, sidecar_log: &SidecarLog) -> DaemonProcess 
     }
 }
 
+fn report_incompatible(pid: u32, sidecar_log: &SidecarLog) -> DaemonProcess {
+    let reason = format!(
+        "Could not replace the incompatible daemon (pid {pid}). Stop it, then relaunch Warpforge."
+    );
+    sidecar_log.error(&reason);
+    DaemonProcess {
+        unusable: Some(reason),
+        ..DaemonProcess::new(None)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -103,6 +134,20 @@ mod tests {
             assert_eq!(
                 found_daemon_action(Probe::Answered, owner, true),
                 FoundDaemon::Reuse
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_verified_desktop_daemon_is_replaced_for_incompatibility() {
+        for (owner, alive, action) in [
+            (DaemonOwner::Desktop, true, FoundDaemon::ReplaceIncompatible),
+            (DaemonOwner::Desktop, false, FoundDaemon::ReportIncompatible),
+            (DaemonOwner::External, true, FoundDaemon::Reuse),
+        ] {
+            assert_eq!(
+                found_daemon_action(Probe::Incompatible, owner, alive),
+                action
             );
         }
     }

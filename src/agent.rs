@@ -139,6 +139,9 @@ impl AgentManager {
         let mut cmd = CommandBuilder::new("sh");
         cmd.args(["-c", command]);
         cmd.cwd(project_path);
+        if let Some(path) = crate::runtime_path::current() {
+            cmd.env("PATH", path);
+        }
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
 

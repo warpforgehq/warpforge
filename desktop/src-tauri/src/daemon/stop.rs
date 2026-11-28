@@ -68,7 +68,7 @@ fn request_stop(_pid: u32) {}
 /// SIGTERM, a bounded wait, then SIGKILL — each sent only while `found.pid`
 /// is still that daemon, so a pid recycled in the meantime is left alone.
 #[cfg(unix)]
-pub(super) fn stop_unresponsive(found: &DaemonEndpoint, timeout: Duration) {
+pub(super) fn stop_found(found: &DaemonEndpoint, timeout: Duration) {
     if !is_daemon_process(found.pid, Some(found)) {
         return;
     }
@@ -82,7 +82,7 @@ pub(super) fn stop_unresponsive(found: &DaemonEndpoint, timeout: Duration) {
 }
 
 #[cfg(not(unix))]
-pub(super) fn stop_unresponsive(_found: &DaemonEndpoint, _timeout: Duration) {}
+pub(super) fn stop_found(_found: &DaemonEndpoint, _timeout: Duration) {}
 
 /// Wait up to `timeout` for the daemon at `pid` to exit, sending nothing.
 /// @param pid the daemon's pid

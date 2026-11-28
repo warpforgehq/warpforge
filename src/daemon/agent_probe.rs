@@ -35,7 +35,26 @@ pub async fn probe_models(
     extra_env: &std::collections::HashMap<String, String>,
     remove_env: &[String],
 ) -> Result<Vec<wire::ConfigOption>> {
+    let (result, missing) = probe_models_once(acp_command, cwd, extra_env, remove_env).await;
+    let inherits_path =
+        !extra_env.contains_key("PATH") && !remove_env.iter().any(|key| key == "PATH");
+    if missing && inherits_path {
+        let _ = crate::runtime_path::refresh().await;
+        return probe_models_once(acp_command, cwd, extra_env, remove_env)
+            .await
+            .0;
+    }
+    result
+}
+
+async fn probe_models_once(
+    acp_command: &str,
+    cwd: &Path,
+    extra_env: &std::collections::HashMap<String, String>,
+    remove_env: &[String],
+) -> (Result<Vec<wire::ConfigOption>>, bool) {
     let mut cmd = Command::new("sh");
+    crate::runtime_path::apply(&mut cmd);
     cmd.args(["-c", acp_command])
         .current_dir(cwd)
         .stdin(Stdio::piped())
@@ -50,9 +69,15 @@ pub async fn probe_models(
     }
     #[cfg(unix)]
     cmd.process_group(0);
-    let mut child = cmd
-        .spawn()
-        .with_context(|| format!("spawning agent probe `{acp_command}`"))?;
+    let mut child = match cmd.spawn() {
+        Ok(child) => child,
+        Err(error) => {
+            let missing = error.kind() == std::io::ErrorKind::NotFound;
+            let result =
+                Err(error).with_context(|| format!("spawning agent probe `{acp_command}`"));
+            return (result, missing);
+        }
+    };
     let pgid = child.id();
     let mut stdin = child.stdin.take().expect("piped stdin");
     let stdout = child.stdout.take().expect("piped stdout");
@@ -113,15 +138,19 @@ pub async fn probe_models(
     })
     .await;
 
-    // Always kill the child regardless of outcome.
+    let exited = child.try_wait().ok().flatten();
+    // Always clean up the process group regardless of outcome.
     #[cfg(unix)]
     if let Some(pgid) = pgid {
         crate::signal::signal_group(pgid, libc::SIGKILL);
     }
     let _ = child.start_kill();
-    let _ = child.wait().await;
-
-    result.map_err(|_| anyhow!("ACP probe timed out after {}s", PROBE_TIMEOUT.as_secs()))?
+    let status = child.wait().await.ok().or(exited);
+    let missing = status.and_then(|status| status.code()) == Some(127);
+    let result = result
+        .map_err(|_| anyhow!("ACP probe timed out after {}s", PROBE_TIMEOUT.as_secs()))
+        .and_then(|result| result);
+    (result, missing)
 }
 
 /// Write one ndjson frame plus a trailing newline.

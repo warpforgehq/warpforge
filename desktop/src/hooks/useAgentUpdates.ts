@@ -10,12 +10,13 @@ import { useSyncExternalStore } from "react";
 
 import { daemon } from "@/daemon";
 import type { AgentConfig, DetectedAgent } from "@/protocol";
+import { agentUpdatesQueryKey } from "@/query";
 import { useAgentUpdateDismissal } from "@/store/agentUpdates";
 
 /** Twice a day — an agent release is worth noticing, not worth chasing. */
 export const AGENT_UPDATE_POLL_MS = 12 * 60 * 60 * 1000;
 
-export const agentUpdatesQueryKey = ["agents", "detect"] as const;
+export { agentUpdatesQueryKey };
 
 const getConnection = () => daemon.getState().connection;
 

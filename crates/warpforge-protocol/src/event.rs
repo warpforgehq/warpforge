@@ -17,6 +17,8 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "event", content = "data", rename_all = "camelCase")]
 pub enum Event {
+    #[serde(rename = "system.pathChanged")]
+    PathChanged { reason: Option<String> },
     /// Full state snapshot, sent as the reply-adjacent first event after
     /// `state.subscribe` and again after daemon-side recovery.
     #[serde(rename = "state.snapshot")]
@@ -292,6 +294,8 @@ pub enum Event {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path_degraded: Option<String>,
     pub projects: Vec<ProjectInfo>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub spaces: Vec<crate::Space>,

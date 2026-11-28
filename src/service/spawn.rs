@@ -145,6 +145,7 @@ impl ServiceManager {
         }
 
         let mut cmd = Command::new("sh");
+        crate::runtime_path::apply(&mut cmd);
         cmd.args(["-c", &resolved_command])
             .current_dir(project_path)
             .stdout(Stdio::piped())
@@ -177,7 +178,12 @@ impl ServiceManager {
             }
         }
 
-        let mut child = cmd.spawn()?;
+        let inherits_path = env.is_none_or(|env| !env.contains_key("PATH"));
+        let mut child = cmd.spawn().inspect_err(|error| {
+            if inherits_path && error.kind() == std::io::ErrorKind::NotFound {
+                crate::runtime_path::refresh();
+            }
+        })?;
         // Capture PGID right after spawn (== child PID when process_group(0) is used)
         #[cfg(unix)]
         let pgid: Option<u32> = child.id();
@@ -278,9 +284,11 @@ impl ServiceManager {
 
         // Stream stderr — also check readyPattern here since many dev servers
         // (bun, vite, etc.) write their "ready" message to stderr, not stdout.
-        if let Some(stderr) = stderr {
+        let missing_command = Arc::new(AtomicBool::new(false));
+        let stderr_task = stderr.map(|stderr| {
             let run = run.clone();
             let pattern = log_pattern.clone();
+            let missing_command = Arc::clone(&missing_command);
             tokio::spawn(async move {
                 let mut lines = BufReader::new(stderr).lines();
                 while let Ok(Some(line)) = lines.next_line().await {
@@ -290,6 +298,9 @@ impl ServiceManager {
                     {
                         run.report_running();
                     }
+                    if crate::runtime_path::command_missing(None, &line) {
+                        missing_command.store(true, Ordering::Relaxed);
+                    }
                     run.announce(&line);
                     let _ = run.tx.send(ServiceEvent::Log {
                         key: run.key.clone(),
@@ -297,8 +308,8 @@ impl ServiceManager {
                         line: format!("[err] {line}"),
                     });
                 }
-            });
-        }
+            })
+        });
 
         // Exit waiter — actually detects the process ending (previously a no-op,
         // so a crashed service showed "running" forever). Reports Stopped for an
@@ -319,6 +330,17 @@ impl ServiceManager {
                 } else {
                     ServiceStatus::Failed
                 };
+                if inherits_path && status == ServiceStatus::Failed {
+                    if let Some(task) = stderr_task {
+                        let _ =
+                            tokio::time::timeout(std::time::Duration::from_millis(100), task).await;
+                    }
+                    if crate::runtime_path::command_missing(exit_code, "")
+                        || missing_command.load(Ordering::Relaxed)
+                    {
+                        crate::runtime_path::refresh();
+                    }
+                }
                 let _ = tx.send(ServiceEvent::StatusChange {
                     key: k,
                     run_id: rid,

@@ -53,3 +53,5 @@ export function useProjectFilesQuery(project: string | null) {
     queryKey: ["projectFileList", project ?? "", "tracked"],
   });
 }
+
+export const agentUpdatesQueryKey = ["agents", "detect"] as const;

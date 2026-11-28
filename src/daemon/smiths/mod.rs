@@ -12,7 +12,7 @@ const META_SINCE: (u64, u64, u64) = (0, 91, 0);
 /// package version is at least [`META_SINCE`]. Blocks on the filesystem.
 /// @returns false when it cannot tell
 pub fn claude_adapter_reads_meta() -> bool {
-    let Some(path) = std::env::var_os("PATH") else {
+    let Some(path) = crate::runtime_path::current() else {
         return false;
     };
     std::env::split_paths(&path)

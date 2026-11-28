@@ -3,6 +3,7 @@ import { Suspense, lazy, useEffect } from "react";
 
 import AppHeader from "@/components/AppHeader";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { PathDegradedBanner } from "@/components/PathDegradedBanner";
 import { SplitLine } from "@/components/titlebar/SplitLine";
 import type { ConnectionState } from "@/daemon/types";
 import { useTaskKeepersSync } from "@/hooks/useTaskKeepers";
@@ -140,10 +141,15 @@ export function AppContent({
     />
   );
 
+  const pathWarning = connection === "connected" && (
+    <PathDegradedBanner reason={snapshot.pathDegraded} />
+  );
+
   if (settingsOpen) {
     return (
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {header}
+        {pathWarning}
         <Card>
           <ErrorBoundary>
             <Suspense fallback={<LoadingNote />}>
@@ -163,6 +169,7 @@ export function AppContent({
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       {header}
+      {pathWarning}
       {openTask && !composing && <SplitLine />}
       <Card>
         <main

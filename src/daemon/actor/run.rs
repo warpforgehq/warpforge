@@ -81,6 +81,7 @@ impl Daemon {
         // History is read from the store by the caller, then folded; the actor
         // holds no transcript in memory to fold here.
         wire::Snapshot {
+            path_degraded: crate::runtime_path::degraded_reason(),
             projects,
             spaces: self.load_spaces(),
             services,
@@ -153,6 +154,7 @@ impl Daemon {
         // first tick completes immediately; skip it so initial fetch is explicit via spawned task in Daemon::spawn
         limits_poll.tick().await;
 
+        let mut runtime_path = crate::runtime_path::subscribe();
         let shutdown_reply = loop {
             tokio::select! {
                 _ = limits_poll.tick() => {
@@ -186,6 +188,9 @@ impl Daemon {
                 Some(ev) = pf_rx.recv() => self.handle_pf_event(ev).await,
                 Some((task_id, update)) = acp_rx.recv() => self.handle_acp_update(task_id, update).await,
                 Some(check) = policy_rx.recv() => self.handle_policy_check(check).await,
+                Ok(()) = runtime_path.changed() => {
+                    self.emit(Event::PathChanged(runtime_path.borrow_and_update().degraded.clone()));
+                }
                 _ = config_poll.tick() => self.handle_config_changes().await,
             }
         };
@@ -202,6 +207,15 @@ impl Daemon {
         ))
         .await;
         self.agents.kill_all();
+        let stops = self
+            .sessions
+            .values()
+            .map(|session| session.cancel_and_wait());
+        for result in futures::future::join_all(stops).await {
+            if let Err(error) = result {
+                eprintln!("daemon shutdown: {error}");
+            }
+        }
         // Writes are applied on another thread, so exiting without draining the
         // queue drops the tail of every transcript written since the last
         // batch. Everything above can still enqueue, so flush last.

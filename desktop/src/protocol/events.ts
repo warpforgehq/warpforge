@@ -32,6 +32,7 @@ import type { SessionUpdate, TaskInfo } from "./tasks";
 
 export type DaemonEvent =
   | { event: "state.snapshot"; data: Snapshot }
+  | { event: "system.pathChanged"; data: { reason: string | null } }
   | { event: "project.added"; data: ProjectInfo }
   | { event: "project.removed"; data: { name: string } }
   | { event: "project.configChanged"; data: ProjectConfigState }
@@ -169,6 +170,7 @@ export type DaemonEvent =
 // ── State DTOs ──────────────────────────────────────────────────────────────
 
 export interface Snapshot {
+  pathDegraded?: string | null;
   projects: ProjectInfo[];
   spaces?: Space[];
   services: ServiceInfo[];
