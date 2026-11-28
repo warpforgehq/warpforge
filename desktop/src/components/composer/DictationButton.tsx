@@ -24,7 +24,7 @@ function LevelMeter({ level }: { level: number }) {
       {BARS.map(({ id, weight }) => (
         <span
           key={id}
-          className="w-[2px] rounded-full bg-destructive transition-[height] duration-75"
+          className="w-[2px] rounded-full bg-muted-foreground transition-[height] duration-75"
           style={{ height: `${Math.max(2, Math.round(12 * scaled * weight))}px` }}
         />
       ))}
@@ -47,7 +47,7 @@ export function DictationButton({
       <span
         role="status"
         aria-label="Recording"
-        className="flex items-center gap-1.5 rounded-md bg-destructive/10 px-1.5 py-0.5 text-destructive"
+        className="flex items-center gap-1.5 rounded-md bg-muted px-1.5 py-0.5"
       >
         <span className="size-1.5 animate-pulse rounded-full bg-destructive" aria-hidden />
         <LevelMeter level={phase.level} />
@@ -58,23 +58,12 @@ export function DictationButton({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-5 text-destructive [&_svg]:size-3"
-          title="Stop and insert text (⌘⇧D)"
+          className="size-5 [&_svg]:size-3"
+          title="Stop and insert (⏎ or ⌘⇧D) · Esc to cancel"
           aria-label="Stop dictation"
           onClick={() => void dictation.stop()}
         >
           <Square />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-5 [&_svg]:size-3"
-          title="Discard recording (Esc)"
-          aria-label="Cancel dictation"
-          onClick={() => void dictation.cancel()}
-        >
-          <X />
         </Button>
       </span>
     );
@@ -82,24 +71,13 @@ export function DictationButton({
 
   if (phase.kind === "transcribing" || phase.kind === "starting" || phase.kind === "cancelling") {
     return (
-      <span role="status" className="flex items-center gap-1">
+      <span
+        role="status"
+        title="Esc to cancel"
+        className="flex items-center gap-1.5 rounded-md bg-muted px-1.5 py-0.5"
+      >
         <Loader2 className="size-3 animate-spin" aria-hidden />
-        {phase.kind === "transcribing" && (
-          <>
-            Transcribing…
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-5 [&_svg]:size-3"
-              title="Cancel transcription (Esc)"
-              aria-label="Cancel dictation"
-              onClick={() => void dictation.cancel()}
-            >
-              <X />
-            </Button>
-          </>
-        )}
+        {phase.kind === "transcribing" && "Transcribing…"}
         {phase.kind === "cancelling" && "Cancelling…"}
       </span>
     );
