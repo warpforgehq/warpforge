@@ -20,12 +20,21 @@ pub const CATALOG: &[ModelEntry] = &[
     ModelEntry {
         id: "large-v3-turbo-q5_0",
         label: "Large v3 Turbo",
-        description: "Best accuracy for mixed-language speech. Recommended.",
+        description: "Fast and accurate on mixed-language speech. Recommended.",
         file: "ggml-large-v3-turbo-q5_0.bin",
         url:
             "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
         sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
         size: 574_041_195,
+    },
+    ModelEntry {
+        id: "large-v3-q5_0",
+        label: "Large v3",
+        description: "Full-size multilingual model. Takes longer to transcribe.",
+        file: "ggml-large-v3-q5_0.bin",
+        url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/fb5ed9369c26eaf08392504d8446da431e0fffb9/ggml-large-v3-q5_0.bin",
+        sha256: "d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1",
+        size: 1_081_140_203,
     },
     ModelEntry {
         id: "small-q5_1",
