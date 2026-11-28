@@ -30,7 +30,7 @@ function DownloadControl({
 }
 
 /**
- * Offers the language detector while the language is Auto-detect.
+ * Offers the language detector while the language is Auto.
  * @param props catalog models, download progress by id, and the download action
  * @returns the notice row, or null when it does not apply
  */
@@ -41,9 +41,9 @@ export function LanguageDetectorNotice({ models, progress, onDownload }: NoticeP
   return (
     <SettingsRow
       id="language-detector"
-      title="Language detection"
+      title="Language detector"
       meta={<SettingsBadge>{formatBytes(model.sizeBytes)}</SettingsBadge>}
-      description="Auto-detect works best with this small detector: it picks one of your languages at the start of each dictation. Without it the speech model guesses the language itself."
+      description="Improves Auto on short or mixed dictations."
       control={
         <DownloadControl model={model} progress={progress[model.id]} onDownload={onDownload} />
       }

@@ -3,15 +3,29 @@ import { toast } from "sonner";
 /** What a catalog model does: speech recognition, language ID or voice activity. */
 export type DictationModelRole = "asr" | "langid" | "vad";
 
+/** Benchmark results: word error rate in percent per language, and speed as a multiple of real time. */
+export interface DictationResults {
+  accuracy: Record<string, { error: number }>;
+  performance: { accelerated: number; cpu: number };
+}
+
 /** Speech model as listed by the desktop shell. */
 export interface DictationModel {
   id: string;
   label: string;
   description: string;
   role: DictationModelRole;
+  languages: string[];
   sizeBytes: number;
   installed: boolean;
   isDefault: boolean;
+  results: DictationResults | null;
+}
+
+/** A model file of an earlier release left in the models directory. */
+export interface LegacyModelFile {
+  name: string;
+  sizeBytes: number;
 }
 
 export interface DictationProgress {
@@ -75,6 +89,16 @@ export const DICTATION_LANGUAGES: { code: string; label: string }[] = [
   ).map(([code, label]) => ({ code, label })),
 ];
 
+/**
+ * A language's name in itself, e.g. "Українська" for `uk`.
+ * @param code language code
+ * @returns the native name, or the code when the platform has none
+ */
+export function nativeLanguageName(code: string): string {
+  const name = new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code;
+  return name.charAt(0).toLocaleUpperCase(code) + name.slice(1);
+}
+
 export function isDesktopShell(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
@@ -128,6 +152,8 @@ export const dictation = {
   cancel: (id: string) => call<void>("dictation_cancel", { id }),
   download: (id: string) => call<void>("dictation_download", { id }),
   deleteModel: (id: string) => call<void>("dictation_delete_model", { id }),
+  legacyModels: () => call<LegacyModelFile[]>("dictation_legacy_models"),
+  deleteLegacyModels: () => call<void>("dictation_delete_legacy_models"),
   onLevel: (handler: (level: DictationLevel) => void) => on("dictation:level", handler),
   onLimit: (handler: (id: string) => void) => on("dictation:limit", handler),
   onProgress: (handler: (progress: DictationProgress) => void) => on("dictation:progress", handler),

@@ -43,7 +43,11 @@ export const useVoice = create<VoiceState>()(
       legacyModel: false,
       setModel: (model) => set({ model }),
       setLanguages: (languages) => {
-        if (languages.length) set({ languages });
+        if (!languages.length) return;
+        set((state) => ({
+          languages,
+          language: languages.includes(state.language) ? state.language : "auto",
+        }));
       },
       setProjectWords: (project, words) =>
         set((state) => ({ projectWords: { ...state.projectWords, [project]: words } })),
@@ -52,7 +56,7 @@ export const useVoice = create<VoiceState>()(
       setDevice: (device) => set({ device }),
       setKeepRecording: (keepRecording) => set({ keepRecording }),
     }),
-    { name: "wf-voice", version: 2, migrate: migrateVoice },
+    { name: "wf-voice", version: 3, migrate: migrateVoice },
   ),
 );
 
@@ -60,12 +64,22 @@ export const useVoice = create<VoiceState>()(
  * Move settings of an earlier release to the current model catalog.
  * @param persisted the stored settings
  * @param version the version they were stored with
- * @returns settings whose model is in the current catalog
+ * @returns settings whose model is in the current catalog and whose fixed language is one
+ *   of the languages spoken
  */
 export function migrateVoice(persisted: unknown, version: number): VoiceState {
-  const state = (persisted ?? {}) as VoiceState;
+  let state = (persisted ?? {}) as VoiceState;
   if (version < 2 && LEGACY_DICTATION_MODELS.includes(state.model)) {
-    return { ...state, model: DEFAULT_DICTATION_MODEL, legacyModel: true };
+    state = { ...state, model: DEFAULT_DICTATION_MODEL, legacyModel: true };
+  }
+  const languages = state.languages ?? DEFAULT_DICTATION_LANGUAGES;
+  if (
+    version < 3 &&
+    state.language &&
+    state.language !== "auto" &&
+    !languages.includes(state.language)
+  ) {
+    state = { ...state, languages: [...languages, state.language] };
   }
   return state;
 }
