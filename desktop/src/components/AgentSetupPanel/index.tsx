@@ -1,12 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { SettingsListSkeleton } from "@/components/SettingsListSkeleton";
 import { Button } from "@/components/ui/button";
 import { daemon } from "@/daemon";
 import { DaemonRpcError } from "@/daemon/rpcError";
 import { agentUpdatesQueryKey } from "@/hooks/useAgentUpdates";
+import { useDaemonSelector } from "@/hooks/useDaemonSelector";
 import { configRole } from "@/lib/configRole";
 import type { AgentConfig, DetectedAgent } from "@/protocol";
 
@@ -49,9 +50,8 @@ function fromConfig(agent: AgentConfig): DetectedAgent {
 }
 
 export default function AgentSetupPanel({ detected, onSaved, modelLists }: Props) {
-  const state = useSyncExternalStore(daemon.subscribe, daemon.getState);
-  const configured = state.snapshot.agents;
-  const health = state.agentHealth ?? {};
+  const configured = useDaemonSelector((state) => state.snapshot.agents);
+  const health = useDaemonSelector((state) => state.agentHealth) ?? {};
   const queryClient = useQueryClient();
   // The app-wide agent poll already detects on connect; seeding from its cache
   // means Settings renders rows immediately instead of its detecting skeleton.

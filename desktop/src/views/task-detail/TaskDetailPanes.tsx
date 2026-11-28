@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { TaskPullRequestSurface } from "@/components/pullRequest/TaskPullRequestSurface";
@@ -6,7 +6,7 @@ import { TaskAccountMenu } from "@/components/TaskAccountMenu";
 import { Card } from "@/components/ui/card";
 import { Panel, PanelCollapseHint, PanelGroup, PanelSeparator } from "@/components/ui/panels";
 import { PaneWindowControls, SurfaceRail } from "@/components/workspace";
-import { daemon } from "@/daemon";
+import { useDaemonSelector } from "@/hooks/useDaemonSelector";
 import { saveFile } from "@/lib/saveFile";
 import { setTaskDiff, setTaskEditorView, setTaskFiles } from "@/lib/sessionStore";
 import { cn } from "@/lib/utils";
@@ -448,13 +448,14 @@ export function TaskDetailPanes({ task, onOpenTask, onOpenPush, detail }: Props)
 }
 
 function TaskAccountRing({ agentId }: { agentId: string }) {
-  const { snapshot } = useSyncExternalStore(daemon.subscribe, daemon.getState);
+  const agents = useDaemonSelector((state) => state.snapshot.agents);
+  const accounts = useDaemonSelector((state) => state.snapshot.accounts);
   return (
     <TaskAccountMenu
       variant="ring"
       agentId={agentId}
-      agents={snapshot.agents ?? []}
-      accounts={snapshot.accounts ?? []}
+      agents={agents ?? []}
+      accounts={accounts ?? []}
     />
   );
 }

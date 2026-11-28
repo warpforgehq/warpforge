@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { daemon } from "@/daemon";
+import { useDaemonSelector } from "@/hooks/useDaemonSelector";
 
 import {
   SegmentedControl,
@@ -15,9 +16,10 @@ import {
 
 export default function AdvancedPage() {
   const queryClient = useQueryClient();
-  const state = useSyncExternalStore(daemon.subscribe, daemon.getState);
+  const projects = useDaemonSelector((state) => state.snapshot.projects);
+  const agents = useDaemonSelector((state) => state.snapshot.agents);
   const [dreamProject, setDreamProject] = useState<string>("");
-  const effectiveDreamProject = dreamProject || state.snapshot.projects[0]?.name || "";
+  const effectiveDreamProject = dreamProject || projects[0]?.name || "";
 
   const backlogSettings = useQuery({
     queryKey: ["backlog", "settings"],
@@ -65,7 +67,7 @@ export default function AdvancedPage() {
                 className={settingsControl}
               >
                 <option value="">global</option>
-                {(state.snapshot.projects ?? []).map((p: any) => (
+                {(projects ?? []).map((p: any) => (
                   <option key={p.name} value={p.name}>
                     {p.name}
                   </option>
@@ -77,9 +79,8 @@ export default function AdvancedPage() {
                 variant="outline"
 
                 onClick={async () => {
-                  const pid = effectiveDreamProject || state.snapshot.projects[0]?.name || "global";
-                  const agent =
-                    (state.snapshot.agents ?? []).find((a) => a.enabled)?.id || "opencode";
+                  const pid = effectiveDreamProject || projects[0]?.name || "global";
+                  const agent = (agents ?? []).find((a) => a.enabled)?.id || "opencode";
                   toast.info("Dreaming…", { description: "Running LLM+heuristic sweep" });
                   const res: any = await (daemon as any).request("memory.dream", {
                     dry_run: false,
@@ -110,7 +111,7 @@ export default function AdvancedPage() {
                 variant="outline"
 
                 onClick={async () => {
-                  const pid = effectiveDreamProject || state.snapshot.projects[0]?.name || "global";
+                  const pid = effectiveDreamProject || projects[0]?.name || "global";
                   const res: any = await (daemon as any).request("memory.dream", {
                     dry_run: true,
                     project_id: pid,

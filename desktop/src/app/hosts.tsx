@@ -3,12 +3,14 @@ import { type ComponentProps, useEffect, useSyncExternalStore } from "react";
 
 import { LANGUAGE_SERVERS_QUERY_KEY } from "@/components/LanguageServersPanel";
 import Sidebar from "@/components/Sidebar";
+import { selectSidebarState } from "@/components/Sidebar/state";
 import { daemon } from "@/daemon";
 import {
   AGENT_UPDATE_POLL_MS,
   agentUpdatesQueryKey,
   useAgentUpdates,
 } from "@/hooks/useAgentUpdates";
+import { useDaemonSelector } from "@/hooks/useDaemonSelector";
 import { useChannelsSync, usePeerFeedSync } from "@/hooks/usePeerFeed";
 import { usePrAssistantLifecycle } from "@/hooks/usePrAssistantLifecycle";
 import { useSmithsSync } from "@/hooks/useSmiths";
@@ -24,7 +26,7 @@ export const getConnectionError = () => daemon.getState().connectionError;
 export const getPendingAgentSetup = () => daemon.getState().pendingAgentSetup;
 
 export function LiveSidebar(props: Omit<ComponentProps<typeof Sidebar>, "state">) {
-  const state = useSyncExternalStore(daemon.subscribe, daemon.getState);
+  const state = useDaemonSelector(selectSidebarState);
   return <Sidebar state={state} {...props} />;
 }
 

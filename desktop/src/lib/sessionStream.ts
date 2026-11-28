@@ -335,20 +335,33 @@ export function appendCoalescedUpdate(
   existing: SessionUpdate[],
   update: SessionUpdate,
 ): SessionUpdate[] {
-  const last = existing[existing.length - 1];
+  return appendCoalescedUpdates(existing, [update]);
+}
 
-  if (
-    (update.kind === "agent_text" || update.kind === "agent_thought") &&
-    last?.kind === update.kind
-  ) {
-    const merged = { ...last, text: truncateAgentText(last.text + update.text) };
-    const output = existing.slice();
-    output[output.length - 1] = merged;
-    return output;
-  }
-
+/** Fold a batch in arrival order, copying the existing transcript only once. */
+export function appendCoalescedUpdates(
+  existing: SessionUpdate[],
+  updates: SessionUpdate[],
+): SessionUpdate[] {
+  if (updates.length === 0) return existing;
   const output = existing.slice();
   const indexes = new Map<string, number>();
+  for (const update of updates) {
+    indexes.clear();
+    seedLiveToolIndexes(output, indexes, update);
+    appendCoalesced(output, indexes, update);
+    if (output.length > MAX_SESSION_UPDATES) {
+      output.splice(0, output.length - MAX_SESSION_UPDATES);
+    }
+  }
+  return output;
+}
+
+function seedLiveToolIndexes(
+  output: SessionUpdate[],
+  indexes: Map<string, number>,
+  update: SessionUpdate,
+): void {
   if (update.kind === "permission_request") {
     const gated = update.tool_call_id;
     for (let index = output.length - 1; index >= 0; index -= 1) {
@@ -381,14 +394,6 @@ export function appendCoalescedUpdate(
       }
     }
   }
-  appendCoalesced(output, indexes, update);
-  // At the cap, one push means one element to drop. Shift in place instead of
-  // slicing a second full copy just to trim it.
-  if (output.length > MAX_SESSION_UPDATES && output.length === existing.length + 1) {
-    output.shift();
-    return output;
-  }
-  return capSessionUpdates(output);
 }
 
 /**

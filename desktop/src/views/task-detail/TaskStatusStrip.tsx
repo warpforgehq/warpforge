@@ -1,7 +1,6 @@
 import { Loader2 } from "lucide-react";
-import { useSyncExternalStore } from "react";
 
-import { daemon } from "@/daemon";
+import { useDaemonSelector } from "@/hooks/useDaemonSelector";
 import { isChat } from "@/lib/taskKind";
 import type { TaskInfo } from "@/protocol";
 
@@ -36,10 +35,10 @@ export function TaskStatusStrip({
   onOpenCommit,
   onOpenPush,
 }: Props) {
-  const { snapshot } = useSyncExternalStore(daemon.subscribe, daemon.getState);
+  const agents = useDaemonSelector((state) => state.snapshot.agents);
   return (
     <div className="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground">
-      {task.advisor && <AdvisorIndicator advisor={task.advisor} agents={snapshot.agents ?? []} />}
+      {task.advisor && <AdvisorIndicator advisor={task.advisor} agents={agents ?? []} />}
       {repositoryOperation && (
         <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
           <Loader2 className="size-3 animate-spin" />

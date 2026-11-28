@@ -1,5 +1,5 @@
 import { Check, ChevronDown } from "lucide-react";
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { AgentLogo } from "@/components/AgentLogo";
@@ -18,6 +18,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useDaemonSelector } from "@/hooks/useDaemonSelector";
 import { agentDisplayName } from "@/lib/agentNames";
 import {
   buildHandoffSeed,
@@ -159,9 +160,10 @@ export function ContinueSessionDialog({
   targetFolder?: string;
   onOpenTask: (id: string) => void;
 }) {
-  const daemonState = useSyncExternalStore(daemon.subscribe, daemon.getState);
-  const agents = usePickerAgents(daemonState.snapshot.agents);
-  const accounts = daemonState.snapshot.accounts ?? [];
+  const configuredAgents = useDaemonSelector((state) => state.snapshot.agents);
+  const configuredAccounts = useDaemonSelector((state) => state.snapshot.accounts);
+  const agents = usePickerAgents(configuredAgents);
+  const accounts = configuredAccounts ?? [];
   const transcript = useMemo(
     () => renderTranscript(updates, throughIndex),
     [updates, throughIndex],

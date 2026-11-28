@@ -4,7 +4,6 @@ import { useEffect, useMemo, type DragEvent, type MouseEvent } from "react";
 import { SmithAvatar } from "@/components/SmithAvatar";
 import { useProjectContextMenu } from "@/components/spaces/projectMenu";
 import { TaskAgentMark } from "@/components/TaskSmith";
-import type { DaemonState } from "@/daemon";
 import { useContextMenu } from "@/hooks/useContextMenu";
 import { defaultSmithColor, smithColor } from "@/lib/smithColors";
 import { taskLabel } from "@/lib/taskLabel";
@@ -17,6 +16,7 @@ import { useUi } from "@/store/ui";
 import { SIDEBAR_STATE_META } from "./logic/stateMeta";
 import { resolveTaskState } from "./logic/taskState";
 import { RailButton } from "./RailButton";
+import type { SidebarRailState } from "./state";
 
 const PIN_DRAG_MIME = "application/x-warpforge-pin";
 
@@ -251,7 +251,7 @@ export function RailPins({
   onOpenTask,
   onNewTaskIn,
 }: {
-  state: DaemonState;
+  state: SidebarRailState;
   attentionIds: ReadonlySet<string>;
   nowSec: number;
   onOpenTask: (id: string) => void;

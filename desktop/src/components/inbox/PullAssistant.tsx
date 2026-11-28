@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { Bot, Loader2, MessageSquareCode, Sparkles } from "lucide-react";
-import { useSyncExternalStore } from "react";
 import * as React from "react";
 
 import { AgentLogo } from "@/components/AgentLogo";
@@ -8,6 +7,7 @@ import { ChatTranscript } from "@/components/ChatTranscript";
 import type { ComposerHandle } from "@/components/Composer";
 import { IntentButton, PickerMenu } from "@/components/inbox/PullAssistantControls";
 import { daemon } from "@/daemon";
+import { useDaemonSelector } from "@/hooks/useDaemonSelector";
 import { useTaskSessionUpdates } from "@/hooks/useTaskSessionUpdates";
 import { configRole } from "@/lib/configRole";
 import { usePickerAgents } from "@/lib/pickerPreferences";
@@ -31,15 +31,9 @@ export function PullAssistantLive({
   pr: PullRequestSummary;
   details: PullRequestDetails | null;
 }) {
-  const state = useSyncExternalStore(daemon.subscribe, daemon.getState);
-  return (
-    <PullAssistant
-      pr={pr}
-      details={details}
-      tasks={state.snapshot.tasks}
-      agents={state.snapshot.agents ?? []}
-    />
-  );
+  const tasks = useDaemonSelector((state) => state.snapshot.tasks);
+  const agents = useDaemonSelector((state) => state.snapshot.agents);
+  return <PullAssistant pr={pr} details={details} tasks={tasks} agents={agents ?? []} />;
 }
 
 /**

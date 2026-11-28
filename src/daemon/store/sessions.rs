@@ -56,7 +56,7 @@ impl Store {
         }
     }
 
-    /// First-seen timestamps of every streamed tool call, keyed by
+    /// First-seen timestamps of unfinished streamed tool calls, keyed by
     /// `(task_id, tool_call_id)`. Read once at daemon startup: the actor keeps
     /// only this small map rather than the full transcripts it was derived from.
     pub fn load_tool_call_starts(&self) -> Result<HashMap<(String, String), u64>> {
@@ -70,15 +70,22 @@ impl Store {
         for row in rows.filter_map(|r| r.ok()) {
             if let Ok(wire::SessionUpdate::ToolCall {
                 tool_call_id,
-                started_at: Some(started_at),
+                started_at,
+                status,
                 ..
             }) = serde_json::from_str::<wire::SessionUpdate>(&row.1)
             {
-                // First-seen wins. Later frames of the same tool call repeat the
-                // timestamp the daemon assigned, but a daemon restart mid-call
-                // can assign a new one — and this map exists precisely so a
-                // call's start time does not move under the user.
-                map.entry((row.0, tool_call_id)).or_insert(started_at);
+                let key = (row.0, tool_call_id);
+                match status {
+                    wire::ToolCallStatus::Pending | wire::ToolCallStatus::InProgress => {
+                        if let Some(started_at) = started_at {
+                            map.entry(key).or_insert(started_at);
+                        }
+                    }
+                    wire::ToolCallStatus::Completed | wire::ToolCallStatus::Failed => {
+                        map.remove(&key);
+                    }
+                }
             }
         }
         Ok(map)
@@ -163,5 +170,43 @@ impl Store {
             .filter_map(|r| r.ok())
             .collect();
         Ok(rows)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wire::ToolCallStatus::*;
+
+    #[test]
+    fn load_tool_call_starts_skips_finished_calls() {
+        let store = Store::open_at(std::path::Path::new(":memory:")).unwrap();
+        let save = |task: &str, status, started_at| {
+            store
+                .save_session_update(
+                    task,
+                    &wire::SessionUpdate::ToolCall {
+                        tool_call_id: "call".into(),
+                        title: "Read".into(),
+                        status,
+                        started_at,
+                        tool_kind: "read".into(),
+                        content: None,
+                    },
+                )
+                .unwrap();
+        };
+
+        save("finished", Pending, Some(10));
+        save("finished", Completed, None);
+        save("failed", InProgress, Some(20));
+        save("failed", Failed, Some(20));
+        save("live", Pending, Some(30));
+        save("live", InProgress, Some(40));
+
+        assert_eq!(
+            store.load_tool_call_starts().unwrap(),
+            HashMap::from([(("live".into(), "call".into()), 30)])
+        );
     }
 }

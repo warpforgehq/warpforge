@@ -1,6 +1,5 @@
 import { Check, ChevronDown, Loader2, type LucideIcon } from "lucide-react";
 import type * as React from "react";
-import { useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { daemon } from "@/daemon";
+import { useDaemonSelector } from "@/hooks/useDaemonSelector";
 import { findPrAssistantTask } from "@/lib/taskOrigin";
 import { cn } from "@/lib/utils";
 import type { PullRequestSummary } from "@/protocol";
@@ -72,8 +72,8 @@ export function PickerMenu({
  * a daemon subscription, not rendering the pull request.
  */
 export function AssistantThreadItem({ pr }: { pr: PullRequestSummary }) {
-  const state = useSyncExternalStore(daemon.subscribe, daemon.getState);
-  const task = findPrAssistantTask(state.snapshot.tasks, pr);
+  const tasks = useDaemonSelector((state) => state.snapshot.tasks);
+  const task = findPrAssistantTask(tasks, pr);
   const openTask = useUi((s) => s.openTask);
   return (
     <DropdownMenuItem

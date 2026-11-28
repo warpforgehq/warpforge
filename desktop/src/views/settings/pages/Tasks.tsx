@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { daemon } from "@/daemon";
+import { useDaemonSelector } from "@/hooks/useDaemonSelector";
 import { configRole } from "@/lib/configRole";
 import { usePickerAgents, usePickerOptions } from "@/lib/pickerPreferences";
 import type { HistorySettings } from "@/protocol";
@@ -31,7 +31,7 @@ function lifecycleSentence(settle: number, keep: number, remove: number): string
 
 export default function TasksPage() {
   const queryClient = useQueryClient();
-  const state = useSyncExternalStore(daemon.subscribe, daemon.getState);
+  const agents = useDaemonSelector((state) => state.snapshot.agents);
 
   const autoNameTasks = useUi((s) => s.autoNameTasks);
   const setAutoNameTasks = useUi((s) => s.setAutoNameTasks);
@@ -40,8 +40,8 @@ export default function TasksPage() {
   const textGenModel = useUi((s) => s.textGenModel);
   const setTextGenModel = useUi((s) => s.setTextGenModel);
 
-  const enabledAgents = usePickerAgents(state.snapshot.agents);
-  const configuredAgent = state.snapshot.agents?.find((agent) => agent.id === textGenAgentId);
+  const enabledAgents = usePickerAgents(agents);
+  const configuredAgent = agents?.find((agent) => agent.id === textGenAgentId);
   const modelOption = usePickerOptions(textGenAgentId, configuredAgent?.models).find(
     (o) => configRole(o) === "model",
   );
