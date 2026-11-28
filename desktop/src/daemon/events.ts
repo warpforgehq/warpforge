@@ -1,48 +1,12 @@
 import { applyKeeperEvent, normalizeKeeperState } from "../lib/keepers";
 import { forgetTask } from "../lib/sessionStore";
-import { appendCoalescedUpdate, coalesceUpdates } from "../lib/sessionStream";
-import { stampSessionHistoryStartTimes } from "../lib/sessionTiming";
-import type { DaemonEvent, SessionUpdate, TaskInfo } from "../protocol";
+import type { DaemonEvent, TaskInfo } from "../protocol";
 import { agentUpdatesQueryKey, queryClient } from "../query";
 import { base64ToBytes } from "./base64";
-import { DaemonStore } from "./store";
+import { DaemonSessionStream } from "./sessionStream";
 import { MAX_PORTFORWARD_LOGS, MAX_SERVICE_LOGS } from "./types";
 
-export class DaemonEvents extends DaemonStore {
-  protected appendUpdate(taskId: string, update: SessionUpdate) {
-    const updates = this.state.sessionUpdates[taskId] ?? [];
-    const stamped = this.stampSessionUpdate(taskId, update);
-    this.setState({
-      sessionUpdates: {
-        ...this.state.sessionUpdates,
-        [taskId]: appendCoalescedUpdate(updates, stamped),
-      },
-    });
-  }
-
-  private stampSessionUpdate(taskId: string, update: SessionUpdate): SessionUpdate {
-    if (update.kind !== "tool_call") return update;
-    const key = `${taskId}\0${update.tool_call_id}`;
-    const startedAt = update.started_at ?? this.toolCallStarts.get(key) ?? Date.now();
-    this.toolCallStarts.set(key, startedAt);
-    return update.started_at === startedAt ? update : { ...update, started_at: startedAt };
-  }
-
-  protected stampSessionHistories(histories: Record<string, SessionUpdate[]>) {
-    this.toolCallStarts.clear();
-    return Object.fromEntries(
-      Object.entries(histories).map(([taskId, updates]) => {
-        const stamped = stampSessionHistoryStartTimes(coalesceUpdates(updates));
-        for (const update of stamped) {
-          if (update.kind === "tool_call" && update.started_at !== undefined) {
-            this.toolCallStarts.set(`${taskId}\0${update.tool_call_id}`, update.started_at);
-          }
-        }
-        return [taskId, stamped];
-      }),
-    );
-  }
-
+export class DaemonEvents extends DaemonSessionStream {
   protected patchTask(id: string, fn: (t: TaskInfo) => TaskInfo) {
     const task = this.state.snapshot.tasks.find((t) => t.id === id);
     if (task) {
@@ -52,6 +16,10 @@ export class DaemonEvents extends DaemonStore {
 
   // ── event → state ──
   protected applyEvent(ev: DaemonEvent) {
+    // Permission notifications read the preceding tool row for context.
+    if (ev.event === "session.update" && ev.data.update.kind === "permission_request") {
+      this.flushSessionUpdates();
+    }
     this.eventListeners.forEach((listener) => listener(ev));
     const snap = this.state.snapshot;
     switch (ev.event) {
@@ -197,6 +165,7 @@ export class DaemonEvents extends DaemonStore {
       case "task.removed": {
         const prefix = `${ev.data.id}\0`;
         this.historyLoads.delete(ev.data.id);
+        this.discardSessionUpdates(ev.data.id);
         // A deleted task's workspace session must not linger for the 90-day
         // TTL; drop it (and its cache entry) as it leaves the snapshot.
         forgetTask(ev.data.id);
@@ -212,17 +181,8 @@ export class DaemonEvents extends DaemonStore {
         break;
       }
       case "session.update": {
-        // Keep the full semantic history, but fold sub-word text chunks and
-        // repeated tool lifecycle frames instead of retaining transport noise.
         const { task_id, update } = ev.data;
-        const existing = this.state.sessionUpdates[task_id] ?? [];
-        const stamped = this.stampSessionUpdate(task_id, update);
-        this.setState({
-          sessionUpdates: {
-            ...this.state.sessionUpdates,
-            [task_id]: appendCoalescedUpdate(existing, stamped),
-          },
-        });
+        this.queueSessionUpdate(task_id, update);
         break;
       }
       case "service.log": {

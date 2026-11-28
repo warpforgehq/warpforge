@@ -2,7 +2,7 @@ import { Bot, PanelLeftClose, PanelLeftOpen, Plus, Settings } from "lucide-react
 import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useRef, useState } from "react";
 
 import UpdateControl from "@/components/UpdateControl";
-import type { ConnectionState, DaemonState } from "@/daemon";
+import type { ConnectionState } from "@/daemon";
 import { cn } from "@/lib/utils";
 import { pinKey, usePins } from "@/store/pins";
 import { useUi, type SidebarMode } from "@/store/ui";
@@ -11,6 +11,7 @@ import { ConnectionDot } from "./ConnectionDot";
 import { SIDEBAR_BODY_ID, SIDEBAR_MODES, type RailSelection } from "./modes";
 import { RailButton, type RailBadge } from "./RailButton";
 import { RailPins } from "./RailPins";
+import type { SidebarRailState } from "./state";
 import { WarpforgeMark } from "./WarpforgeMark";
 
 /** Rail width: a 36px target with 10px either side. */
@@ -21,7 +22,7 @@ export interface RailProps {
   collapsed: boolean;
   /** False where the window is too narrow for the panel: no toggle. */
   canExpand: boolean;
-  state: DaemonState;
+  state: SidebarRailState;
   connection: ConnectionState;
   connectionError: string | null;
   agentUpdates: number;

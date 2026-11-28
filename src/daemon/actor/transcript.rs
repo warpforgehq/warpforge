@@ -122,7 +122,13 @@ impl ResumeReplayGuard {
     /// The replayable subset of `updates`, in order. `None` when there is
     /// nothing to de-duplicate (a session with no persisted history).
     pub(crate) fn from_updates(updates: &[wire::SessionUpdate]) -> Option<Self> {
-        let history = replayable_history(updates);
+        let mut history = replayable_history(updates);
+        // Tool timings are assigned by the daemon after replay detection.
+        for update in &mut history {
+            if let wire::SessionUpdate::ToolCall { started_at, .. } = update {
+                *started_at = None;
+            }
+        }
         (!history.is_empty()).then_some(Self { history })
     }
 

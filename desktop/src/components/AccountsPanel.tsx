@@ -1,5 +1,5 @@
 import { Check, Loader2, Plus, RefreshCcw, Trash2 } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 import { AccountQuotaStrip } from "@/components/AccountQuotaStrip";
 import { AgentLogo } from "@/components/AgentLogo";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { daemon } from "@/daemon";
 import { useAgentLimits } from "@/hooks/useAgentLimits";
 import { useAgentSpend } from "@/hooks/useAgentSpend";
+import { useDaemonSelector } from "@/hooks/useDaemonSelector";
 import {
   formatUsd,
   isSnapshotOutdated,
@@ -35,7 +36,8 @@ const ACCOUNT_AGENTS = ["claude", "codex"];
  * you might remove is the login whose numbers you are reading.
  */
 export default function AccountsPanel() {
-  const state = useSyncExternalStore(daemon.subscribe, daemon.getState);
+  const agents = useDaemonSelector((state) => state.snapshot.agents);
+  const configuredAccounts = useDaemonSelector((state) => state.snapshot.accounts);
   const { accounts: limits, refresh, error: limitsError } = useAgentLimits();
   const { agents: spend } = useAgentSpend();
 
@@ -44,8 +46,8 @@ export default function AccountsPanel() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const enabledAgents = (state.snapshot.agents ?? []).filter((a) => a.enabled);
-  const accounts = state.snapshot.accounts ?? [];
+  const enabledAgents = (agents ?? []).filter((a) => a.enabled);
+  const accounts = configuredAccounts ?? [];
   const limitsFor = new Map((limits ?? []).map((row) => [row.accountId, row]));
   const registered = new Set(accounts.map((a) => a.id));
 

@@ -1,5 +1,5 @@
 import { ArrowRightFromLine } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 import { ContinueSessionDialog } from "@/components/ContinueSessionDialog";
 import { ProjectBadge } from "@/components/Sidebar/ProjectBadge";
@@ -10,7 +10,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { daemon } from "@/daemon";
+import { useDaemonSelector } from "@/hooks/useDaemonSelector";
 import { useTaskSessionUpdates } from "@/hooks/useTaskSessionUpdates";
 import type { TaskInfo } from "@/protocol";
 import { useUi } from "@/store/ui";
@@ -22,7 +22,7 @@ import { useUi } from "@/store/ui";
  * @returns The project menu, and the dialog once a project is picked.
  */
 export function ContinueInProject({ task }: { task: TaskInfo }) {
-  const projects = useSyncExternalStore(daemon.subscribe, daemon.getState).snapshot.projects;
+  const projects = useDaemonSelector((state) => state.snapshot.projects);
   const updates = useTaskSessionUpdates(task.id);
   const openTask = useUi((s) => s.openTask);
   const [project, setProject] = useState<string | null>(null);

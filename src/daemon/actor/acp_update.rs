@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use warpforge_protocol as wire;
 
 use crate::daemon::acp::{AcpUpdate, TurnInitiator};
@@ -50,26 +52,17 @@ impl Daemon {
                 status,
                 kind,
                 content,
-            } => {
-                let key = (task_id.clone(), id.clone());
-                let started_at = *self.tool_call_starts.entry(key).or_insert_with(|| {
-                    std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_millis() as u64
-                });
-                self.emit_acp_session(
-                    &task_id,
-                    wire::SessionUpdate::ToolCall {
-                        tool_call_id: id,
-                        title,
-                        status: wireconv::tool_status(&status),
-                        started_at: Some(started_at),
-                        tool_kind: kind,
-                        content,
-                    },
-                )
-            }
+            } => self.emit_acp_session(
+                &task_id,
+                wire::SessionUpdate::ToolCall {
+                    tool_call_id: id,
+                    title,
+                    status: wireconv::tool_status(&status),
+                    started_at: None,
+                    tool_kind: kind,
+                    content,
+                },
+            ),
             AcpUpdate::Plan { entries } => {
                 self.emit_acp_session(&task_id, wire::SessionUpdate::Plan { entries })
             }
@@ -370,5 +363,73 @@ impl Daemon {
                 }
             }
         }
+    }
+    fn emit_acp_session(&mut self, task_id: &str, mut update: wire::SessionUpdate) {
+        if self.should_skip_resume_replay(task_id, &update) {
+            return;
+        }
+        if let wire::SessionUpdate::ToolCall {
+            tool_call_id,
+            started_at,
+            status,
+            ..
+        } = &mut update
+        {
+            *started_at = Some(tool_call_started_at(
+                &mut self.tool_call_starts,
+                (task_id.to_string(), tool_call_id.clone()),
+                *status,
+            ));
+        }
+        self.emit_session(task_id, update);
+    }
+}
+
+fn tool_call_started_at(
+    starts: &mut HashMap<(String, String), u64>,
+    key: (String, String),
+    status: wire::ToolCallStatus,
+) -> u64 {
+    let now = || {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64
+    };
+    match status {
+        wire::ToolCallStatus::Pending | wire::ToolCallStatus::InProgress => {
+            *starts.entry(key).or_insert_with(now)
+        }
+        wire::ToolCallStatus::Completed | wire::ToolCallStatus::Failed => {
+            starts.remove(&key).unwrap_or_else(now)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wire::ToolCallStatus::*;
+
+    #[test]
+    fn completed_and_failed_calls_release_their_start_times() {
+        let mut starts = HashMap::new();
+        let first = ("task".into(), "first".into());
+        let second = ("task".into(), "second".into());
+        starts.insert(first.clone(), 10);
+        starts.insert(second.clone(), 20);
+
+        assert_eq!(
+            tool_call_started_at(&mut starts, first.clone(), InProgress),
+            10
+        );
+        assert_eq!(
+            tool_call_started_at(&mut starts, first.clone(), Completed),
+            10
+        );
+        assert_eq!(starts, HashMap::from([(second.clone(), 20)]));
+        assert_eq!(tool_call_started_at(&mut starts, second, Failed), 20);
+        tool_call_started_at(&mut starts, first, Completed);
+        assert!(starts.is_empty());
     }
 }

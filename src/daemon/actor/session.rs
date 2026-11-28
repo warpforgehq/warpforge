@@ -415,11 +415,4 @@ impl Daemon {
         self.peers_session_gone(task_id);
         handle
     }
-
-    pub(crate) fn emit_acp_session(&mut self, task_id: &str, update: wire::SessionUpdate) {
-        if self.should_skip_resume_replay(task_id, &update) {
-            return;
-        }
-        self.emit_session(task_id, update);
-    }
 }

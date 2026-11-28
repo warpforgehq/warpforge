@@ -1,7 +1,8 @@
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { daemon } from "@/daemon";
+import { useDaemonSelector } from "@/hooks/useDaemonSelector";
 import { pinNewSpace } from "@/store/pins";
 import { spaceProjectNames } from "@/store/ui";
 
@@ -10,12 +11,13 @@ import { SpaceSection } from "./spaces/SpaceSection";
 
 /** Settings → Spaces & repos: group projects and folders into spaces. */
 export default function SpacesPage() {
-  const { snapshot } = useSyncExternalStore(daemon.subscribe, daemon.getState);
-  const spaces = snapshot.spaces ?? [];
+  const projects = useDaemonSelector((state) => state.snapshot.projects);
+  const configuredSpaces = useDaemonSelector((state) => state.snapshot.spaces);
+  const spaces = configuredSpaces ?? [];
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const taken = new Set(spaces.flatMap(spaceProjectNames));
-  const freeProjects = snapshot.projects
+  const freeProjects = projects
     .map((project) => project.name)
     .filter((project) => !taken.has(project));
 
@@ -61,7 +63,7 @@ export default function SpacesPage() {
           <SpaceSection
             key={space.id}
             space={space}
-            projects={snapshot.projects}
+            projects={projects}
             freeProjects={freeProjects}
           />
         ))}

@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useState } from "react";
 
 import { InboxListPane } from "@/components/inbox/InboxListPane";
 import { AddToSpaceDialog } from "@/components/spaces/AddToSpaceDialog";
-import type { ConnectionState, DaemonState } from "@/daemon";
+import type { ConnectionState } from "@/daemon";
 import { cn } from "@/lib/utils";
 import { type ProjectSurface, scopeProjects, type SidebarMode, useUi, type View } from "@/store/ui";
 import { AutomationList } from "@/views/automations/AutomationList";
@@ -16,12 +16,13 @@ import { Rail } from "./Rail";
 import { SettingsNav } from "./SettingsNav";
 import { SmithsBody } from "./SmithsBody";
 import { SpacePanel } from "./SpacePanel";
+import type { SidebarState } from "./state";
 import { TaskListHeader } from "./TaskListHeader";
 import { TaskTree } from "./TaskTree";
 import { useSidebarTree } from "./useSidebarTree";
 
 interface SidebarProps {
-  state: DaemonState;
+  state: SidebarState;
   view: View;
   /** What the rail has picked; the panel shows its context. */
   mode: SidebarMode;

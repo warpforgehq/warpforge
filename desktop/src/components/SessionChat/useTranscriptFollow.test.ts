@@ -1,6 +1,6 @@
 import type { LegendListRef } from "@legendapp/list/react";
-import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { useTranscriptFollow } from "./useTranscriptFollow";
 
@@ -11,19 +11,24 @@ function scroller() {
   content.append(containers);
   node.append(content);
   let top = 0;
+  const writeTop = vi.fn<(value: number) => void>((value) => {
+    top = Math.min(value, node.scrollHeight - node.clientHeight);
+  });
   Object.defineProperty(node, "scrollHeight", { configurable: true, value: 900 });
+  Object.defineProperty(node, "clientHeight", { value: 300 });
   Object.defineProperty(node, "scrollTop", {
     configurable: true,
     get: () => top,
-    set: (value: number) => {
-      top = value;
-    },
+    set: writeTop,
   });
-  return { containers, node };
+  return { containers, node, writeTop };
 }
 
+const nextFrame = () =>
+  act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+
 async function mount(disclosureSettling = false) {
-  const { containers, node } = scroller();
+  const { containers, node, writeTop } = scroller();
   const hook = renderHook(() =>
     useTranscriptFollow({
       active: false,
@@ -36,8 +41,8 @@ async function mount(disclosureSettling = false) {
     getScrollableNode: () => node,
   } as unknown as LegendListRef;
   // The hook attaches its observers on an animation frame once the list ref is set.
-  await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))));
-  return { containers, hook, node };
+  await nextFrame();
+  return { containers, hook, node, writeTop };
 }
 
 async function commitHeight(containers: HTMLElement) {
@@ -46,10 +51,37 @@ async function commitHeight(containers: HTMLElement) {
 }
 
 describe("useTranscriptFollow", () => {
+  it("pins after resize delivery without waiting for the next frame", async () => {
+    let resize!: () => void;
+    const OriginalResizeObserver = ResizeObserver;
+    globalThis.ResizeObserver = class extends OriginalResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        super(callback);
+        resize = () => callback([], this);
+      }
+    };
+    try {
+      const { containers, node, writeTop } = await mount();
+      await act(async () => {
+        resize();
+        resize();
+        expect(writeTop).not.toHaveBeenCalled();
+        await Promise.resolve();
+        expect(node.scrollTop).toBe(600);
+        expect(writeTop).toHaveBeenCalledTimes(1);
+      });
+      // A subsequent style notification for the same geometry needs no write.
+      await commitHeight(containers);
+      expect(writeTop).toHaveBeenCalledTimes(1);
+    } finally {
+      globalThis.ResizeObserver = OriginalResizeObserver;
+    }
+  });
+
   it("pins to the end when the list commits a new content height while following", async () => {
     const { containers, node } = await mount();
     await commitHeight(containers);
-    await waitFor(() => expect(node.scrollTop).toBe(900));
+    expect(node.scrollTop).toBe(600);
   });
 
   it("leaves the scroll alone while reading", async () => {

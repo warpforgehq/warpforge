@@ -22,7 +22,9 @@ pub(crate) fn split_key(key: &str) -> (String, String) {
     }
 }
 
-pub(crate) const CONFIG_POLL_INTERVAL: Duration = Duration::from_millis(250);
+// Two polls to observe and confirm a hand edit. The config write RPC applies
+// its saved bytes immediately.
+pub(crate) const CONFIG_POLL_INTERVAL: Duration = Duration::from_millis(450);
 pub(crate) const CONFIG_CHANGE_DEBOUNCE: Duration = Duration::from_millis(200);
 
 /// How often the daemon re-runs history pruning. The first sweep happens at

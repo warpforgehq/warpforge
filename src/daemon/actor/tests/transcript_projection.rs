@@ -104,9 +104,12 @@ fn resume_replay_guard_drops_long_replayed_history_whole() {
 
     // The guard only covers the replayable subset; user prompts are not
     // part of the agent's replay.
-    let replayable = replayable_history(&history);
+    let mut replayable = replayable_history(&history);
     let mut dropped = 0;
-    for update in &replayable {
+    for update in &mut replayable {
+        if let wire::SessionUpdate::ToolCall { started_at, .. } = update {
+            *started_at = None;
+        }
         if guard.consume(update) {
             dropped += 1;
         }
@@ -130,10 +133,13 @@ fn resume_replay_guard_drops_long_replayed_history_whole() {
 /// happens to equal a later entry of the old history would be eaten.
 #[test]
 fn resume_replay_guard_reports_divergence() {
-    let history = long_history(1, 3);
+    let mut history = long_history(1, 3);
     // history[0] is the user prompt (not replayable); the first replayed
     // update is history[1].
     let mut guard = ResumeReplayGuard::from_updates(&history).unwrap();
+    if let wire::SessionUpdate::ToolCall { started_at, .. } = &mut history[1] {
+        *started_at = None;
+    }
     assert!(guard.consume(&history[1]));
     assert!(
         !guard.consume(&wire::SessionUpdate::AgentText {

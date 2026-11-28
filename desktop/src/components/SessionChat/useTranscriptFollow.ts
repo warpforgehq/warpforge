@@ -143,7 +143,9 @@ export function useTranscriptFollow({
   // here to race maintainScrollAtEnd.
   useEffect(() => {
     if (!active || !following) return;
-    const frame = requestAnimationFrame(pinToLatest);
+    const frame = requestAnimationFrame(() => {
+      if (followingRef.current && !disclosureSettlingRef.current) pinToLatest();
+    });
     return () => cancelAnimationFrame(frame);
   }, [active, following, pinToLatest, taskId]);
 
@@ -235,17 +237,26 @@ export function useTranscriptFollow({
       // The list sizes unmeasured rows from a running average, so a handful of
       // tall rows measuring can move the estimated total by tens of thousands
       // of pixels at once — past any sane end-pin band, which then lets go of
-      // the end. Re-assert it here instead: a ResizeObserver runs before paint,
-      // so the corrected position is the first one drawn and the growth is
-      // never visible as a jump. This is deliberately on *size*, not on data —
-      // the two imperative pins removed before fought `maintainScrollAtEnd`
-      // over the same data change; this one covers the case it cannot.
-      const pinIfFollowing = () => {
-        if (!followingRef.current || disclosureSettlingRef.current) return;
-        scrollNode.scrollTop = scrollNode.scrollHeight;
-        previousScrollRef.current = scrollNode.scrollTop;
+      // the end. Batch the pin in a microtask so it still lands before paint.
+      let pinQueued = false;
+      const schedulePinToLatest = () => {
+        if (pinQueued || !followingRef.current || disclosureSettlingRef.current) return;
+        pinQueued = true;
+        queueMicrotask(() => {
+          pinQueued = false;
+          if (cancelled || !followingRef.current || disclosureSettlingRef.current) return;
+          const scrollHeight = scrollNode.scrollHeight;
+          const end = Math.max(0, scrollHeight - scrollNode.clientHeight);
+          const top = scrollNode.scrollTop;
+          previousScrollRef.current = top;
+          // scrollTop can be fractional while both heights are rounded.
+          if (Math.abs(end - top) >= 1) {
+            scrollNode.scrollTop = scrollHeight;
+            previousScrollRef.current = end;
+          }
+        });
       };
-      const keepAtEnd = new ResizeObserver(pinIfFollowing);
+      const keepAtEnd = new ResizeObserver(schedulePinToLatest);
       // Both boxes move the end. The content grows as rows measure; the
       // scroller itself grows when the composer collapses back to one line on
       // send — same distance from the end, different cause, and watching only
@@ -256,7 +267,7 @@ export function useTranscriptFollow({
       // The list commits a row's new height from inside its own ResizeObserver,
       // which defers the content box's notification to the next frame. The style
       // write is visible to a MutationObserver before this frame paints.
-      const heightCommits = new MutationObserver(pinIfFollowing);
+      const heightCommits = new MutationObserver(schedulePinToLatest);
       if (content) {
         heightCommits.observe(content, { attributeFilter: ["style"], subtree: true });
       }
@@ -272,7 +283,7 @@ export function useTranscriptFollow({
       cancelAnimationFrame(frame);
       removeListeners?.();
     };
-  }, [cancelLiveFollow, taskId]);
+  }, [taskId]);
 
   return {
     listRef,

@@ -1,5 +1,5 @@
 import { Layers } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { daemon } from "@/daemon";
+import { useDaemonSelector } from "@/hooks/useDaemonSelector";
 import { cn } from "@/lib/utils";
 import { pinNewSpace } from "@/store/pins";
 import { settingsControl } from "@/views/settings/primitives";
@@ -24,8 +25,8 @@ export function AddToSpaceDialog() {
   const project = useAddToSpace((s) => s.project);
   const close = useAddToSpace((s) => s.close);
   const newSpace = useAddToSpace((s) => s.newSpace);
-  const { snapshot } = useSyncExternalStore(daemon.subscribe, daemon.getState);
-  const spaces = snapshot.spaces ?? [];
+  const configuredSpaces = useDaemonSelector((state) => state.snapshot.spaces);
+  const spaces = configuredSpaces ?? [];
   const [choice, setChoice] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);

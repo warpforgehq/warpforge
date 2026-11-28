@@ -1,7 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { DaemonState } from "@/daemon";
 import { useAgentUpdatesCount } from "@/hooks/useAgentUpdates";
 import { useInboxUnseenCount } from "@/hooks/useInboxUnseen";
 import { usePeerAlertReasons, useTeamUnread } from "@/hooks/usePeerFeed";
@@ -24,6 +23,7 @@ import {
   sortProjectsByActivity,
   type SidebarRow,
 } from "./logic";
+import type { SidebarTreeState } from "./state";
 
 /**
  * The task tree's rows and the counts the rail shows beside it.
@@ -34,7 +34,7 @@ import {
  * @returns rows, virtual range and tree actions
  */
 export function useSidebarTree(
-  state: DaemonState,
+  state: SidebarTreeState,
   openTaskId: string | null,
   scope: readonly string[] | null = null,
   chats = false,
@@ -194,7 +194,7 @@ export function useSidebarTree(
   }, [rows, settlingProject]);
 
   // Row heights are designed at the 14px base; ⌘+ and ⌘- scale them with the text.
-  const fontScale = useUi((state) => state.fontSize) / 14;
+  const fontScale = useUi((store) => store.fontSize) / 14;
   const virtualizer = useVirtualizer({
     count: rows.length,
     estimateSize: (index) => {

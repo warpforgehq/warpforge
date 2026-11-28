@@ -30,25 +30,25 @@ export function SessionMethods<TBase extends Constructor<CoreClient>>(Base: TBas
      */
     loadSessionHistory(taskId: string): Promise<void> {
       if (this.demoDiff) return Promise.resolve();
-      let pending = this.historyLoads.get(taskId);
-      if (!pending) {
-        pending = this.fetchSessionHistory(taskId).catch(() => {
-          this.historyLoads.delete(taskId);
+      const cached = this.historyLoads.get(taskId);
+      if (cached) return cached;
+      const pending = this.sessionHistory(taskId)
+        .then((updates) => {
+          if (this.historyLoads.get(taskId) !== pending) return;
+          const fetched = coalesceUpdates(updates);
+          const existing = this.takeSessionUpdates(taskId);
+          this.setState({
+            sessionUpdates: {
+              ...this.state.sessionUpdates,
+              [taskId]: mergeSessionHistory(fetched, existing),
+            },
+          });
+        })
+        .catch(() => {
+          if (this.historyLoads.get(taskId) === pending) this.historyLoads.delete(taskId);
         });
-        this.historyLoads.set(taskId, pending);
-      }
+      this.historyLoads.set(taskId, pending);
       return pending;
-    }
-
-    private async fetchSessionHistory(taskId: string): Promise<void> {
-      const fetched = coalesceUpdates(await this.sessionHistory(taskId));
-      const existing = this.state.sessionUpdates[taskId] ?? [];
-      this.setState({
-        sessionUpdates: {
-          ...this.state.sessionUpdates,
-          [taskId]: mergeSessionHistory(fetched, existing),
-        },
-      });
     }
 
     forgetSessionHistory(taskId: string) {
