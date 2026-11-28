@@ -53,14 +53,11 @@ describe("Voice model notices", () => {
     expect(screen.queryByText("Silero VAD v6.2")).not.toBeInTheDocument();
   });
 
-  it("offers the new default after a Whisper model was migrated", async () => {
-    useVoice.setState({ legacyModel: true });
-    const download = vi.spyOn(dictation, "download").mockResolvedValue(undefined);
+  it("marks the default model as recommended", async () => {
     renderPage();
-    const notice = await screen.findByText("New default: Parakeet Ultra");
-    const row = notice.closest("[id='new-default-model']") as HTMLElement;
-    await userEvent.setup().click(within(row).getByRole("button", { name: "Download" }));
-    expect(download).toHaveBeenCalledWith(DEFAULT_DICTATION_MODEL);
+    const title = await screen.findByText("Parakeet Ultra");
+    const row = title.closest("[data-settings-row]") ?? title.parentElement!.parentElement!;
+    expect(within(row as HTMLElement).getByText("Recommended")).toBeInTheDocument();
   });
 
   it("offers the language detector only for Auto-detect", async () => {
@@ -73,6 +70,5 @@ describe("Voice model notices", () => {
     useVoice.setState({ language: "uk" });
     expect(await screen.findByText("Whisper Small")).toBeInTheDocument();
     expect(screen.queryByText("Language detection")).not.toBeInTheDocument();
-    expect(screen.queryByText(/New default/)).not.toBeInTheDocument();
   });
 });
