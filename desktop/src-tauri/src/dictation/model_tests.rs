@@ -121,3 +121,26 @@ fn transcribes_ukrainian_then_english() {
     assert!(vad::speech_ranges(&audio).len() >= 2);
     check(&audio, "налаштування commit changes");
 }
+
+#[test]
+#[ignore]
+fn transcribes_the_last_ukrainian_word_without_trailing_silence() {
+    let mut audio = say(
+        &Fixtures(super::test_dir()),
+        "Lesya",
+        "Перевір, як це працює фактично.",
+    );
+    let last_audible = audio
+        .iter()
+        .rposition(|sample| sample.abs() >= 0.0001)
+        .expect("the fixture must contain speech");
+    audio.truncate(last_audible + 1);
+    assert!(audio.last().unwrap().abs() >= 0.0001);
+    let ranges = vad::speech_ranges(&audio);
+    assert_eq!(
+        ranges.last().unwrap().end,
+        audio.len(),
+        "VAD clipped the final word"
+    );
+    check(&audio, "фактично");
+}
