@@ -117,6 +117,16 @@ describe("Voice speech models", () => {
     expect(within(row("Whisper Large v3")).getByText("More accurate")).toBeInTheDocument();
   });
 
+  it("downloads a model from its row", async () => {
+    const download = vi.spyOn(dictation, "download").mockResolvedValue(undefined);
+    renderPage();
+    await screen.findByText("Whisper Small");
+    await userEvent
+      .setup()
+      .click(within(row("Whisper Small")).getByRole("button", { name: "Download" }));
+    expect(download).toHaveBeenCalledWith("whisper-small");
+  });
+
   it("offers to delete files of earlier versions", async () => {
     vi.spyOn(dictation, "legacyModels").mockResolvedValue([
       { name: "ggml-small-q5_1.bin", sizeBytes: 190_000_000 },
