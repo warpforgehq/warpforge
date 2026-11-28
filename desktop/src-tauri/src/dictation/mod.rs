@@ -5,6 +5,7 @@ mod chunking;
 pub mod commands;
 mod diagnostics;
 mod download;
+mod legacy;
 mod model;
 #[cfg(test)]
 mod model_tests;
