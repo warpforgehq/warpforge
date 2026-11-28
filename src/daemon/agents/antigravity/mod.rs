@@ -11,7 +11,7 @@ use serde::Deserialize;
 
 use super::detect::compare_versions;
 
-pub(crate) use managed::{expose_managed_bin, install_script, is_managed, MANAGED_LABEL};
+pub(crate) use managed::{install_script, is_managed, managed_bin, MANAGED_LABEL};
 pub(crate) use sign_in::{finish as finish_sign_in, start as start_sign_in};
 
 const MANIFEST_BASE: &str =

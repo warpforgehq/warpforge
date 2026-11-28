@@ -3,7 +3,7 @@ import { forgetTask } from "../lib/sessionStore";
 import { appendCoalescedUpdate, coalesceUpdates } from "../lib/sessionStream";
 import { stampSessionHistoryStartTimes } from "../lib/sessionTiming";
 import type { DaemonEvent, SessionUpdate, TaskInfo } from "../protocol";
-import { queryClient } from "../query";
+import { agentUpdatesQueryKey, queryClient } from "../query";
 import { base64ToBytes } from "./base64";
 import { DaemonStore } from "./store";
 import { MAX_PORTFORWARD_LOGS, MAX_SERVICE_LOGS } from "./types";
@@ -63,6 +63,10 @@ export class DaemonEvents extends DaemonStore {
         this.setState({ snapshot: ev.data, snapshotReady: true });
         break;
       }
+      case "system.pathChanged":
+        this.setState({ snapshot: { ...snap, pathDegraded: ev.data.reason } });
+        void queryClient.invalidateQueries({ queryKey: agentUpdatesQueryKey });
+        break;
       case "project.added":
         this.setState({
           snapshot: { ...snap, projects: [...snap.projects, ev.data] },

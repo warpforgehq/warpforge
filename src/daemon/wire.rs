@@ -168,6 +168,9 @@ pub fn task_info(t: &Task) -> wire::TaskInfo {
 /// the TUI-over-socket client and the desktop client.
 pub fn to_wire(ev: &Event) -> Option<wire::Event> {
     match ev {
+        Event::PathChanged(reason) => Some(wire::Event::PathChanged {
+            reason: reason.clone(),
+        }),
         Event::ServiceStatus {
             project,
             service,

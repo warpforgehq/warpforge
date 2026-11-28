@@ -39,6 +39,7 @@ pub(crate) async fn start(acp_command: &str, cwd: &Path, env: &AgentEnv) -> Resu
     let mut slot = FLOW.lock().await;
     *slot = None;
     let mut cmd = Command::new("sh");
+    crate::runtime_path::apply(&mut cmd);
     cmd.args(["-c", &format!("{acp_command} --login")])
         .current_dir(cwd)
         .envs(&env.set)

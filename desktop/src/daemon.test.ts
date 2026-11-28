@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DaemonClient } from "./daemon";
-import type { Snapshot } from "./protocol";
+import { EMPTY_SNAPSHOT, type Snapshot } from "./protocol";
 
 class MockWebSocket {
   static readonly CONNECTING = 0;
@@ -105,6 +105,28 @@ describe("DaemonClient connection state", () => {
 
     await expect(client.waitForDisconnect()).resolves.toBeUndefined();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("tracks PATH degradation from the snapshot and subsequent status events", async () => {
+    const client = new DaemonClient();
+    await client.connect();
+    const socket = MockWebSocket.instances[0];
+    socket.onmessage?.(
+      new MessageEvent("message", {
+        data: JSON.stringify({
+          event: "state.snapshot",
+          data: { ...EMPTY_SNAPSHOT, pathDegraded: "login shell timed out" },
+        }),
+      }),
+    );
+    expect(client.getState().snapshot.pathDegraded).toBe("login shell timed out");
+
+    socket.onmessage?.(
+      new MessageEvent("message", {
+        data: JSON.stringify({ event: "system.pathChanged", data: { reason: null } }),
+      }),
+    );
+    expect(client.getState().snapshot.pathDegraded).toBeNull();
   });
 
   it("replaces only one project's config-derived state", () => {

@@ -37,6 +37,10 @@ mod fs_watch;
 mod method_policy;
 mod origin;
 #[cfg(unix)]
+mod parent;
+#[cfg(unix)]
+pub(crate) use parent::current_parent;
+#[cfg(unix)]
 mod stdio;
 #[cfg(test)]
 mod tests;
@@ -65,7 +69,12 @@ const MAX_CONCURRENT_REQUESTS: usize = 8;
 /// Bind, publish the endpoint, and serve forever. `dev` disables the auth token
 /// so a browser (vite dev, no Tauri) can connect to a known address; the
 /// Origin check still refuses every page but the app and the Vite server.
-pub async fn serve(handle: DaemonHandle, dev: bool, owner: wire::DaemonOwner) -> Result<()> {
+pub async fn serve(
+    handle: DaemonHandle,
+    dev: bool,
+    owner: wire::DaemonOwner,
+    _desktop_parent: Option<u32>,
+) -> Result<()> {
     // No boot-time orphan sweep. It used to `lsof`-kill every listener in every
     // project's range to clear orphans from a previous daemon crash, but a
     // range scan cannot tell a warpforge orphan from a process warpforge never
@@ -81,6 +90,8 @@ pub async fn serve(handle: DaemonHandle, dev: bool, owner: wire::DaemonOwner) ->
         stdio::detach_stdin();
         stdio::detach_output();
     }
+
+    crate::runtime_path::log_degraded();
 
     let bind = if dev {
         "127.0.0.1:61814"
@@ -107,25 +118,24 @@ pub async fn serve(handle: DaemonHandle, dev: bool, owner: wire::DaemonOwner) ->
         use tokio::signal::unix::{signal, SignalKind};
         let mut sigterm = signal(SignalKind::terminate())?;
         let mut sigint = signal(SignalKind::interrupt())?;
-        tokio::select! {
-            r = run_controlled(listener, handle.clone(), token, Arc::clone(&lifecycle)) => {
-                handle.shutdown().await;
-                remove_endpoint();
-                r
-            },
+        let result = tokio::select! {
+            result = run_controlled(listener, handle.clone(), token, lifecycle) => result,
             _ = sigterm.recv() => {
                 eprintln!("warpforge daemon: SIGTERM — stopping services");
-                handle.shutdown().await;
-                remove_endpoint();
                 Ok(())
             }
             _ = sigint.recv() => {
                 eprintln!("warpforge daemon: SIGINT — stopping services");
-                handle.shutdown().await;
-                remove_endpoint();
                 Ok(())
             }
-        }
+            _ = parent::exited(_desktop_parent) => {
+                eprintln!("warpforge daemon: desktop app exited, stopping runtime");
+                Ok(())
+            }
+        };
+        handle.shutdown().await;
+        remove_endpoint();
+        result
     }
     #[cfg(not(unix))]
     {

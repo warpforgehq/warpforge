@@ -57,6 +57,21 @@ Warpforge adds no model account or API-key layer. It looks for supported agent b
 
 See [Bring your own agents](/concepts/agents/) for the full list of supported agents and how to add a custom one.
 
+## Services or agents report “command not found”
+
+If you see **PATH degraded**, Warpforge could not load the PATH from your login
+shell. The warning shows the reason. Warpforge still checks common install
+locations, including Homebrew and user directories for Bun, Cargo, pnpm, npm
+and nvm.
+
+Open your usual terminal and check that the missing command is available there
+with `command -v pnpm` or the name of your agent executable. If opening a new
+terminal is slow, check your login shell's startup scripts for commands that
+wait on network access or interactive input. When a launch fails with a
+command-not-found error, Warpforge checks the shell PATH again and refreshes
+agent detection. Once the warning clears, restart the failed service or retry
+the agent. You can also use the executable's absolute path in its configuration.
+
 ## Next steps
 
 - [Why Warpforge?](/concepts/why-warpforge/) — the coordination problem it solves.

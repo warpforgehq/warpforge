@@ -26,6 +26,7 @@ pub struct ChildResult {
 /// State deltas broadcast to every subscribed client.
 #[derive(Clone)]
 pub enum Event {
+    PathChanged(Option<String>),
     ServiceStatus {
         project: String,
         service: String,

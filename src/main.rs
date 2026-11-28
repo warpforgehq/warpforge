@@ -11,6 +11,7 @@ mod policies;
 mod portforward;
 mod ports;
 mod registry;
+mod runtime_path;
 mod service;
 #[cfg(unix)]
 mod signal;
@@ -44,6 +45,9 @@ enum Commands {
         /// Only such a daemon accepts an in-app update handoff.
         #[arg(long, value_enum, default_value_t = DaemonOwnerArg::External)]
         owner: DaemonOwnerArg,
+        /// PID of the launching desktop app, supplied even if it exits before we start.
+        #[arg(long, hide = true)]
+        desktop_parent_pid: Option<u32>,
     },
     /// (internal) MCP server bridging an orchestrator agent to the daemon.
     /// Spawned by the daemon via an orchestrator session's mcpServers config,
@@ -67,23 +71,45 @@ impl From<DaemonOwnerArg> for warpforge_protocol::DaemonOwner {
     }
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
-    let cli = Cli::parse();
+fn main() -> Result<()> {
+    match Cli::parse().command {
+        Commands::Daemon {
+            dev,
+            owner,
+            desktop_parent_pid,
+        } => {
+            #[cfg(unix)]
+            let parent = matches!(owner, DaemonOwnerArg::Desktop)
+                .then(|| desktop_parent_pid.unwrap_or_else(daemon::server::current_parent));
+            #[cfg(not(unix))]
+            let parent = desktop_parent_pid;
+            #[cfg(unix)]
+            if parent.is_some_and(|pid| pid <= 1 || pid != daemon::server::current_parent()) {
+                return Ok(());
+            }
 
-    match cli.command {
-        Commands::Daemon { dev, owner } => {
             mcp::identity::forget_inherited_session();
-            daemon::agents::expose_managed_bin();
-            let projects = registry::list_projects().unwrap_or_default();
-            let store = daemon::Store::open().ok();
-            let handle = daemon::Daemon::spawn(projects, store);
-            daemon::server::serve(handle, dev, owner.into()).await?;
-        }
-        Commands::McpOrchestrator => {
-            mcp::run().await?;
-        }
-    }
+            runtime_path::initialize(
+                matches!(owner, DaemonOwnerArg::Desktop) && !cfg!(debug_assertions),
+            );
+            #[cfg(unix)]
+            if parent.is_some_and(|pid| pid != daemon::server::current_parent()) {
+                return Ok(());
+            }
 
-    Ok(())
+            runtime()?.block_on(async {
+                let projects = registry::list_projects().unwrap_or_default();
+                let store = daemon::Store::open().ok();
+                let handle = daemon::Daemon::spawn(projects, store);
+                daemon::server::serve(handle, dev, owner.into(), parent).await
+            })
+        }
+        Commands::McpOrchestrator => runtime()?.block_on(mcp::run()),
+    }
+}
+
+fn runtime() -> std::io::Result<tokio::runtime::Runtime> {
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
 }

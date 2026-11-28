@@ -22,6 +22,7 @@ pub(super) enum Probe {
     /// Accepted it, then failed or stayed silent until the deadline.
     Silent,
     Answered,
+    Incompatible,
 }
 
 /// Probe the daemon at `endpoint`, connect included, within `timeout`.
@@ -47,7 +48,8 @@ pub(super) fn probe(endpoint: &DaemonEndpoint, timeout: Duration) -> Probe {
         .and_then(|left| stream.set_write_timeout(Some(left)))
         .and_then(|()| handshake(reader, &stream, host, &endpoint.token, deadline));
     match answered {
-        Ok(true) => Probe::Answered,
+        Ok(Some(true)) => Probe::Answered,
+        Ok(Some(false)) => Probe::Incompatible,
         _ => Probe::Silent,
     }
 }
@@ -91,7 +93,7 @@ fn handshake(
     host: &str,
     token: &str,
     deadline: Instant,
-) -> io::Result<bool> {
+) -> io::Result<Option<bool>> {
     let upgrade = format!(
         "GET / HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
          Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"
@@ -101,12 +103,12 @@ fn handshake(
     let mut line = String::new();
     reader.read_line(&mut line)?;
     if !line.starts_with("HTTP/1.1 101") {
-        return Ok(false);
+        return Ok(None);
     }
     while line != "\r\n" {
         line.clear();
         if reader.read_line(&mut line)? == 0 {
-            return Ok(false);
+            return Ok(None);
         }
     }
 
@@ -128,7 +130,7 @@ fn handshake(
     while Instant::now() < deadline {
         let frame = read_frame(&mut reader)?;
         match frame.opcode {
-            CLOSE => return Ok(false),
+            CLOSE => return Ok(None),
             TEXT | CONTINUATION => message.extend(frame.payload),
             _ => continue,
         }
@@ -140,10 +142,13 @@ fn handshake(
         }
         let reply: Value = serde_json::from_slice(&std::mem::take(&mut message))?;
         if reply["id"] == 1 {
-            return Ok(reply.get("result").is_some());
+            return Ok(reply.get("result").map(|result| {
+                result["exactVersionMatch"].as_bool() != Some(false)
+                    && result["protocolCompatible"].as_bool() != Some(false)
+            }));
         }
     }
-    Ok(false)
+    Ok(None)
 }
 
 /// A final text frame, masked as RFC 6455 requires of a client.
@@ -275,7 +280,7 @@ mod tests {
         }
     }
 
-    fn probe(token: &str, reply: Option<Vec<u8>>) -> (io::Result<bool>, Vec<Value>) {
+    fn probe(token: &str, reply: Option<Vec<u8>>) -> (io::Result<Option<bool>>, Vec<Value>) {
         let (client, server) = UnixStream::pair().unwrap();
         let daemon = std::thread::spawn(move || fake_daemon(server, reply));
         let deadline = Instant::now() + Duration::from_millis(500);
@@ -299,29 +304,39 @@ mod tests {
     fn it_authenticates_then_asks_for_the_handshake() {
         let reply = server_text(json!({ "id": 1, "result": { "owner": "desktop" } }));
         let (answered, messages) = probe("tok", Some(reply));
-        assert!(answered.unwrap());
+        assert_eq!(answered.unwrap(), Some(true));
         assert_eq!(messages[0], json!({ "auth": "tok" }));
         assert_eq!(messages[1]["method"], "system.handshake");
         assert_eq!(messages[1]["params"]["protocol_version"], PROTOCOL_VERSION);
     }
 
     #[test]
+    fn a_version_or_protocol_mismatch_is_an_incompatible_answer() {
+        for (version, protocol) in [(false, true), (true, false)] {
+            let reply = server_text(json!({ "id": 1, "result": {
+                "exactVersionMatch": version, "protocolCompatible": protocol
+            } }));
+            assert_eq!(probe("tok", Some(reply)).0.unwrap(), Some(false));
+        }
+    }
+
+    #[test]
     fn without_a_token_the_handshake_goes_first() {
         let reply = server_text(json!({ "id": 1, "result": {} }));
         let (answered, messages) = probe("", Some(reply));
-        assert!(answered.unwrap());
+        assert_eq!(answered.unwrap(), Some(true));
         assert_eq!(messages.len(), 1);
     }
 
     #[test]
     fn an_error_reply_is_not_an_answer() {
         let reply = server_text(json!({ "id": 1, "error": { "code": "internal" } }));
-        assert!(!probe("tok", Some(reply)).0.unwrap());
+        assert_eq!(probe("tok", Some(reply)).0.unwrap(), None);
     }
 
     #[test]
     fn a_close_frame_is_not_an_answer() {
-        assert!(!probe("tok", Some(vec![0x80 | CLOSE, 0])).0.unwrap());
+        assert_eq!(probe("tok", Some(vec![0x80 | CLOSE, 0])).0.unwrap(), None);
     }
 
     #[test]
@@ -337,7 +352,7 @@ mod tests {
         reply.extend(first);
         reply.extend([0x80 | CONTINUATION, rest.len() as u8]);
         reply.extend(rest);
-        assert!(probe("tok", Some(reply)).0.unwrap());
+        assert_eq!(probe("tok", Some(reply)).0.unwrap(), Some(true));
     }
 
     #[test]
@@ -346,7 +361,7 @@ mod tests {
         let mut reply = vec![0x80 | TEXT, 0x80 | payload.len() as u8];
         reply.extend(MASK);
         reply.extend(payload.iter().zip(MASK.iter().cycle()).map(|(b, k)| b ^ k));
-        assert!(probe("tok", Some(reply)).0.unwrap());
+        assert_eq!(probe("tok", Some(reply)).0.unwrap(), Some(true));
     }
 
     #[test]

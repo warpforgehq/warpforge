@@ -10,25 +10,8 @@ fn managed_root() -> PathBuf {
     crate::registry::warpforge_dir().join("agents/antigravity")
 }
 
-fn managed_bin() -> PathBuf {
+pub(crate) fn managed_bin() -> PathBuf {
     managed_root().join("bin")
-}
-
-/// Append the managed launcher's directory to the daemon's `PATH`, after the
-/// user's own entries so an `agy` they installed themselves still wins.
-/// Call once at daemon start, before any task spawns.
-pub(crate) fn expose_managed_bin() {
-    let bin = managed_bin();
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|path| std::env::split_paths(&path).collect())
-        .unwrap_or_default();
-    if dirs.contains(&bin) {
-        return;
-    }
-    dirs.push(bin);
-    if let Ok(path) = std::env::join_paths(dirs) {
-        std::env::set_var("PATH", path);
-    }
 }
 
 /// Whether a resolved `agy` is the launcher Warpforge installed.

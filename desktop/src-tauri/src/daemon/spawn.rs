@@ -4,31 +4,10 @@
 use std::process::Command;
 
 use tauri::AppHandle;
-use tauri_plugin_shell::{process::Command as ShellCommand, process::CommandEvent, ShellExt};
+use tauri_plugin_shell::{process::CommandEvent, ShellExt};
 
 use super::{DaemonProcess, ManagedDaemon};
 use crate::sidecar_log::SidecarLog;
-
-#[cfg(all(unix, not(debug_assertions)))]
-fn configure_sidecar_path(command: ShellCommand, log: &SidecarLog) -> ShellCommand {
-    match crate::desktop_env::sidecar_path() {
-        Ok(path) => {
-            log.lifecycle("resolved and merged the login-shell PATH");
-            command.env("PATH", path)
-        }
-        Err(error) => {
-            log.error(&format!(
-                "could not resolve login-shell PATH; using inherited PATH: {error}"
-            ));
-            command
-        }
-    }
-}
-
-#[cfg(not(all(unix, not(debug_assertions))))]
-fn configure_sidecar_path(command: ShellCommand, _log: &SidecarLog) -> ShellCommand {
-    command
-}
 
 /// The daemon binary: `WARPFORGE_DAEMON_BIN`, else a `warpforge` next to this
 /// exe (the app bundle), else the workspace's `target/debug/warpforge`
@@ -62,13 +41,15 @@ pub(super) fn find_daemon_bin() -> std::path::PathBuf {
 }
 
 pub(super) fn spawn(app: &AppHandle, sidecar_log: &SidecarLog) -> DaemonProcess {
+    let pid = std::process::id().to_string();
+    let args = ["daemon", "--owner", "desktop", "--desktop-parent-pid", &pid];
     let explicit_bin = std::env::var_os("WARPFORGE_DAEMON_BIN");
     let spawned = if explicit_bin.is_some() || cfg!(debug_assertions) {
         let bin = find_daemon_bin();
         // This daemon inherits the app's own stdio, not a pipe the app reads,
         // so it can keep printing to the dev terminal (`daemon::server::stdio`).
         Command::new(&bin)
-            .args(["daemon", "--owner", "desktop"])
+            .args(args)
             .env("WARPFORGE_DAEMON_STDIO", "inherit")
             .spawn()
             .map(ManagedDaemon::Development)
@@ -76,11 +57,10 @@ pub(super) fn spawn(app: &AppHandle, sidecar_log: &SidecarLog) -> DaemonProcess 
     } else {
         app.shell()
             .sidecar("warpforge")
-            .map(|command| configure_sidecar_path(command, sidecar_log))
             .map_err(|error| error.to_string())
             .and_then(|command| {
                 command
-                    .args(["daemon", "--owner", "desktop"])
+                    .args(args)
                     .spawn()
                     .map_err(|error| error.to_string())
             })

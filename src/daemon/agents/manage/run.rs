@@ -23,6 +23,7 @@ pub(crate) async fn run_manage_command_with_timeout(
     limit: Duration,
 ) -> (bool, String) {
     let mut shell = tokio::process::Command::new("sh");
+    crate::runtime_path::apply(&mut shell);
     shell
         .args(["-c", command])
         .stdin(std::process::Stdio::null())

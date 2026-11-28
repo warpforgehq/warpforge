@@ -33,15 +33,39 @@ pub(crate) async fn probe(
     args: &[&str],
     limit: Duration,
 ) -> Option<std::process::Output> {
+    let first = probe_once(program, args, limit).await;
+    let missing = match &first {
+        Ok(output) => {
+            crate::runtime_path::command_missing(
+                output.status.code(),
+                &String::from_utf8_lossy(&output.stderr),
+            ) || (program == "which"
+                && !output.status.success()
+                && crate::runtime_path::degraded_reason().is_some())
+        }
+        Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+    };
+    if missing {
+        let _ = crate::runtime_path::refresh().await;
+        return probe_once(program, args, limit).await.ok();
+    }
+    first.ok()
+}
+
+async fn probe_once(
+    program: &str,
+    args: &[&str],
+    limit: Duration,
+) -> std::io::Result<std::process::Output> {
     let mut command = tokio::process::Command::new(program);
+    crate::runtime_path::apply(&mut command);
     command
         .args(args)
         .stdin(std::process::Stdio::null())
         .kill_on_drop(true);
     tokio::time::timeout(limit, command.output())
         .await
-        .ok()?
-        .ok()
+        .map_err(|_| std::io::ErrorKind::TimedOut)?
 }
 
 /// Resolve a binary on PATH → its real (symlink-resolved) path, or None if

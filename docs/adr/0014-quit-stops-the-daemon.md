@@ -111,7 +111,7 @@ silence kills a healthy daemon along with its agents and services, without the
 quit dialog. What happens next depends on how far the probe got, and on
 whether the recorded pid is still that daemon:
 
-- **Answered:** reuse it.
+- **Answered:** reuse it subject to the compatibility check below.
 - **Pid gone, or now another process:** start a new daemon.
 - **Connection refused, pid alive:** the daemon is shutting down. SIGTERM
   closes its listener at once, but the teardown — service group kills, agents,
@@ -153,5 +153,25 @@ entry from an older daemon, without those, falls back to the executable's name
 9. **Never signal a found daemon that refuses the connection.**
    (`desktop/src-tauri/src/daemon/startup.rs`) Its listener closed because it
    is shutting down; a SIGKILL would land in the middle of its teardown.
-   Replace only a daemon that accepts the connection and then fails the
-   handshake.
+   A replacement requires a desktop-owned daemon that accepts the connection
+   and either fails the handshake or reports an incompatible version.
+
+## Amendment (2026-11-28)
+
+A successful handshake now permits reuse of a desktop-owned daemon only when
+its app and protocol versions match. An incompatible desktop daemon goes
+through the same PID identity check as an unresponsive daemon. It receives
+SIGTERM and gets the normal 15 s teardown window before escalation. Its
+replacement starts after the old process exits. An external daemon remains
+under the control of whoever launched it.
+
+A desktop-owned daemon watches the PID passed by its launching app. On macOS
+it registers a kqueue process-exit event and rechecks its parent PID after
+registration to cover an exit during attachment. A parent exit takes the
+normal daemon shutdown path, including stopping ACP process groups and
+flushing persistence. CLI-owned daemons have no parent watch.
+
+The packaged daemon captures the login-shell PATH before starting its runtime.
+Recovery can replace the PATH used for future service and agent launches
+without changing the daemon's process-wide environment after startup. Shell
+startup and recovery stay outside the actor loop.
