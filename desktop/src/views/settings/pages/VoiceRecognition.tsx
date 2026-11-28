@@ -17,7 +17,7 @@ export function SpokenLanguages() {
     <SettingsRow
       id="spoken-languages"
       title="Languages I speak"
-      description="Auto-detect chooses from these languages at each pause."
+      description="Auto-detect chooses from these languages when it detects a clear language change."
       control={
         <details className="w-56 max-w-full">
           <summary

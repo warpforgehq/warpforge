@@ -116,8 +116,9 @@ mod tests {
     #[test]
     fn a_minute_with_short_pauses_needs_only_three_windows() {
         let mut audio = vec![0.0; 60 * 50 * FRAME];
-        for phrase in audio.chunks_exact_mut(4 * 50 * FRAME) {
-            phrase[..(4 * 50 - 24) * FRAME].fill(0.1);
+        for second in (0..60).step_by(4) {
+            let start = second * 50 * FRAME;
+            audio[start..start + (4 * 50 - 24) * FRAME].fill(0.1);
         }
         let windows = windows(&speech_ranges(&audio));
         assert_eq!(windows.len(), 3);

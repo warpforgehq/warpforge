@@ -180,7 +180,7 @@ export default function VoicePage() {
         <SettingsRow
           id="dictation-language"
           title="Language"
-          description="What you speak. Auto-detect can switch languages after pauses."
+          description="What you speak. Auto-detect can switch languages after longer pauses."
           hint="Pick a language when short phrases come out in the wrong one."
           control={
             <select
