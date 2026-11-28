@@ -459,9 +459,6 @@ export const Composer = forwardRef<
                 e.currentTarget.value = "";
               }}
             />
-            {voiceEnabled && (
-              <DictationButton dictation={dictation} disabled={disabled || sending} />
-            )}
             <AttachButton disabled={disabled || sending} onClick={openFilePicker} />
             <div className="ml-auto shrink-0">
               {contextUsage && contextUsage.size > 0 ? (
@@ -470,6 +467,9 @@ export const Composer = forwardRef<
                 <span>⇧↵ newline</span>
               )}
             </div>
+            {voiceEnabled && (
+              <DictationButton dictation={dictation} disabled={disabled || sending} />
+            )}
             {!hideSendButton && (
               <ComposerActionButton
                 action={action}
