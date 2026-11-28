@@ -3,7 +3,7 @@ use std::sync::atomic::AtomicBool;
 
 use whisper_rs::{WhisperContext, WhisperContextParameters};
 
-use super::{audio, transcribe, vad};
+use super::{audio, diagnostics::Diagnostics, transcribe, vad};
 
 struct Fixtures(PathBuf);
 
@@ -59,7 +59,7 @@ fn check(samples: &[f32], expected: &str) {
         "auto",
         &[],
         "",
-        &AtomicBool::new(false),
+        &mut Diagnostics::new(&AtomicBool::new(false), false),
     )
     .unwrap();
     assert!(!text.is_empty());

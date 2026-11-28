@@ -14,12 +14,14 @@ interface VoiceState {
   customWords: string;
   /** Input device name; null follows the system default. */
   device: string | null;
+  keepRecording: boolean;
   setModel: (model: string) => void;
   setLanguages: (languages: string[]) => void;
   setProjectWords: (project: string, words: string) => void;
   setLanguage: (language: string) => void;
   setCustomWords: (words: string) => void;
   setDevice: (device: string | null) => void;
+  setKeepRecording: (keepRecording: boolean) => void;
 }
 
 export const useVoice = create<VoiceState>()(
@@ -31,6 +33,7 @@ export const useVoice = create<VoiceState>()(
       projectWords: {},
       customWords: "",
       device: null,
+      keepRecording: false,
       setModel: (model) => set({ model }),
       setLanguages: (languages) => {
         if (languages.length) set({ languages });
@@ -40,6 +43,7 @@ export const useVoice = create<VoiceState>()(
       setLanguage: (language) => set({ language }),
       setCustomWords: (customWords) => set({ customWords }),
       setDevice: (device) => set({ device }),
+      setKeepRecording: (keepRecording) => set({ keepRecording }),
     }),
     { name: "wf-voice", version: 1 },
   ),

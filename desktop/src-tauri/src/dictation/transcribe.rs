@@ -1,11 +1,14 @@
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
 use whisper_rs::{
     FullParams, SamplingStrategy, WhisperContext, WhisperError, WhisperState, WhisperToken,
 };
 
-use super::{audio::WHISPER_RATE, model::RecognitionError, transcript, vad};
+use super::{
+    audio::WHISPER_RATE, diagnostics::Diagnostics, model::RecognitionError, transcript, vad,
+};
 
 const MIN_SWITCH_SAMPLES: usize = WHISPER_RATE as usize * 3 / 2;
 const SWITCH_MARGIN: f32 = 0.2;
@@ -18,8 +21,9 @@ pub fn transcribe(
     language: &str,
     languages: &[String],
     prompt: &str,
-    cancel: &AtomicBool,
+    diagnostics: &mut Diagnostics<'_>,
 ) -> Result<String, RecognitionError> {
+    let cancel = diagnostics.cancel;
     let mut text = String::new();
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
     if ranges.is_empty() || cancel.load(Ordering::Relaxed) {
@@ -40,6 +44,10 @@ pub fn transcribe(
     let prompt = prompt_tail(&tokens, context.n_text_ctx() as usize);
     let mut previous = None;
     for window in vad::windows(ranges) {
+        eprintln!(
+            "warpforge: dictation window samples={}..{}",
+            window.range.start, window.range.end
+        );
         if cancel.load(Ordering::Relaxed) {
             return Ok(String::new());
         }
@@ -84,7 +92,7 @@ pub fn transcribe(
                 language,
                 prompt,
                 threads,
-                cancel,
+                diagnostics,
                 &mut text,
             );
             if cancel.load(Ordering::Relaxed) {
@@ -119,9 +127,10 @@ fn decode_segment(
     language: &str,
     prompt: &[WhisperToken],
     threads: usize,
-    cancel: &AtomicBool,
+    diagnostics: &mut Diagnostics<'_>,
     text: &mut String,
 ) -> Result<WhisperState, RecognitionError> {
+    let cancel = diagnostics.cancel;
     let mut padded = Vec::new();
     let min_len = WHISPER_RATE as usize * 11 / 10;
     let audio = if audio.len() < min_len {
@@ -147,7 +156,11 @@ fn decode_segment(
     if !prompt.is_empty() {
         params.set_tokens(prompt);
     }
-    if let Err(error) = decode(&mut state, params, audio, cancel) {
+    diagnostics.audio(audio);
+    let started = Instant::now();
+    let decoded = decode(&mut state, params, audio, cancel);
+    diagnostics.decoded(started, audio.len(), language);
+    if let Err(error) = decoded {
         if matches!(error, WhisperError::GenericError(-7)) {
             // whisper.cpp frees the state itself on decoder cache allocation failure.
             std::mem::forget(state);
@@ -183,18 +196,25 @@ fn detect_language(
     previous: Option<&'static str>,
 ) -> Result<&'static str, RecognitionError> {
     if let Some(previous) = previous.filter(|_| audio.len() < MIN_SWITCH_SAMPLES) {
+        eprintln!("warpforge: dictation language={previous} probability=reused_short_window");
         return Ok(previous);
     }
     state.pcm_to_mel(audio, threads).map_err(decode_error)?;
     let (_, probabilities) = state.lang_detect(0, threads).map_err(|error| {
         backend_error(error, matches!(error, WhisperError::GenericError(-7 | -6)))
     })?;
-    Ok(select_language(
+    let selected = select_language(
         languages.iter().map(String::as_str),
         &probabilities,
         previous,
         audio.len(),
-    ))
+    );
+    let probability = language_id(selected).map_or(0.0, |id| probabilities[id as usize]);
+    eprintln!(
+        "warpforge: dictation language={selected} probability={probability:.4} probe_samples={}",
+        audio.len()
+    );
+    Ok(selected)
 }
 
 fn select_language<'a>(

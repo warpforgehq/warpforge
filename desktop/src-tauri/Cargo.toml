@@ -33,7 +33,6 @@ sha2 = "0.10"
 regex = "1.10"
 whisper-rs = "0.14"
 
-[dev-dependencies]
 hound = "3.5"
 
 # The graceful-stop signal for the spawned daemon. Unix-only; other targets

@@ -40,6 +40,7 @@ describe("New Task dictation", () => {
     useUi.setState({ autoNameTasks: false, newTaskWorktree: false });
     useVoice.setState({
       customWords: "worktree",
+      keepRecording: false,
       projectWords: { demo: "deploy = деплой", other: "private" },
     });
     vi.spyOn(daemon, "workflowList").mockResolvedValue([]);
@@ -67,10 +68,11 @@ describe("New Task dictation", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-    useVoice.setState({ customWords: "", projectWords: {} });
+    useVoice.setState({ customWords: "", projectWords: {}, keepRecording: false });
   });
 
   it("inserts dictated text and passes vocabulary from the selected project", async () => {
+    useVoice.getState().setKeepRecording(true);
     const stop = vi.spyOn(dictation, "stop").mockResolvedValue("Перевір deploy");
     const user = userEvent.setup();
     renderDialog();
@@ -88,6 +90,7 @@ describe("New Task dictation", () => {
       expect.any(String),
       expect.objectContaining({
         customWords: "worktree",
+        keepRecording: true,
         projectWords: "deploy = деплой",
         hints: ["demo", "main"],
       }),
