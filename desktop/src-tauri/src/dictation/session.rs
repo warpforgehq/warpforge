@@ -1,11 +1,12 @@
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, MutexGuard};
+use std::sync::MutexGuard;
+
+use transcribe_cpp::CancelToken;
 
 use super::{capture::Recording, Dictation};
 
 pub(super) struct Session {
     id: String,
-    cancel: Arc<AtomicBool>,
+    cancel: CancelToken,
     recording: Option<Recording>,
 }
 
@@ -21,7 +22,7 @@ impl Dictation {
         }
         *slot = Some(Session {
             id: id.to_owned(),
-            cancel: Arc::new(AtomicBool::new(false)),
+            cancel: CancelToken::new(),
             recording: None,
         });
         Ok(())
@@ -31,7 +32,7 @@ impl Dictation {
         let mut slot = self.session_slot();
         if let Some(session) = slot
             .as_mut()
-            .filter(|s| s.id == id && !s.cancel.load(Ordering::Relaxed))
+            .filter(|s| s.id == id && !s.cancel.is_cancelled())
         {
             session.recording = Some(recording);
             None
@@ -43,7 +44,7 @@ impl Dictation {
     pub(super) fn begin_transcription(
         &self,
         id: &str,
-    ) -> Result<(Recording, Arc<AtomicBool>), String> {
+    ) -> Result<(Recording, CancelToken), String> {
         let mut slot = self.session_slot();
         let session = slot
             .as_mut()
@@ -56,7 +57,7 @@ impl Dictation {
     pub(super) fn cancel_session(&self, id: &str) -> Option<Recording> {
         let mut slot = self.session_slot();
         let session = slot.as_mut().filter(|s| s.id == id)?;
-        session.cancel.store(true, Ordering::Relaxed);
+        session.cancel.cancel();
         session.recording.take()
     }
 

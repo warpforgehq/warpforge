@@ -65,7 +65,7 @@ pub fn sha256_file(path: &Path) -> std::io::Result<String> {
 }
 
 fn part_path(dir: &Path, entry: &ModelEntry) -> PathBuf {
-    dir.join(format!("{}.part", entry.file))
+    dir.join(format!("{}.part", entry.file().filename))
 }
 
 fn file_len(path: &Path) -> u64 {
@@ -86,15 +86,16 @@ pub fn download(
     mut on_progress: impl FnMut(Progress),
 ) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("Could not create {}: {e}", dir.display()))?;
-    let target = dir.join(entry.file);
+    let file = entry.file();
+    let target = dir.join(&file.filename);
     let part = part_path(dir, entry);
     let report = |downloaded| Progress {
-        id: entry.id,
+        id: &entry.id,
         downloaded,
-        total: entry.size,
+        total: file.size,
     };
 
-    let offset = match plan(file_len(&part), entry.size) {
+    let offset = match plan(file_len(&part), file.size) {
         Plan::Verify => None,
         Plan::Resume(offset) => Some(offset),
         Plan::Fresh => {
@@ -113,7 +114,7 @@ pub fn download(
         let mut child = command
             .arg("--output")
             .arg(&part)
-            .arg(entry.url)
+            .arg(entry.url())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
@@ -148,18 +149,19 @@ pub fn download(
 /// Check a finished partial file and move it into place. A bad file is
 /// deleted so the next attempt starts clean.
 fn finalize(part: &Path, target: &Path, entry: &ModelEntry) -> Result<PathBuf, String> {
+    let file = entry.file();
     let len = file_len(part);
-    if len != entry.size {
-        if len > entry.size {
+    if len != file.size {
+        if len > file.size {
             let _ = std::fs::remove_file(part);
         }
         return Err(format!(
             "Download incomplete ({len} of {} bytes). Try again to resume.",
-            entry.size
+            file.size
         ));
     }
     let digest = sha256_file(part).map_err(|e| format!("Could not verify the model: {e}"))?;
-    if digest != entry.sha256 {
+    if digest != file.sha256 {
         let _ = std::fs::remove_file(part);
         return Err("The downloaded model failed its checksum and was discarded.".into());
     }
@@ -171,7 +173,7 @@ fn finalize(part: &Path, target: &Path, entry: &ModelEntry) -> Result<PathBuf, S
 /// @param dir models directory
 /// @param entry model to remove
 pub fn delete(dir: &Path, entry: &ModelEntry) -> Result<(), String> {
-    for path in [dir.join(entry.file), part_path(dir, entry)] {
+    for path in [dir.join(&entry.file().filename), part_path(dir, entry)] {
         match std::fs::remove_file(&path) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -188,16 +190,8 @@ mod tests {
 
     const ABC_SHA: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
-    fn entry(size: u64, sha256: &'static str) -> &'static ModelEntry {
-        Box::leak(Box::new(ModelEntry {
-            id: "test",
-            label: "Test",
-            description: "",
-            file: "test.bin",
-            url: "https://invalid.example/test.bin",
-            sha256,
-            size,
-        }))
+    fn entry(size: u64, sha256: &str) -> &'static ModelEntry {
+        Box::leak(Box::new(crate::dictation::catalog::test_entry(size, sha256)))
     }
 
     #[test]
@@ -238,7 +232,7 @@ mod tests {
         let err = download(&dir, entry, &AtomicBool::new(false), |_| {}).unwrap_err();
         assert!(err.contains("checksum"), "{err}");
         assert!(!part_path(&dir, entry).exists());
-        assert!(!dir.join(entry.file).exists());
+        assert!(!dir.join(&entry.file().filename).exists());
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -248,7 +242,7 @@ mod tests {
         let entry = entry(3, ABC_SHA);
         let part = part_path(&dir, entry);
         std::fs::write(&part, b"ab").unwrap();
-        assert!(finalize(&part, &dir.join(entry.file), entry).is_err());
+        assert!(finalize(&part, &dir.join(&entry.file().filename), entry).is_err());
         assert!(part.exists());
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -257,10 +251,10 @@ mod tests {
     fn delete_ignores_missing_files() {
         let dir = test_dir();
         let entry = entry(3, ABC_SHA);
-        std::fs::write(dir.join(entry.file), b"abc").unwrap();
+        std::fs::write(dir.join(&entry.file().filename), b"abc").unwrap();
         delete(&dir, entry).unwrap();
         delete(&dir, entry).unwrap();
-        assert!(!dir.join(entry.file).exists());
+        assert!(!dir.join(&entry.file().filename).exists());
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -31,7 +31,9 @@ env_logger = "0.11"
 cpal = "0.16"
 sha2 = "0.10"
 regex = "1.10"
-whisper-rs = "0.14"
+transcribe-cpp = { version = "=0.5.0", default-features = false, features = ["serde"] }
+# 0.5.1 fails the wrapper's load-time version check against 0.5.0 headers.
+transcribe-cpp-sys = { version = "=0.5.0", default-features = false }
 
 hound = "3.5"
 
@@ -74,7 +76,8 @@ raw-window-handle = "0.6"
 
 # Metal only on Apple silicon: ggml-metal init can hang on Intel Macs with AMD GPUs.
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
-whisper-rs = { version = "0.14", features = ["metal"] }
+transcribe-cpp = { version = "=0.5.0", default-features = false, features = ["metal", "serde"] }
+transcribe-cpp-sys = { version = "=0.5.0", default-features = false, features = ["metal"] }
 
 # Mirrors the root Cargo.toml: this crate is its own workspace, so it needs its
 # own copy. See there for why "packed" matters on macOS.

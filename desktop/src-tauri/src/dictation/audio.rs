@@ -87,6 +87,7 @@ pub fn to_whisper_input(interleaved: &[f32], channels: u16, rate: u32) -> Vec<f3
 /// Root-mean-square level of a buffer.
 /// @param samples audio samples
 /// @returns RMS in 0.0..=1.0 for normalized input, 0.0 when empty
+#[cfg(test)]
 pub fn rms(samples: &[f32]) -> f32 {
     if samples.is_empty() {
         return 0.0;

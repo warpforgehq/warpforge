@@ -1,35 +1,34 @@
-use std::ffi::{c_char, c_uint, c_void, CStr};
+use std::ffi::{c_char, c_void, CStr};
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Once;
 
-const LEVEL_WARN: c_uint = 3;
-const LEVEL_ERROR: c_uint = 4;
-const LEVEL_CONT: c_uint = 5;
+use transcribe_cpp::sys::{transcribe_log_level as Level, transcribe_log_set};
 
 static LAST_KEPT: AtomicBool = AtomicBool::new(false);
 
-/// Route whisper.cpp and ggml logs through `forward`: warnings and errors reach
-/// stderr with a `whisper:` prefix, debug and info lines are dropped.
+/// Route transcribe.cpp and ggml logs through `forward`: warnings and errors
+/// reach stderr with a `transcribe:` prefix, debug and info lines are dropped.
+/// The crate's own `init_logging` would hand warnings to `env_logger`, which
+/// drops them at its default level.
 pub fn install() {
     static ONCE: Once = Once::new();
     // SAFETY: `forward` never unwinds and ignores `user_data`.
-    ONCE.call_once(|| unsafe {
-        whisper_rs::set_log_callback(Some(forward), std::ptr::null_mut())
-    });
+    ONCE.call_once(|| unsafe { transcribe_log_set(Some(forward), std::ptr::null_mut()) });
 }
 
-fn keep(level: c_uint, last_kept: bool) -> bool {
+fn keep(level: Level, last_kept: bool) -> bool {
     match level {
-        LEVEL_WARN | LEVEL_ERROR => true,
-        LEVEL_CONT => last_kept,
+        Level::TRANSCRIBE_LOG_LEVEL_WARN | Level::TRANSCRIBE_LOG_LEVEL_ERROR => true,
+        Level::TRANSCRIBE_LOG_LEVEL_CONT => last_kept,
         _ => false,
     }
 }
 
-unsafe extern "C" fn forward(level: c_uint, text: *const c_char, _user_data: *mut c_void) {
+unsafe extern "C" fn forward(level: Level, text: *const c_char, _user_data: *mut c_void) {
+    let continuation = level == Level::TRANSCRIBE_LOG_LEVEL_CONT;
     let kept = keep(level, LAST_KEPT.load(Ordering::Relaxed));
-    if level != LEVEL_CONT {
+    if !continuation {
         LAST_KEPT.store(kept, Ordering::Relaxed);
     }
     if !kept || text.is_null() {
@@ -37,10 +36,10 @@ unsafe extern "C" fn forward(level: c_uint, text: *const c_char, _user_data: *mu
     }
     let text = unsafe { CStr::from_ptr(text) }.to_string_lossy();
     let mut stderr = std::io::stderr().lock();
-    let _ = if level == LEVEL_CONT {
+    let _ = if continuation {
         write!(stderr, "{text}")
     } else {
-        write!(stderr, "whisper: {text}")
+        write!(stderr, "transcribe: {text}")
     };
 }
 
@@ -50,15 +49,15 @@ mod tests {
 
     #[test]
     fn drops_debug_and_info_keeps_warn_and_error() {
-        assert!(!keep(1, true));
-        assert!(!keep(2, true));
-        assert!(keep(LEVEL_WARN, false));
-        assert!(keep(LEVEL_ERROR, false));
+        assert!(!keep(Level::TRANSCRIBE_LOG_LEVEL_DEBUG, true));
+        assert!(!keep(Level::TRANSCRIBE_LOG_LEVEL_INFO, true));
+        assert!(keep(Level::TRANSCRIBE_LOG_LEVEL_WARN, false));
+        assert!(keep(Level::TRANSCRIBE_LOG_LEVEL_ERROR, false));
     }
 
     #[test]
     fn continuation_follows_previous_line() {
-        assert!(keep(LEVEL_CONT, true));
-        assert!(!keep(LEVEL_CONT, false));
+        assert!(keep(Level::TRANSCRIBE_LOG_LEVEL_CONT, true));
+        assert!(!keep(Level::TRANSCRIBE_LOG_LEVEL_CONT, false));
     }
 }
