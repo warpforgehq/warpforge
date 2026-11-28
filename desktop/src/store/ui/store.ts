@@ -7,6 +7,7 @@ import { createDevicePreferences, devicePreferenceDefaults } from "./devicePrefe
 import { createLayoutSlice } from "./layout";
 import { createNavSlice } from "./nav";
 import { createProjectNavSlice } from "./projectNav";
+import { createReleaseNotesSlice } from "./releaseNotes";
 import { createSettingsSlice } from "./settings";
 import { clampSidebarWidth, SIDEBAR_OPACITY_MIN, type UiState } from "./types";
 
@@ -18,6 +19,7 @@ export const useUi = create<UiState>()(
       ...createLayoutSlice(...args),
       ...createSettingsSlice(...args),
       ...createDevicePreferences(...args),
+      ...createReleaseNotesSlice(...args),
     }),
     {
       name: "wf-ui",

@@ -5,6 +5,7 @@ import type { DevicePreferences } from "./devicePreferences";
 import type { LayoutState } from "./layout";
 import type { NavState } from "./nav";
 import type { ProjectNavState } from "./projectNav";
+import type { ReleaseNotesState } from "./releaseNotes";
 import type { SettingsState } from "./settings";
 
 /**
@@ -85,6 +86,12 @@ export function clampSidebarWidth(v: unknown): number {
 }
 
 export interface UiState
-  extends NavState, ProjectNavState, LayoutState, SettingsState, DevicePreferences {}
+  extends
+    NavState,
+    ProjectNavState,
+    LayoutState,
+    SettingsState,
+    DevicePreferences,
+    ReleaseNotesState {}
 
 export type UiSlice<T> = StateCreator<UiState, [["zustand/persist", unknown]], [], T>;
