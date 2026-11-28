@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample};
 
-use super::audio::{Resampler, WHISPER_RATE};
+use super::audio::{loudest_channel, Resampler, WHISPER_RATE};
 
 /// Longest recording; capture stops on its own here.
 pub const MAX_RECORDING: Duration = Duration::from_secs(5 * 60);
@@ -201,13 +201,10 @@ where
                     if len >= SAMPLE_CAP {
                         break;
                     }
-                    let mut mono = 0.0;
-                    for &sample in frame {
-                        let value = sample.to_sample::<f32>();
-                        loudest = loudest.max(value.abs());
-                        mono += value;
-                    }
-                    resampler.push(mono / channels as f32, |sample| {
+                    let mono =
+                        loudest_channel(frame.iter().map(|sample| sample.to_sample::<f32>()));
+                    loudest = loudest.max(mono.abs());
+                    resampler.push(mono, |sample| {
                         if let Some(slot) = buffer.samples.get(len) {
                             slot.store(sample.to_bits(), Ordering::Relaxed);
                             len += 1;

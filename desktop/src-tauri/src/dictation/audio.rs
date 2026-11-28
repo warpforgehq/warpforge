@@ -5,6 +5,7 @@ pub struct Resampler {
     rate: u32,
     filled: u32,
     sum: f32,
+    previous: Option<f32>,
 }
 
 impl Resampler {
@@ -13,10 +14,22 @@ impl Resampler {
             rate: rate.max(1),
             filled: 0,
             sum: 0.0,
+            previous: None,
         }
     }
 
     pub fn push(&mut self, sample: f32, mut emit: impl FnMut(f32)) {
+        if self.rate < WHISPER_RATE {
+            if let Some(previous) = self.previous.replace(sample) {
+                while self.filled < WHISPER_RATE {
+                    let fraction = self.filled as f32 / WHISPER_RATE as f32;
+                    emit(previous + fraction * (sample - previous));
+                    self.filled += self.rate;
+                }
+                self.filled -= WHISPER_RATE;
+            }
+            return;
+        }
         // Average each output interval, weighting input frames that span its boundary.
         let mut remaining = WHISPER_RATE;
         while remaining > 0 {
@@ -33,15 +46,28 @@ impl Resampler {
     }
 }
 
+pub fn loudest_channel(samples: impl Iterator<Item = f32>) -> f32 {
+    samples.fold(0.0_f32, |loudest, sample| {
+        if sample.abs() > loudest.abs() {
+            sample
+        } else {
+            loudest
+        }
+    })
+}
+
 #[cfg(test)]
 pub fn to_whisper_input(interleaved: &[f32], channels: u16, rate: u32) -> Vec<f32> {
     let mut output = Vec::new();
     let mut resampler = Resampler::new(rate);
     let channels = usize::from(channels);
     for frame in interleaved.chunks_exact(channels) {
-        resampler.push(frame.iter().sum::<f32>() / channels as f32, |sample| {
+        resampler.push(loudest_channel(frame.iter().copied()), |sample| {
             output.push(sample)
         });
+    }
+    if let Some(last) = resampler.previous {
+        resampler.push(last, |sample| output.push(sample));
     }
     output
 }
@@ -104,6 +130,20 @@ mod tests {
         resampler.push(1.0, |sample| output.push(sample));
         resampler.push(0.0, |sample| output.push(sample));
         assert_eq!(output, [1.0 / 3.0, 1.0 / 3.0]);
+    }
+
+    #[test]
+    fn interpolates_below_the_target_rate() {
+        assert_eq!(
+            to_whisper_input(&[0.0, 1.0, 0.0], 1, 8_000),
+            [0.0, 0.5, 1.0, 0.5, 0.0, 0.0]
+        );
+    }
+
+    #[test]
+    fn an_empty_second_channel_does_not_attenuate_speech() {
+        let actual = to_whisper_input(&[0.25, 0.0, 0.0, -0.5], 2, WHISPER_RATE);
+        assert_eq!(actual, [0.25, -0.5]);
     }
 
     #[test]
