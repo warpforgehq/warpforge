@@ -47,3 +47,4 @@ stale and then misleads.
 | [0033](0033-project-mode.md) | A project is a mode of the Tasks panel; its sections fill the main area without tabs |
 | [0034](0034-spaces.md) | A space groups projects, and a task sees its siblings as extra folders |
 | [0035](0035-project-config-editing.md) | The project config is edited in place, from the UI or by hand, through one daemon writer |
+| [0036](0036-dictation-engine.md) | Dictation runs every model through one GGUF engine, Parakeet Ultra by default |
