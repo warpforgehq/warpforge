@@ -1,17 +1,18 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { TaskInfo, WorkflowRunInfo, WorkflowWaitKind } from "../protocol";
-import { ChatComposer } from "./ChatComposer";
+import type { TaskInfo, WorkflowRunInfo, WorkflowWaitKind } from "../../protocol";
+import { renderSessionChat } from "./renderSessionChatForTest";
 
 const request = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({}));
 const workflowReply = vi.fn<(...args: unknown[]) => Promise<void>>(async () => {});
 const workflowResume = vi.fn<(...args: unknown[]) => Promise<void>>(async () => {});
 const workflowDecide = vi.fn<(...args: unknown[]) => Promise<void>>(async () => {});
 
-vi.mock("../daemon", () => ({
+vi.mock("../../daemon", () => ({
   daemon: {
+    loadSessionHistory: async () => {},
     request: (...args: unknown[]) => request(...(args as [])),
     workflowDecide: (...args: unknown[]) => workflowDecide(...(args as [])),
     workflowReply: (...args: unknown[]) => workflowReply(...(args as [])),
@@ -47,30 +48,17 @@ function run(waiting?: WorkflowWaitKind): WorkflowRunInfo {
   };
 }
 
-function renderComposer(t: TaskInfo) {
-  return render(
-    <ChatComposer
-      commands={[]}
-      files={[]}
-      filesLoading={false}
-      imageSupported={false}
-      onBeforeSend={vi.fn<() => void>()}
-      task={t}
-    />,
-  );
-}
-
 async function send(text: string) {
   const user = userEvent.setup();
   await user.type(screen.getByRole("textbox"), text);
   await user.click(screen.getByRole("button", { name: /send/i }));
 }
 
-describe("ChatComposer — workflow parents", () => {
+describe("SessionChat workflow composer", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("prompts the agent session for a regular task", async () => {
-    renderComposer(task(null));
+    renderSessionChat(task(null));
     await send("hello");
     expect(request).toHaveBeenCalledWith(
       "session.prompt",
@@ -80,20 +68,20 @@ describe("ChatComposer — workflow parents", () => {
   });
 
   it("routes a message to the asking stage when a question is pending", async () => {
-    renderComposer(task(run("question")));
+    renderSessionChat(task(run("question")));
     await send("Postgres");
     expect(workflowReply).toHaveBeenCalledWith("t_1", "Postgres", undefined);
     expect(request).not.toHaveBeenCalledWith("session.prompt", expect.anything());
   });
 
   it("resumes a paused pipeline, passing the message as guidance", async () => {
-    renderComposer(task(run("paused")));
+    renderSessionChat(task(run("paused")));
     await send("prefer the simpler fix");
     expect(workflowResume).toHaveBeenCalledWith("t_1", "prefer the simpler fix");
   });
 
   it("turns a message at the review limit into one more round with guidance", async () => {
-    renderComposer(task(run("limit")));
+    renderSessionChat(task(run("limit")));
     await send("focus on the parser");
     expect(workflowDecide).toHaveBeenCalledWith("t_1", "extend", {
       barrierId: undefined,
@@ -103,7 +91,7 @@ describe("ChatComposer — workflow parents", () => {
   });
 
   it("disables input while the pipeline runs unattended and points at the stages", () => {
-    renderComposer(task(run()));
+    renderSessionChat(task(run()));
     expect(screen.getByRole("textbox")).toBeDisabled();
     expect(screen.getByRole("textbox")).toHaveAttribute(
       "placeholder",
@@ -111,24 +99,25 @@ describe("ChatComposer — workflow parents", () => {
     );
   });
 
-  it("leaves stopping a pipeline to WorkflowControls, not the composer", () => {
+  it("leaves stopping a pipeline to WorkflowControls", async () => {
     // Two destructive controls a few pixels apart is a trap; the labelled Stop
     // in WorkflowControls owns this for pipelines.
-    renderComposer(task(run()));
-    expect(screen.queryByRole("button", { name: /^stop$/i })).not.toBeInTheDocument();
+    renderSessionChat(task(run()));
+    await userEvent.setup().click(screen.getByRole("button", { name: /^stop$/i }));
+    expect(request).toHaveBeenCalledWith("task.cancel", { task_id: "t_1" });
   });
 
   it("keeps input disabled after the pipeline finishes, with an explanation", () => {
     // The parent never has an agent session, so a message here could only fail
     // with a raw daemon error.
-    renderComposer(task({ ...run(), stage: "done", waiting: null }));
+    renderSessionChat(task({ ...run(), stage: "done", waiting: null }));
     const input = screen.getByRole("textbox");
     expect(input).toBeDisabled();
     expect(input).toHaveAttribute("placeholder", expect.stringContaining("has finished"));
   });
 
   it("never prompts the session-less parent, even with no barrier pending", async () => {
-    renderComposer(task({ ...run(), stage: "done", waiting: null }));
+    renderSessionChat(task({ ...run(), stage: "done", waiting: null }));
     // Disabled input cannot submit, but the routing must refuse regardless.
     expect(request).not.toHaveBeenCalledWith("session.prompt", expect.anything());
   });

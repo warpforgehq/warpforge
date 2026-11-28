@@ -1,16 +1,21 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { TaskInfo } from "../protocol";
-import { ChatComposer } from "./ChatComposer";
+import type { TaskInfo } from "../../protocol";
+import { renderSessionChat } from "./renderSessionChatForTest";
 
-const request = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({}));
+const request = vi.fn<(...args: unknown[]) => Promise<unknown>>(async (method) =>
+  method === "git.branches" ? { current: "main" } : {},
+);
 const invoke = vi.fn<(command: string, args?: Record<string, unknown>) => Promise<unknown>>();
 const listeners = new Map<string, (event: { payload: unknown }) => void>();
 
-vi.mock("../daemon", () => ({
-  daemon: { request: (...args: unknown[]) => request(...(args as [])) },
+vi.mock("../../daemon", () => ({
+  daemon: {
+    loadSessionHistory: async () => {},
+    request: (...args: unknown[]) => request(...(args as [])),
+  },
 }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (command: string, args?: Record<string, unknown>) => invoke(command, args),
@@ -61,24 +66,11 @@ function shell(opts: { installed: boolean; transcript?: string }) {
   });
 }
 
-function renderComposer() {
-  return render(
-    <ChatComposer
-      commands={[]}
-      files={[]}
-      filesLoading={false}
-      imageSupported={false}
-      onBeforeSend={vi.fn<() => void>()}
-      task={task}
-    />,
-  );
-}
-
 function commands() {
   return invoke.mock.calls.map(([command]) => command);
 }
 
-describe("ChatComposer — dictation", () => {
+describe("SessionChat dictation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     listeners.clear();
@@ -91,7 +83,7 @@ describe("ChatComposer — dictation", () => {
   it("inserts the transcript at the cursor without sending", async () => {
     shell({ installed: true, transcript: "зроби commit" });
     const user = userEvent.setup();
-    renderComposer();
+    renderSessionChat(task);
     const box = screen.getByRole<HTMLTextAreaElement>("textbox");
     await user.type(box, "Please now");
     box.setSelectionRange(6, 6);
@@ -115,17 +107,17 @@ describe("ChatComposer — dictation", () => {
         model: "large-v3-turbo-q5_0",
         language: "auto",
         languages: ["uk", "ru", "en"],
-        hints: ["warpforge"],
+        hints: ["warpforge", "main"],
       }),
     });
-    expect(request).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalledWith("session.prompt", expect.anything());
     expect(screen.getByRole("button", { name: "Dictate" })).toBeInTheDocument();
   });
 
   it("cancels on Escape and leaves the draft alone", async () => {
     shell({ installed: true, transcript: "never" });
     const user = userEvent.setup();
-    renderComposer();
+    renderSessionChat(task);
     const box = screen.getByRole<HTMLTextAreaElement>("textbox");
     await user.type(box, "draft");
 
@@ -151,7 +143,7 @@ describe("ChatComposer — dictation", () => {
         : originalInvoke!(command, args),
     );
     const user = userEvent.setup();
-    renderComposer();
+    renderSessionChat(task);
     await user.click(screen.getByRole("button", { name: "Dictate" }));
     await screen.findByRole("status", { name: "Recording" });
     await user.click(screen.getByRole("button", { name: "Send" }));
@@ -163,13 +155,44 @@ describe("ChatComposer — dictation", () => {
     await act(async () => resolve("discard me"));
     expect(await screen.findByRole("button", { name: "Dictate" })).toBeInTheDocument();
     expect(screen.getByRole("textbox")).toHaveValue("");
-    expect(request).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalledWith("session.prompt", expect.anything());
+  });
+
+  it("queues Enter during transcription and sends the combined draft once", async () => {
+    shell({ installed: true });
+    const invokeShell = invoke.getMockImplementation();
+    let resolve = (_text: string) => {};
+    invoke.mockImplementation((command, args) =>
+      command === "dictation_stop"
+        ? new Promise<string>((done) => {
+            resolve = done;
+          })
+        : invokeShell!(command, args),
+    );
+    const user = userEvent.setup();
+    renderSessionChat(task);
+    const box = screen.getByRole("textbox");
+    await user.type(box, "Please");
+    await user.click(screen.getByRole("button", { name: "Dictate" }));
+    await screen.findByRole("status", { name: "Recording" });
+    await user.click(screen.getByRole("button", { name: "Stop dictation" }));
+    await screen.findByText("Transcribing…");
+    await user.type(box, "{Enter}{Enter}");
+
+    expect(request).not.toHaveBeenCalledWith("session.prompt", expect.anything());
+    await act(async () => resolve("commit the changes"));
+    expect(request.mock.calls.filter(([method]) => method === "session.prompt")).toEqual([
+      [
+        "session.prompt",
+        expect.objectContaining({ task_id: task.id, text: "Please commit the changes" }),
+      ],
+    ]);
   });
 
   it("offers the default model download when none is installed", async () => {
     shell({ installed: false });
     const user = userEvent.setup();
-    renderComposer();
+    renderSessionChat(task);
 
     await user.click(screen.getByRole("button", { name: "Dictate" }));
     const download = await screen.findByRole("button", { name: /Download/ });
@@ -181,7 +204,7 @@ describe("ChatComposer — dictation", () => {
 
   it("toggles recording with ⌘⇧D in any keyboard layout", async () => {
     shell({ installed: true, transcript: "hi" });
-    renderComposer();
+    renderSessionChat(task);
 
     fireEvent.keyDown(window, { key: "в", code: "KeyD", metaKey: true, shiftKey: true });
     fireEvent.keyUp(window, { key: "Meta", code: "MetaLeft" });
@@ -194,7 +217,7 @@ describe("ChatComposer — dictation", () => {
   it("stops on release after a push-to-talk hold", async () => {
     shell({ installed: true, transcript: "held" });
     const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
-    renderComposer();
+    renderSessionChat(task);
 
     fireEvent.keyDown(window, { key: "D", code: "KeyD", metaKey: true, shiftKey: true });
     await screen.findByRole("status", { name: "Recording" });
