@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.33.2
+
+### Patch Changes
+
+- [#71](https://github.com/warpforgehq/warpforge/pull/71) [`625ac63`](https://github.com/warpforgehq/warpforge/commit/625ac636f4bb6962bd7a5b701dfb76b8206afb72) Thanks [@ephor](https://github.com/ephor)! - Factory pull requests get a clear commit message even when the agent pauses for input or the task has no backlog item. Changes that delete or rename files deliver successfully.
+
+- [#70](https://github.com/warpforgehq/warpforge/pull/70) [`07fcf93`](https://github.com/warpforgehq/warpforge/commit/07fcf93e444982e28691744d0680b3c17242364f) Thanks [@ephor](https://github.com/ephor)! - **See what's new in every update.** Click **What's new** next to the update button to read the release notes before you install, laid out with clear sections for new features and fixes. After Warpforge restarts into the new version, it shows you what changed once, so you never miss a feature.
+
 ## 0.33.1
 
 ### Patch Changes
