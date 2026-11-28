@@ -1,7 +1,7 @@
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperState};
+use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperState, WhisperToken};
 
 use super::{audio::WHISPER_RATE, transcript, vad};
 
@@ -32,6 +32,12 @@ pub fn transcribe(
         "auto"
     };
     let prompt = prompt.replace('\0', "");
+    // Every Whisper token consumes at least one byte. This buffer avoids the
+    // short-buffer error in the 0.14 tokenizer binding before capping the prompt.
+    let tokens = context
+        .tokenize(&prompt, prompt.len())
+        .map_err(decode_error)?;
+    let prompt = prompt_tail(&tokens, context.n_text_ctx() as usize);
     let mut previous = None;
     for window in vad::windows(ranges) {
         if cancel.load(Ordering::Relaxed) {
@@ -76,7 +82,7 @@ pub fn transcribe(
                 &mut state,
                 &samples[range],
                 language,
-                &prompt,
+                prompt,
                 threads,
                 cancel,
                 &mut text,
@@ -89,11 +95,16 @@ pub fn transcribe(
     Ok(text)
 }
 
+fn prompt_tail(tokens: &[WhisperToken], text_context: usize) -> &[WhisperToken] {
+    let budget = (text_context / 2).saturating_sub(1);
+    &tokens[tokens.len().saturating_sub(budget)..]
+}
+
 fn decode_segment(
     state: &mut WhisperState,
     audio: &[f32],
     language: &str,
-    prompt: &str,
+    prompt: &[WhisperToken],
     threads: usize,
     cancel: &AtomicBool,
     text: &mut String,
@@ -121,7 +132,7 @@ fn decode_segment(
     params.set_print_realtime(false);
     params.set_print_timestamps(false);
     if !prompt.is_empty() {
-        params.set_initial_prompt(prompt);
+        params.set_tokens(prompt);
     }
     let decoded = decode(state, params, audio, cancel);
     if cancel.load(Ordering::Relaxed) {
@@ -276,6 +287,14 @@ mod tests {
             select_language(allowed.into_iter(), &scores, Some("uk"), duration),
             "ru"
         );
+    }
+
+    #[test]
+    fn prompt_token_budget_keeps_the_project_tail() {
+        let tokens: Vec<_> = (0..300).collect();
+        let capped = prompt_tail(&tokens, 448);
+        assert_eq!(capped, &tokens[77..]);
+        assert_eq!(prompt_tail(&tokens[..3], 448), &tokens[..3]);
     }
 
     #[test]

@@ -7,52 +7,67 @@ pub struct Vocabulary {
 }
 
 impl Vocabulary {
-    pub fn new(personal: &str, project: &str, hints: &[String]) -> Self {
-        let mut terms = Vec::new();
+    pub fn new(personal: &str, project: &str, hints: &[String]) -> Result<Self, String> {
+        let mut terms: Vec<_> = hints
+            .iter()
+            .map(String::as_str)
+            .filter(|hint| !hint.is_empty())
+            .collect();
         let mut aliases = Vec::new();
-        for line in project.lines().chain(personal.lines()) {
+        let lines = personal
+            .lines()
+            .map(|line| (line, false))
+            .chain(project.lines().map(|line| (line, true)));
+        for (line, project_term) in lines {
             if let Some((term, variants)) = line.split_once('=') {
                 let term = term.trim();
                 if !term.is_empty() {
                     terms.push(term);
-                    aliases.extend(words(variants).map(|alias| (alias, term)));
+                    aliases.extend(words(variants).map(|alias| (alias, term, project_term)));
                 }
             } else {
                 terms.extend(words(line));
             }
         }
-        terms.extend(
-            hints
-                .iter()
-                .map(String::as_str)
-                .filter(|hint| !hint.is_empty()),
-        );
         let prompt = if terms.is_empty() {
             String::new()
         } else {
             format!("{}.", terms.join(", "))
         };
-        aliases.sort_by_key(|(alias, _)| std::cmp::Reverse(alias.len()));
-        let alternatives: Vec<_> = aliases
-            .iter()
-            .map(|(alias, _)| format!(r"(\b{{start-half}}{}\b{{end-half}})", regex::escape(alias)))
-            .collect();
-        let pattern = (!alternatives.is_empty())
-            .then(|| {
+        aliases.sort_by_key(|(alias, _, project)| (std::cmp::Reverse(alias.len()), !project));
+        let pattern = if aliases.is_empty() {
+            None
+        } else {
+            let alternatives: Vec<_> = aliases
+                .iter()
+                .map(|(alias, _, _)| {
+                    let spelling = alias
+                        .split(['\'', '’', 'ʼ'])
+                        .map(regex::escape)
+                        .collect::<Vec<_>>()
+                        .join("['’ʼ]");
+                    format!(r"(\b{{start-half}}{spelling}\b{{end-half}})")
+                })
+                .collect();
+            Some(
                 RegexBuilder::new(&alternatives.join("|"))
                     .case_insensitive(true)
                     .build()
-                    .ok()
-            })
-            .flatten();
-        Self {
+                    .map_err(|error| {
+                        eprintln!("warpforge: could not compile dictation aliases: {error}");
+                        "Could not load dictation aliases. Check your vocabulary in Voice settings."
+                            .to_string()
+                    })?,
+            )
+        };
+        Ok(Self {
             prompt,
             aliases: aliases
                 .into_iter()
-                .map(|(_, term)| term.to_owned())
+                .map(|(_, term, _)| term.to_owned())
                 .collect(),
             pattern,
-        }
+        })
     }
 
     pub fn replace(&self, text: &str) -> String {
@@ -87,10 +102,20 @@ mod tests {
             "commit = коміт, комміт\nrevision = commit",
             "git commit = гіт коміт",
             &[],
-        );
+        )
+        .unwrap();
         assert_eq!(
             vocab.replace("Коміт, КОММІТ і ГІТ КОМІТ. комітити xкоміт_2 commit."),
             "commit, commit і git commit. комітити xкоміт_2 revision."
+        );
+    }
+
+    #[test]
+    fn matches_apostrophe_variants_and_prefers_project_aliases() {
+        let vocab = Vocabulary::new("personal = про’єкт", "repo = про’єкт", &[]).unwrap();
+        assert_eq!(
+            vocab.replace("про’єкт ПРО'ЄКТ проʼєкт супрепро'єкт"),
+            "repo repo repo супрепро'єкт"
         );
     }
 
@@ -100,11 +125,12 @@ mod tests {
             "PR, worktree\ncommit = коміт",
             "Tauri",
             &["Warpforge".into(), "feat/voice".into()],
-        );
+        )
+        .unwrap();
         assert_eq!(
             vocab.prompt,
-            "Tauri, PR, worktree, commit, Warpforge, feat/voice."
+            "Warpforge, feat/voice, PR, worktree, commit, Tauri."
         );
-        assert!(Vocabulary::new("", "", &[]).prompt.is_empty());
+        assert!(Vocabulary::new("", "", &[]).unwrap().prompt.is_empty());
     }
 }
