@@ -27,7 +27,7 @@ const snapshot: Snapshot = {
 
 function renderDialog() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  return render(
     <QueryClientProvider client={client}>
       <NewTaskDialog open defaultProject="demo" onOpenChange={() => {}} snapshot={snapshot} />
     </QueryClientProvider>,
@@ -185,5 +185,27 @@ describe("New Task dictation", () => {
         expect.objectContaining({ prompt: "Dictated prompt" }),
       ),
     );
+  });
+
+  it("reports discarded dictation when navigating away during transcription", async () => {
+    const info = vi.spyOn(toast, "info");
+    let finish = (_text: string) => {};
+    vi.spyOn(dictation, "stop").mockReturnValue(
+      new Promise<string>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    const { unmount } = renderDialog();
+    await user.click(screen.getByRole("button", { name: "Dictate" }));
+    await screen.findByRole("status", { name: "Recording" });
+    await user.click(screen.getByRole("button", { name: "Start task" }));
+    await screen.findByText("Transcribing…");
+    unmount();
+
+    expect(dictation.cancel).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledWith("Dictation discarded.");
+    await act(async () => finish("Do not send"));
+    expect(daemon.request).not.toHaveBeenCalledWith("task.create", expect.anything());
   });
 });

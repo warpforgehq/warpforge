@@ -25,7 +25,7 @@ export interface Dictation {
   start: () => Promise<void>;
   stop: () => Promise<void>;
   finishForSend: () => boolean;
-  cancel: () => Promise<void>;
+  cancel: (reason?: "navigation") => Promise<void>;
   downloadDefault: () => Promise<void>;
 }
 
@@ -120,21 +120,25 @@ export function useDictation(
     return true;
   }, [stop]);
 
-  const cancel = useCallback(async () => {
-    const current = phaseRef.current.kind;
-    if (current === "needsModel") setPhase({ kind: "idle" });
-    const recording = recordingRef.current;
-    if (!recording || recording.cancelled) return;
-    recording.cancelled = true;
-    if (current === "starting") return;
-    setPhase({ kind: "cancelling" });
-    try {
-      await dictation.cancel(recording.id);
-    } catch (error) {
-      toast.error(message(error));
-    }
-    if (current === "recording") clear(recording);
-  }, [clear, setPhase]);
+  const cancel = useCallback(
+    async (reason?: "navigation") => {
+      const current = phaseRef.current.kind;
+      if (current === "needsModel") setPhase({ kind: "idle" });
+      const recording = recordingRef.current;
+      if (!recording || recording.cancelled) return;
+      recording.cancelled = true;
+      if (reason === "navigation") toast.info("Dictation discarded.");
+      if (current === "starting") return;
+      setPhase({ kind: "cancelling" });
+      try {
+        await dictation.cancel(recording.id);
+      } catch (error) {
+        toast.error(message(error));
+      }
+      if (current === "recording") clear(recording);
+    },
+    [clear, setPhase],
+  );
 
   const start = useCallback(async () => {
     if (phaseRef.current.kind !== "idle") return;
@@ -257,11 +261,12 @@ export function useDictation(
     return () => window.removeEventListener("keydown", onKey, true);
   }, [active, cancel]);
 
-  useEffect(
+  useLayoutEffect(
     () => () => {
       const recording = recordingRef.current;
       if (!recording) return;
       recordingRef.current = null;
+      if (!recording.cancelled) toast.info("Dictation discarded.");
       recording.cancelled = true;
       if (dictationCanFinish(phaseRef.current)) latest.current.onPendingChange?.(false);
       void dictation.cancel(recording.id).catch(() => {});
