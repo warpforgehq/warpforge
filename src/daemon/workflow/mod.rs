@@ -22,9 +22,9 @@ mod tests;
 
 pub use format::{
     clip_summary, display_output, format_diff, format_findings, has_protocol_payload,
-    summarize_findings,
+    strip_protocol_blocks, summarize_findings,
 };
-pub use parse::{merge_reviews, parse_review_verdict, parse_stage_signal};
+pub use parse::{merge_reviews, parse_commit_subject, parse_review_verdict, parse_stage_signal};
 pub use prompt::{
     build_fix_prompt, build_implement_prompt, build_plan_prompt, build_rereview_prompt,
     build_reviewer_prompt, reask_verdict_prompt, PromptCtx,

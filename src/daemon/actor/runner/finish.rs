@@ -175,7 +175,10 @@ impl Daemon {
             worktree,
             base: task.base_branch.clone(),
             title: logic::pr_title(item.as_ref(), title),
-            message: logic::commit_message(item.as_ref(), title, summary.as_deref()),
+            commit_subject: logic::commit_subject(
+                item.as_ref(),
+                workflow_run.and_then(|r| r.commit_subject.as_deref()),
+            ),
             body: logic::pr_body(item.as_ref(), &facts),
         })
     }

@@ -33,6 +33,11 @@ need them, end your reply with exactly one fenced code block of this shape and s
 ```json\n{\"need_user_input\": \"<your question>\"}\n```\n\
 Otherwise, do not emit such a block.";
 
+const COMMIT_SUBJECT_PROTOCOL: &str = "If you completed the implementation, end your reply \
+with a fenced JSON block containing a `commit_subject` for the Factory's commit. Describe the \
+change you made in one Conventional Commits subject of at most 72 characters.\n\
+```json\n{\"commit_subject\": \"<type>: <short description>\"}\n```";
+
 /// Appended to every reviewer prompt — the verdict protocol the engine's
 /// `parse_review_verdict` understands.
 const VERDICT_PROTOCOL: &str = "Scope: judge correctness, regressions, and whether the task's \
@@ -109,7 +114,7 @@ pub fn build_plan_prompt(spec: &WorkflowSpec, ctx: &PromptCtx) -> String {
     finish_prompt(body, QUESTION_PROTOCOL, ctx.guidance.as_deref())
 }
 
-pub fn build_implement_prompt(spec: &WorkflowSpec, ctx: &PromptCtx) -> String {
+pub fn build_implement_prompt(spec: &WorkflowSpec, ctx: &PromptCtx, delivers: bool) -> String {
     let body = match spec.implement.prompt.as_deref() {
         Some(custom) => render_template(custom, &vars_from_ctx(ctx, None)),
         None => {
@@ -126,7 +131,12 @@ pub fn build_implement_prompt(spec: &WorkflowSpec, ctx: &PromptCtx) -> String {
             out
         }
     };
-    finish_prompt(body, QUESTION_PROTOCOL, ctx.guidance.as_deref())
+    let mut prompt = finish_prompt(body, QUESTION_PROTOCOL, ctx.guidance.as_deref());
+    if delivers {
+        prompt.push_str("\n\n");
+        prompt.push_str(COMMIT_SUBJECT_PROTOCOL);
+    }
+    prompt
 }
 
 pub fn build_reviewer_prompt(spec: &WorkflowSpec, reviewer: usize, ctx: &PromptCtx) -> String {

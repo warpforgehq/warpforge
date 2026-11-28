@@ -200,7 +200,11 @@ impl Daemon {
                 let (agent, model) = run.stage_agent(stage, None);
                 let prompt = match stage {
                     StageKind::Plan => workflow::build_plan_prompt(&run.spec, &ctx),
-                    StageKind::Implement => workflow::build_implement_prompt(&run.spec, &ctx),
+                    StageKind::Implement => workflow::build_implement_prompt(
+                        &run.spec,
+                        &ctx,
+                        self.runner_delivers(parent_id),
+                    ),
                     StageKind::Fix => workflow::build_fix_prompt(&run.spec, &ctx),
                     StageKind::Review | StageKind::Verify => unreachable!(),
                 };
@@ -440,6 +444,12 @@ impl Daemon {
                             });
                         match stage {
                             StageKind::Plan => run.plan_output = Some(output.clone()),
+                            StageKind::Implement if self.runner_delivers(&parent_id) => {
+                                run.commit_subject = workflow::parse_commit_subject(&text.closing)
+                                    .or_else(|| workflow::parse_commit_subject(&text.full));
+                                let summary = workflow::strip_protocol_blocks(&output).trim();
+                                run.last_summary = Some(summary.to_string());
+                            }
                             _ => run.last_summary = Some(output.clone()),
                         }
                         self.workflow_event(

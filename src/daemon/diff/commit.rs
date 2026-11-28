@@ -43,6 +43,10 @@ pub async fn commit(
         );
     }
 
+    commit_staged(repo, message, amend).await
+}
+
+pub(crate) async fn commit_staged(repo: &str, message: &str, amend: bool) -> Result<()> {
     // Commit. An empty box on amend means "same message, new content" — the UI
     // allows it deliberately — so reuse the previous message instead of handing
     // git an empty `-m`, which it refuses.

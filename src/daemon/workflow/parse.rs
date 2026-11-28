@@ -21,6 +21,13 @@ pub fn parse_stage_signal(text: &str) -> StageSignal {
     StageSignal::Output
 }
 
+pub fn parse_commit_subject(text: &str) -> Option<String> {
+    extract_last_json_with_key(text, "commit_subject")?
+        .get("commit_subject")?
+        .as_str()
+        .map(str::to_string)
+}
+
 /// Parse a reviewer's verdict from its output. `Err` is a human-readable
 /// reason suitable for the re-ask prompt / failure message.
 pub fn parse_review_verdict(text: &str, reviewer: &str) -> Result<(Verdict, Vec<Finding>), String> {
