@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleHelp } from "lucide-react";
+import { CircleHelp, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,30 @@ const GRADES_HELP =
  */
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function IconAction({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="size-7 text-muted-foreground [&_svg]:size-3.5"
+    >
+      {children}
+    </Button>
+  );
 }
 
 function ModelControl({
@@ -50,11 +74,11 @@ function ModelControl({
 
   if (progress !== undefined) {
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1">
         <span className="text-[0.75rem] tabular-nums text-muted-foreground">{progress}%</span>
-        <Button type="button" variant="ghost" size="sm" onClick={() => void remove()}>
-          Cancel
-        </Button>
+        <IconAction label="Cancel download" onClick={() => void remove()}>
+          <X aria-hidden />
+        </IconAction>
       </div>
     );
   }
@@ -66,15 +90,15 @@ function ModelControl({
     );
   }
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1">
       {!active && (
         <Button type="button" variant="outline" size="sm" onClick={() => setModel(model.id)}>
           Use
         </Button>
       )}
-      <Button type="button" variant="ghost" size="sm" onClick={() => void remove()}>
-        Delete
-      </Button>
+      <IconAction label="Delete" onClick={() => void remove()}>
+        <Trash2 aria-hidden />
+      </IconAction>
     </div>
   );
 }

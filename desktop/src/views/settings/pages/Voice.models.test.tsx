@@ -63,6 +63,28 @@ describe("Voice speech models", () => {
     ).toBeInTheDocument();
   });
 
+  it("combines grades past three languages when the table is narrow", async () => {
+    useVoice.setState({ languages: ["uk", "en", "de", "ru"] });
+    renderPage();
+    await screen.findByText("Parakeet Ultra");
+    const parakeet = row("Parakeet Ultra");
+    expect(within(parakeet).getByLabelText(/^All your languages: /)).toBeInTheDocument();
+    expect(within(parakeet).queryByLabelText(/^Ukrainian/)).not.toBeInTheDocument();
+  });
+
+  it("keeps a column per language up to five when the table is wide", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
+    useVoice.setState({ languages: ["uk", "en", "de", "ru"] });
+    renderPage();
+    await screen.findByText("Parakeet Ultra");
+    expect(within(row("Parakeet Ultra")).getByLabelText(/^German: 4.6%/)).toBeInTheDocument();
+    act(() => useVoice.setState({ languages: ["uk", "en", "de", "ru", "ja", "da"] }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /Missing a language/ }));
+    expect(
+      within(row("Parakeet Ultra")).getByLabelText("Not supported: Japanese, Danish"),
+    ).toBeInTheDocument();
+  });
+
   it("groups installed, supported and partly supported models", async () => {
     vi.spyOn(dictation, "models").mockResolvedValue(installed("whisper-small"));
     useVoice.setState({ languages: ["ja"] });
