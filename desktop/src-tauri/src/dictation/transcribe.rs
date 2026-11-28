@@ -36,9 +36,7 @@ pub fn transcribe(
     let prompt = prompt.replace('\0', "");
     // Every Whisper token consumes at least one byte. This buffer avoids the
     // short-buffer error in the 0.14 tokenizer binding before capping the prompt.
-    let tokens = context
-        .tokenize(&prompt, prompt.len())
-        .map_err(decode_error)?;
+    let tokens = optional_prompt(context.tokenize(&prompt, prompt.len()));
     let prompt = prompt_tail(&tokens, context.n_text_ctx() as usize);
     let mut previous = None;
     for window in vad::windows(ranges) {
@@ -99,6 +97,15 @@ pub fn transcribe(
         return Ok(String::new());
     }
     Ok(text)
+}
+
+fn optional_prompt(result: Result<Vec<WhisperToken>, WhisperError>) -> Vec<WhisperToken> {
+    result.unwrap_or_else(|error| {
+        eprintln!(
+            "warpforge: dictation prompt tokenization failed, continuing without a prompt: {error}"
+        );
+        Vec::new()
+    })
 }
 
 fn prompt_tail(tokens: &[WhisperToken], text_context: usize) -> &[WhisperToken] {
@@ -317,6 +324,13 @@ mod tests {
             select_language(allowed.into_iter(), &scores, Some("uk"), duration),
             "ru"
         );
+    }
+
+    #[test]
+    fn failed_prompt_tokenization_leaves_decoding_unprompted() {
+        let prompt = optional_prompt(Err(WhisperError::InvalidText));
+        assert!(prompt_tail(&prompt, 448).is_empty());
+        assert_eq!(optional_prompt(Ok(vec![1, 2, 3])), [1, 2, 3]);
     }
 
     #[test]
