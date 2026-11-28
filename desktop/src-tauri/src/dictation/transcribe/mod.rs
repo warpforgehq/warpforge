@@ -13,6 +13,7 @@ use super::{
 const MIN_SWITCH_SAMPLES: usize = WHISPER_RATE as usize * 3 / 2;
 const SWITCH_MARGIN: f32 = 0.2;
 const DEFAULT_LANGUAGES: &[&str] = &["uk", "ru", "en"];
+const CYRILLIC_PROBE_SAMPLES: usize = WHISPER_RATE as usize * 5;
 
 pub fn transcribe(
     context: &WhisperContext,
@@ -42,8 +43,15 @@ pub fn transcribe(
     // short-buffer error in the 0.14 tokenizer binding before capping the prompt.
     let tokens = optional_prompt(context.tokenize(&prompt, prompt.len()));
     let prompt = prompt_tail(&tokens, context.n_text_ctx() as usize);
+    let windows = vad::windows(ranges);
+    let languages = if language == "auto" {
+        lock_cyrillic(&mut state, samples, &windows, languages, threads)?
+    } else {
+        languages.to_vec()
+    };
+    let languages = languages.as_slice();
     let mut previous = None;
-    for window in vad::windows(ranges) {
+    for window in windows {
         eprintln!(
             "warpforge: dictation window samples={}..{}",
             window.range.start, window.range.end
@@ -199,10 +207,7 @@ fn detect_language(
         eprintln!("warpforge: dictation language={previous} probability=reused_short_window");
         return Ok(previous);
     }
-    state.pcm_to_mel(audio, threads).map_err(decode_error)?;
-    let (_, probabilities) = state.lang_detect(0, threads).map_err(|error| {
-        backend_error(error, matches!(error, WhisperError::GenericError(-7 | -6)))
-    })?;
+    let probabilities = language_probabilities(state, audio, threads)?;
     let selected = select_language(
         languages.iter().map(String::as_str),
         &probabilities,
@@ -215,6 +220,80 @@ fn detect_language(
         audio.len()
     );
     Ok(selected)
+}
+
+fn language_probabilities(
+    state: &mut WhisperState,
+    audio: &[f32],
+    threads: usize,
+) -> Result<Vec<f32>, RecognitionError> {
+    state.pcm_to_mel(audio, threads).map_err(decode_error)?;
+    let (_, probabilities) = state.lang_detect(0, threads).map_err(|error| {
+        backend_error(error, matches!(error, WhisperError::GenericError(-7 | -6)))
+    })?;
+    Ok(probabilities)
+}
+
+/// Whisper confuses Ukrainian and Russian, so one dictation settles on one of them
+/// and per-window switching only moves between that language and the others.
+fn lock_cyrillic(
+    state: &mut WhisperState,
+    samples: &[f32],
+    windows: &[vad::Window],
+    languages: &[String],
+    threads: usize,
+) -> Result<Vec<String>, RecognitionError> {
+    let probe = cyrillic_probe(windows.iter().map(|window| window.range.len()));
+    let (Some(probe), true) = (probe, both_cyrillic(languages)) else {
+        return Ok(languages.to_vec());
+    };
+    let probabilities =
+        language_probabilities(state, &samples[windows[probe].range.clone()], threads)?;
+    let Some(chosen) = cyrillic_choice(languages, &probabilities) else {
+        return Ok(languages.to_vec());
+    };
+    eprintln!("warpforge: dictation cyrillic language={chosen} probe_window={probe}");
+    Ok(without_other_cyrillic(languages, chosen))
+}
+
+fn cyrillic_probe(lengths: impl Iterator<Item = usize>) -> Option<usize> {
+    let mut longest: Option<(usize, usize)> = None;
+    for (index, length) in lengths.enumerate() {
+        if length >= CYRILLIC_PROBE_SAMPLES {
+            return Some(index);
+        }
+        if longest.is_none_or(|(_, best)| length > best) {
+            longest = Some((index, length));
+        }
+    }
+    longest.map(|(index, _)| index)
+}
+
+fn is_cyrillic(code: &str) -> bool {
+    matches!(whisper_rs::get_lang_str(language_id(code).unwrap_or(-1)), Some("uk" | "ru"))
+}
+
+fn both_cyrillic(languages: &[String]) -> bool {
+    ["uk", "ru"]
+        .iter()
+        .all(|code| languages.iter().any(|l| language_id(l) == language_id(code)))
+}
+
+fn cyrillic_choice(languages: &[String], probabilities: &[f32]) -> Option<&'static str> {
+    if !both_cyrillic(languages) {
+        return None;
+    }
+    let cyrillic = languages.iter().map(String::as_str).filter(|l| is_cyrillic(l));
+    best_language(cyrillic, probabilities).map(|(code, _)| code)
+}
+
+fn without_other_cyrillic(languages: &[String], chosen: &str) -> Vec<String> {
+    let chosen = language_id(chosen);
+    languages
+        .iter()
+        .filter(|l| !is_cyrillic(l) || language_id(l) == chosen)
+        .cloned()
+        .collect()
 }
 
 fn select_language<'a>(
@@ -293,80 +372,4 @@ fn backend_error(error: WhisperError, backend: bool) -> RecognitionError {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn selects_highest_probability_in_allowed_set() {
-        let mut probabilities = vec![0.0; whisper_rs::get_lang_max_id() as usize + 1];
-        for (code, probability) in [("en", 0.2), ("uk", 0.3), ("fr", 0.5)] {
-            probabilities[whisper_rs::get_lang_id(code).unwrap() as usize] = probability;
-        }
-        assert_eq!(
-            best_language(["en", "ru", "uk"].into_iter(), &probabilities),
-            Some(("uk", 0.3))
-        );
-        assert_eq!(
-            best_language(["en", "ru"].into_iter(), &probabilities),
-            Some(("en", 0.2))
-        );
-        assert_eq!(best_language(["invalid"].into_iter(), &probabilities), None);
-    }
-
-    #[test]
-    fn language_switch_needs_duration_and_margin_and_ties_follow_selection() {
-        let mut scores = vec![0.0; whisper_rs::get_lang_max_id() as usize + 1];
-        let uk = language_id("uk").unwrap() as usize;
-        let ru = language_id("ru").unwrap() as usize;
-        scores[uk] = 0.4;
-        scores[ru] = 0.4;
-        let allowed = ["uk", "ru"];
-        let duration = MIN_SWITCH_SAMPLES;
-        assert_eq!(
-            select_language(allowed.into_iter(), &scores, None, duration),
-            "uk"
-        );
-        assert_eq!(
-            select_language(allowed.into_iter().rev(), &scores, None, duration),
-            "ru"
-        );
-        scores[ru] = 0.55;
-        assert_eq!(
-            select_language(allowed.into_iter(), &scores, Some("uk"), duration),
-            "uk"
-        );
-        scores[ru] = 0.7;
-        assert_eq!(
-            select_language(allowed.into_iter(), &scores, Some("uk"), duration - 1),
-            "uk"
-        );
-        assert_eq!(
-            select_language(allowed.into_iter(), &scores, Some("uk"), duration),
-            "ru"
-        );
-    }
-
-    #[test]
-    fn failed_prompt_tokenization_leaves_decoding_unprompted() {
-        let prompt = optional_prompt(Err(WhisperError::InvalidText));
-        assert!(prompt_tail(&prompt, 448).is_empty());
-        assert_eq!(optional_prompt(Ok(vec![1, 2, 3])), [1, 2, 3]);
-    }
-
-    #[test]
-    fn prompt_token_budget_keeps_the_project_tail() {
-        let tokens: Vec<_> = (0..300).collect();
-        let capped = prompt_tail(&tokens, 448);
-        assert_eq!(capped, &tokens[77..]);
-        assert_eq!(prompt_tail(&tokens[..3], 448), &tokens[..3]);
-    }
-
-    #[test]
-    fn abort_callback_reads_live_flag() {
-        let flag = AtomicBool::new(false);
-        let data = std::ptr::from_ref(&flag).cast_mut().cast();
-        assert!(!unsafe { abort(data) });
-        flag.store(true, Ordering::Relaxed);
-        assert!(unsafe { abort(data) });
-    }
-}
+mod tests;
