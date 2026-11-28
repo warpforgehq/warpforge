@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperState};
 
-use super::{audio::WHISPER_RATE, transcript};
+use super::{audio::WHISPER_RATE, transcript, vad};
 
 const DEFAULT_LANGUAGES: &[&str] = &["uk", "ru", "en"];
 
@@ -30,57 +30,103 @@ pub fn transcribe(
         "auto"
     };
     let prompt = prompt.replace('\0', "");
-    for range in ranges {
+    for window in vad::windows(ranges) {
         if cancel.load(Ordering::Relaxed) {
             return Ok(String::new());
         }
-        let audio = &samples[range.clone()];
-        let mut padded = Vec::new();
-        let min_len = WHISPER_RATE as usize * 11 / 10;
-        let audio = if audio.len() < min_len {
-            padded.extend_from_slice(audio);
-            padded.resize(min_len, 0.0);
-            &padded
-        } else {
-            audio
-        };
-        let language = if language == "auto" {
-            detect_language(&mut state, audio, languages, threads)?
-        } else {
-            language
-        };
-        if cancel.load(Ordering::Relaxed) {
-            return Ok(String::new());
-        }
-        let mut params = FullParams::new(SamplingStrategy::BeamSearch {
-            beam_size: 5,
-            patience: -1.0,
-        });
-        params.set_language(Some(language));
-        params.set_n_threads(threads as i32);
-        params.set_no_context(true);
-        params.set_suppress_blank(true);
-        params.set_print_special(false);
-        params.set_print_progress(false);
-        params.set_print_realtime(false);
-        params.set_print_timestamps(false);
-        if !prompt.is_empty() {
-            params.set_initial_prompt(&prompt);
-        }
-        let decoded = decode(&mut state, params, audio, cancel);
-        if cancel.load(Ordering::Relaxed) {
-            return Ok(String::new());
-        }
-        decoded?;
-        let count = state.full_n_segments().map_err(decode_error)?;
-        for i in 0..count {
-            let raw = state.full_get_segment_text_lossy(i).map_err(decode_error)?;
-            if let Some(segment) = transcript::speech_text(&raw) {
-                transcript::append(&mut text, &segment);
+        let mut segments = vec![(window.range.clone(), language)];
+        if language == "auto" {
+            let initial_end = window
+                .pause
+                .as_ref()
+                .map_or(window.range.end, |gap| gap.start);
+            let initial = detect_language(
+                &mut state,
+                &samples[window.range.start..initial_end],
+                languages,
+                threads,
+            )?;
+            segments[0].1 = initial;
+            if let Some(gap) = window.pause.filter(|_| !cancel.load(Ordering::Relaxed)) {
+                let next = detect_language(
+                    &mut state,
+                    &samples[gap.end..window.range.end],
+                    languages,
+                    threads,
+                )?;
+                if next != initial {
+                    segments[0].0.end = gap.start;
+                    segments.push((gap.end..window.range.end, next));
+                }
             }
         }
+        for (range, language) in segments {
+            if cancel.load(Ordering::Relaxed) {
+                return Ok(String::new());
+            }
+            decode_segment(
+                &mut state,
+                &samples[range],
+                language,
+                &prompt,
+                threads,
+                cancel,
+                &mut text,
+            )?;
+        }
+    }
+    if cancel.load(Ordering::Relaxed) {
+        return Ok(String::new());
     }
     Ok(text)
+}
+
+fn decode_segment(
+    state: &mut WhisperState,
+    audio: &[f32],
+    language: &str,
+    prompt: &str,
+    threads: usize,
+    cancel: &AtomicBool,
+    text: &mut String,
+) -> Result<(), String> {
+    let mut padded = Vec::new();
+    let min_len = WHISPER_RATE as usize * 11 / 10;
+    let audio = if audio.len() < min_len {
+        padded.extend_from_slice(audio);
+        padded.resize(min_len, 0.0);
+        &padded
+    } else {
+        audio
+    };
+    let mut params = FullParams::new(SamplingStrategy::BeamSearch {
+        beam_size: 5,
+        patience: -1.0,
+    });
+    params.set_language(Some(language));
+    params.set_n_threads(threads as i32);
+    params.set_no_context(true);
+    params.set_suppress_blank(true);
+    params.set_print_special(false);
+    params.set_print_progress(false);
+    params.set_print_realtime(false);
+    params.set_print_timestamps(false);
+    if !prompt.is_empty() {
+        params.set_initial_prompt(prompt);
+    }
+    let decoded = decode(state, params, audio, cancel);
+    if cancel.load(Ordering::Relaxed) {
+        return Ok(());
+    }
+    decoded?;
+    let count = state.full_n_segments().map_err(decode_error)?;
+    for i in 0..count {
+        let raw = state.full_get_segment_text_lossy(i).map_err(decode_error)?;
+        if let Some(segment) = transcript::speech_text(&raw) {
+            transcript::append(text, &segment);
+        }
+    }
+    Ok(())
 }
 
 fn detect_language(
