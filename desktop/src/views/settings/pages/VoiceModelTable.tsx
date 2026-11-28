@@ -99,16 +99,17 @@ interface TableProps {
 }
 
 const NAME_REM = 9;
-const LANGUAGE_REM = 2.25;
-const SPEED_REM = 2.75;
-const SIZE_REM = 4.25;
-const ACTION_REM = 5;
-const GAP_REM = 0.5;
+const LANGUAGE_REM = 1.75;
+const SPEED_REM = 2.5;
+const SIZE_REM = 3.5;
+const ACTION_REM = 4.25;
+const GAP_REM = 1.25;
 const PADDING_REM = 1.75;
 
 function gridStyle(columns: number): CSSProperties {
   return {
-    gridTemplateColumns: `minmax(${NAME_REM}rem,1fr) repeat(${columns}, ${LANGUAGE_REM}rem) ${SPEED_REM}rem ${SIZE_REM}rem ${ACTION_REM}rem`,
+    gridTemplateColumns: `minmax(${NAME_REM}rem,1fr) repeat(${columns + 3}, auto)`,
+    columnGap: `${GAP_REM}rem`,
   };
 }
 
@@ -116,6 +117,8 @@ function neededRem(columns: number): number {
   const fixed = NAME_REM + SPEED_REM + SIZE_REM + ACTION_REM + PADDING_REM;
   return fixed + columns * LANGUAGE_REM + (columns + 3) * GAP_REM;
 }
+
+const subgrid = "col-span-full grid grid-cols-subgrid items-center";
 
 /**
  * Whether the grade columns collapse into one for this many languages.
@@ -159,20 +162,16 @@ function Row({
     ...(model.installed && model.id === activeModel ? ["In use"] : []),
   ];
   return (
-    <div
-      data-model-row={model.id}
-      style={gridStyle(combined ? 1 : languages.length)}
-      className="grid items-center gap-x-2 px-3.5 py-2"
-    >
-      <div className="min-w-0">
-        <div
-          className="truncate text-[0.8125rem] font-medium text-foreground"
+    <div data-model-row={model.id} className={cn(subgrid, "py-2")}>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+        <span
+          className="min-w-0 max-w-full truncate text-[0.8125rem] font-medium text-foreground"
           title={model.description ? `${model.label}: ${model.description}` : model.label}
         >
           {model.label}
-        </div>
+        </span>
         {badges.length > 0 && (
-          <div className="mt-0.5 flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1">
             {badges.map((badge) => (
               <SettingsBadge key={badge}>{badge}</SettingsBadge>
             ))}
@@ -200,7 +199,7 @@ function Row({
       <span className="flex justify-center">
         <SpeedBars wait={rated.wait} />
       </span>
-      <span className="text-right text-[0.75rem] tabular-nums text-muted-foreground">
+      <span className="justify-self-end text-[0.75rem] tabular-nums text-muted-foreground">
         {formatBytes(model.sizeBytes)}
       </span>
       <div className="flex justify-end">{renderAction(rated)}</div>
@@ -209,7 +208,11 @@ function Row({
 }
 
 function GroupHeading({ children }: { children: ReactNode }) {
-  return <div className={cn(cell, "px-3.5 pb-1 pt-3 normal-case tracking-normal")}>{children}</div>;
+  return (
+    <div className={cn(cell, "col-span-full pb-1 pt-3 normal-case tracking-normal")}>
+      {children}
+    </div>
+  );
 }
 
 /**
@@ -234,19 +237,19 @@ export function ModelTable({ languages, groups, activeModel, renderAction }: Tab
     ));
   const section = (label: string, list: RatedModel[]) =>
     list.length > 0 && (
-      <div role="group" aria-label={label}>
+      <div role="group" aria-label={label} className={subgrid}>
         <GroupHeading>{label}</GroupHeading>
         {rows(list)}
       </div>
     );
 
   return (
-    <div ref={ref} className="py-1">
-      <div
-        style={gridStyle(combined ? 1 : languages.length)}
-        className="grid items-center gap-x-2 px-3.5 pt-2"
-        aria-hidden
-      >
+    <div
+      ref={ref}
+      style={gridStyle(combined ? 1 : languages.length)}
+      className="grid items-center px-3.5 py-1"
+    >
+      <div className={cn(subgrid, "pt-2")} aria-hidden>
         <span className={cell}>Model</span>
         {combined ? (
           <span className={cn(cell, "text-center")}>All</span>
@@ -257,21 +260,21 @@ export function ModelTable({ languages, groups, activeModel, renderAction }: Tab
             </span>
           ))
         )}
-        <span className={cn(cell, "text-center")}>Speed</span>
-        <span className={cn(cell, "text-right")}>Size</span>
+        <span className={cn(cell, "justify-self-center")}>Speed</span>
+        <span className={cn(cell, "justify-self-end")}>Size</span>
         <span />
       </div>
       {section("On this Mac", groups.installed)}
       {section("For your languages", groups.forYou)}
       {groups.missing.length > 0 && (
-        <div role="group" aria-label="Missing a language">
+        <div role="group" aria-label="Missing a language" className={subgrid}>
           <button
             type="button"
             aria-expanded={showMissing}
             onClick={() => setShowMissing((open) => !open)}
             className={cn(
               cell,
-              "flex items-center gap-1 px-3.5 pb-1 pt-3 normal-case tracking-normal hover:text-foreground",
+              "col-span-full flex items-center gap-1 justify-self-start pb-1 pt-3 normal-case tracking-normal hover:text-foreground",
             )}
           >
             <ChevronRight

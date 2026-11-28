@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleHelp, Trash2, X } from "lucide-react";
+import { CircleHelp, Download, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,36 @@ function IconAction({
   );
 }
 
+function ProgressRing({ percent }: { percent: number }) {
+  return (
+    <span className="relative flex items-center justify-center">
+      <svg viewBox="0 0 20 20" style={{ width: "1.25rem", height: "1.25rem" }} aria-hidden>
+        <circle
+          cx="10"
+          cy="10"
+          r="8"
+          fill="none"
+          strokeWidth="2"
+          className="stroke-foreground/15"
+        />
+        <circle
+          cx="10"
+          cy="10"
+          r="8"
+          fill="none"
+          strokeWidth="2"
+          pathLength={100}
+          strokeDasharray={`${percent} 100`}
+          strokeLinecap="round"
+          transform="rotate(-90 10 10)"
+          className="stroke-foreground/70 transition-[stroke-dasharray]"
+        />
+      </svg>
+      <X aria-hidden style={{ position: "absolute", width: "0.625rem", height: "0.625rem" }} />
+    </span>
+  );
+}
+
 function ModelControl({
   model,
   active,
@@ -74,19 +104,16 @@ function ModelControl({
 
   if (progress !== undefined) {
     return (
-      <div className="flex items-center gap-1">
-        <span className="text-[0.75rem] tabular-nums text-muted-foreground">{progress}%</span>
-        <IconAction label="Cancel download" onClick={() => void remove()}>
-          <X aria-hidden />
-        </IconAction>
-      </div>
+      <IconAction label={`Cancel download (${progress}%)`} onClick={() => void remove()}>
+        <ProgressRing percent={progress} />
+      </IconAction>
     );
   }
   if (!model.installed) {
     return (
-      <Button type="button" variant="outline" size="sm" onClick={onDownload}>
-        Download
-      </Button>
+      <IconAction label="Download" onClick={onDownload}>
+        <Download aria-hidden />
+      </IconAction>
     );
   }
   return (
