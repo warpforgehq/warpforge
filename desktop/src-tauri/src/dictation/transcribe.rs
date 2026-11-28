@@ -5,6 +5,8 @@ use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperState};
 
 use super::{audio::WHISPER_RATE, transcript, vad};
 
+const MIN_SWITCH_SAMPLES: usize = WHISPER_RATE as usize * 3 / 2;
+const SWITCH_MARGIN: f32 = 0.2;
 const DEFAULT_LANGUAGES: &[&str] = &["uk", "ru", "en"];
 
 pub fn transcribe(
@@ -30,33 +32,39 @@ pub fn transcribe(
         "auto"
     };
     let prompt = prompt.replace('\0', "");
+    let mut previous = None;
     for window in vad::windows(ranges) {
         if cancel.load(Ordering::Relaxed) {
             return Ok(String::new());
         }
         let mut segments = vec![(window.range.clone(), language)];
         if language == "auto" {
-            let initial_end = window
-                .pause
-                .as_ref()
-                .map_or(window.range.end, |gap| gap.start);
+            let pause = window.pause.filter(|gap| {
+                gap.start - window.range.start >= MIN_SWITCH_SAMPLES
+                    && window.range.end - gap.end >= MIN_SWITCH_SAMPLES
+            });
+            let initial_end = pause.as_ref().map_or(window.range.end, |gap| gap.start);
             let initial = detect_language(
                 &mut state,
                 &samples[window.range.start..initial_end],
                 languages,
                 threads,
+                previous,
             )?;
             segments[0].1 = initial;
-            if let Some(gap) = window.pause.filter(|_| !cancel.load(Ordering::Relaxed)) {
+            previous = Some(initial);
+            if let Some(gap) = pause.filter(|_| !cancel.load(Ordering::Relaxed)) {
                 let next = detect_language(
                     &mut state,
                     &samples[gap.end..window.range.end],
                     languages,
                     threads,
+                    previous,
                 )?;
                 if next != initial {
                     segments[0].0.end = gap.start;
                     segments.push((gap.end..window.range.end, next));
+                    previous = Some(next);
                 }
             }
         }
@@ -104,6 +112,7 @@ fn decode_segment(
         patience: -1.0,
     });
     params.set_language(Some(language));
+    params.set_translate(false);
     params.set_n_threads(threads as i32);
     params.set_no_context(true);
     params.set_suppress_blank(true);
@@ -134,14 +143,40 @@ fn detect_language(
     audio: &[f32],
     languages: &[String],
     threads: usize,
+    previous: Option<&'static str>,
 ) -> Result<&'static str, String> {
+    if let Some(previous) = previous.filter(|_| audio.len() < MIN_SWITCH_SAMPLES) {
+        return Ok(previous);
+    }
     state.pcm_to_mel(audio, threads).map_err(decode_error)?;
     let (_, probabilities) = state.lang_detect(0, threads).map_err(decode_error)?;
-    Ok(
-        best_language(languages.iter().map(String::as_str), &probabilities)
-            .or_else(|| best_language(DEFAULT_LANGUAGES.iter().copied(), &probabilities))
-            .unwrap_or("en"),
-    )
+    Ok(select_language(
+        languages.iter().map(String::as_str),
+        &probabilities,
+        previous,
+        audio.len(),
+    ))
+}
+
+fn select_language<'a>(
+    languages: impl Iterator<Item = &'a str>,
+    probabilities: &[f32],
+    previous: Option<&'static str>,
+    samples: usize,
+) -> &'static str {
+    let (best, score) = best_language(languages, probabilities)
+        .or_else(|| best_language(DEFAULT_LANGUAGES.iter().copied(), probabilities))
+        .unwrap_or(("en", 0.0));
+    if let Some(previous) = previous {
+        let prior = language_id(previous)
+            .and_then(|id| probabilities.get(id as usize))
+            .copied()
+            .unwrap_or_default();
+        if samples < MIN_SWITCH_SAMPLES || score - prior < SWITCH_MARGIN {
+            return previous;
+        }
+    }
+    best
 }
 
 fn language_id(code: &str) -> Option<i32> {
@@ -154,7 +189,7 @@ fn language_id(code: &str) -> Option<i32> {
 fn best_language<'a>(
     languages: impl Iterator<Item = &'a str>,
     probabilities: &[f32],
-) -> Option<&'static str> {
+) -> Option<(&'static str, f32)> {
     languages
         .filter_map(language_id)
         .filter_map(|id| {
@@ -164,8 +199,7 @@ fn best_language<'a>(
             ))
         })
         .filter(|(_, probability)| probability.is_finite())
-        .max_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(language, _)| language)
+        .min_by(|a, b| b.1.total_cmp(&a.1))
 }
 
 fn decode(
@@ -202,13 +236,46 @@ mod tests {
         }
         assert_eq!(
             best_language(["en", "ru", "uk"].into_iter(), &probabilities),
-            Some("uk")
+            Some(("uk", 0.3))
         );
         assert_eq!(
             best_language(["en", "ru"].into_iter(), &probabilities),
-            Some("en")
+            Some(("en", 0.2))
         );
         assert_eq!(best_language(["invalid"].into_iter(), &probabilities), None);
+    }
+
+    #[test]
+    fn language_switch_needs_duration_and_margin_and_ties_follow_selection() {
+        let mut scores = vec![0.0; whisper_rs::get_lang_max_id() as usize + 1];
+        let uk = language_id("uk").unwrap() as usize;
+        let ru = language_id("ru").unwrap() as usize;
+        scores[uk] = 0.4;
+        scores[ru] = 0.4;
+        let allowed = ["uk", "ru"];
+        let duration = MIN_SWITCH_SAMPLES;
+        assert_eq!(
+            select_language(allowed.into_iter(), &scores, None, duration),
+            "uk"
+        );
+        assert_eq!(
+            select_language(allowed.into_iter().rev(), &scores, None, duration),
+            "ru"
+        );
+        scores[ru] = 0.55;
+        assert_eq!(
+            select_language(allowed.into_iter(), &scores, Some("uk"), duration),
+            "uk"
+        );
+        scores[ru] = 0.7;
+        assert_eq!(
+            select_language(allowed.into_iter(), &scores, Some("uk"), duration - 1),
+            "uk"
+        );
+        assert_eq!(
+            select_language(allowed.into_iter(), &scores, Some("uk"), duration),
+            "ru"
+        );
     }
 
     #[test]

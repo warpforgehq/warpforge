@@ -2,6 +2,6 @@
 "warpforge": minor
 ---
 
-Dictate privately in task chats and New Task. Click the microphone or press ⌘⇧D, and hold the shortcut for push-to-talk. Speech stays on your Mac. Auto-detect listens for Ukrainian, Russian and English by default and can switch languages after a pause. In Settings → Voice, choose the languages you speak and add personal or project vocabulary with preferred spellings for technical terms.
+Dictate privately in task chats and New Task. Click the microphone or press ⌘⇧D, and hold the shortcut for push-to-talk. Speech stays on your Mac. Auto-detect listens for Ukrainian, Russian and English by default and can switch languages after a longer pause when it detects a clear change. In Settings → Voice, choose the languages you speak and add personal or project vocabulary with preferred spellings for technical terms.
 
 Press Send or Start task while recording or transcribing to submit when dictation finishes. If no speech is heard, your typed draft still sends. Press Esc during recording or transcription to discard the audio and keep your draft. Longer recordings use less memory and transcribe faster when you pause frequently. Settings → Voice also offers the full-size Large v3 model and shows when transcription is running on the CPU.
