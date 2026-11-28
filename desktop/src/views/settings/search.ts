@@ -91,7 +91,7 @@ const index = {
       "Dictation language",
       "voice speech ukrainian russian english auto-detect",
     ],
-    ["spoken-languages", "Languages I speak", "voice speech auto-detect"],
+    ["spoken-languages", "Languages I speak", "voice speech auto-detect add language"],
     ["custom-words", "Vocabulary", "dictation custom words aliases names terms spelling"],
     ["dictation-microphone", "Microphone", "voice input device audio dictation"],
   ],

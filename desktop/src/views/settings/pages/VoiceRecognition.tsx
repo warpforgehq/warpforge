@@ -1,57 +1,9 @@
 import { useState, useSyncExternalStore } from "react";
 
 import { daemon } from "@/daemon";
-import { DICTATION_LANGUAGES } from "@/lib/dictation";
 import { projectVocabulary, useVoice } from "@/store/voice";
 
 import { settingsControl, SettingsNote, SettingsRow, SettingsSection } from "../primitives";
-
-const languages = DICTATION_LANGUAGES.filter(({ code }) => code !== "auto");
-
-export function SpokenLanguages() {
-  const selected = useVoice((state) => state.languages);
-  const setLanguages = useVoice((state) => state.setLanguages);
-  const labels = languages.filter(({ code }) => selected.includes(code)).map(({ label }) => label);
-
-  return (
-    <SettingsRow
-      id="spoken-languages"
-      title="Languages I speak"
-      description="Auto-detect chooses among these languages."
-      control={
-        <details className="w-56 max-w-full">
-          <summary
-            className={`${settingsControl} cursor-pointer truncate leading-7`}
-            aria-label={`Languages I speak: ${labels.join(", ")}`}
-          >
-            {labels.length > 3 ? `${labels.length} languages` : labels.join(", ")}
-          </summary>
-          <div className="mt-1 grid max-h-48 gap-1 overflow-y-auto rounded-md border border-input p-2 text-xs">
-            {languages.map(({ code, label }) => {
-              const checked = selected.includes(code);
-              return (
-                <label key={code} className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="accent-primary"
-                    checked={checked}
-                    disabled={checked && selected.length === 1}
-                    onChange={() =>
-                      setLanguages(
-                        checked ? selected.filter((item) => item !== code) : [...selected, code],
-                      )
-                    }
-                  />
-                  {label}
-                </label>
-              );
-            })}
-          </div>
-        </details>
-      }
-    />
-  );
-}
 
 function VocabularyField({
   label,

@@ -1,42 +1,37 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  DEFAULT_DICTATION_MODEL,
-  dictation,
-  type DictationModel,
-  LANGUAGE_DETECTOR_MODEL,
-} from "@/lib/dictation";
+import { dictation, type DictationModel, LANGUAGE_DETECTOR_MODEL } from "@/lib/dictation";
 import { useVoice } from "@/store/voice";
+import { DICTATION_CATALOG } from "@/test/dictationCatalog";
 
 import VoicePage from "./Voice";
 
-function model(id: string, role: DictationModel["role"], label = id): DictationModel {
-  return { id, label, description: "", role, sizeBytes: 1, installed: false, isDefault: false };
+function installed(id: string): DictationModel[] {
+  return DICTATION_CATALOG.map((m) => (m.id === id ? { ...m, installed: true } : m));
 }
 
-const catalog = [
-  model(DEFAULT_DICTATION_MODEL, "asr", "Parakeet Ultra"),
-  model("whisper-small", "asr", "Whisper Small"),
-  model(LANGUAGE_DETECTOR_MODEL, "langid", "VoxLingua107 Language ID"),
-  model("silero-vad-v6.2", "vad", "Silero VAD v6.2"),
-];
+function row(name: string): HTMLElement {
+  return screen.getByText(name).closest("[data-model-row]") as HTMLElement;
+}
 
-describe("Voice model notices", () => {
+describe("Voice speech models", () => {
   beforeEach(() => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
-    vi.spyOn(dictation, "models").mockResolvedValue(catalog);
+    vi.spyOn(dictation, "models").mockResolvedValue(DICTATION_CATALOG);
+    vi.spyOn(dictation, "legacyModels").mockResolvedValue([]);
     vi.spyOn(dictation, "devices").mockResolvedValue([]);
     vi.spyOn(dictation, "isCpu").mockResolvedValue(false);
     vi.spyOn(dictation, "onProgress").mockResolvedValue(() => {});
+    useVoice.setState({ languages: ["uk", "en"], language: "auto" });
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-    useVoice.setState({ legacyModel: false, language: "auto" });
+    useVoice.setState({ legacyModel: false, language: "auto", languages: ["uk", "ru", "en"] });
   });
 
   function renderPage() {
@@ -53,22 +48,74 @@ describe("Voice model notices", () => {
     expect(screen.queryByText("Silero VAD v6.2")).not.toBeInTheDocument();
   });
 
-  it("marks the default model as recommended", async () => {
+  it("shows one grade chip per preferred language", async () => {
     renderPage();
-    const title = await screen.findByText("Parakeet Ultra");
-    const row = title.closest("[data-settings-row]") ?? title.parentElement!.parentElement!;
-    expect(within(row as HTMLElement).getByText("Recommended")).toBeInTheDocument();
+    await screen.findByText("Parakeet Ultra");
+    const parakeet = row("Parakeet Ultra");
+    expect(
+      within(parakeet).getByLabelText("Ukrainian: 5.7% word error rate: B+"),
+    ).toBeInTheDocument();
+    expect(
+      within(parakeet).getByLabelText("English: 4.3% word error rate: A−"),
+    ).toBeInTheDocument();
+    expect(
+      within(row("Whisper Small")).getByLabelText(/Ukrainian: 20.4% .*: D\+/),
+    ).toBeInTheDocument();
+  });
+
+  it("groups installed, supported and partly supported models", async () => {
+    vi.spyOn(dictation, "models").mockResolvedValue(installed("whisper-small"));
+    useVoice.setState({ languages: ["ja"] });
+    renderPage();
+    const onMac = await screen.findByRole("group", { name: "On this Mac" });
+    expect(within(onMac).getByText("Whisper Small")).toBeInTheDocument();
+    expect(within(onMac).getByText("In use")).toBeInTheDocument();
+    const forYou = screen.getByRole("group", { name: "For your languages" });
+    expect(within(forYou).getByText("Whisper Large v3 Turbo")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Missing a language" })).toBeInTheDocument();
+  });
+
+  it("collapses the missing-language group until opened", async () => {
+    useVoice.setState({ languages: ["ja"] });
+    renderPage();
+    const toggle = await screen.findByRole("button", { name: /Missing a language \(2\)/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Parakeet Ultra")).not.toBeInTheDocument();
+    await userEvent.setup().click(toggle);
+    expect(row("Parakeet Ultra")).toHaveTextContent("—");
+  });
+
+  it("moves the Recommended badge when the languages change", async () => {
+    renderPage();
+    await screen.findByText("Parakeet Ultra");
+    expect(within(row("Parakeet Ultra")).getByText("Recommended")).toBeInTheDocument();
+    expect(within(row("Parakeet TDT 0.6B v3")).getByText("Faster")).toBeInTheDocument();
+    act(() => useVoice.setState({ languages: ["ja"] }));
+    expect(within(row("Whisper Large v3 Turbo")).getByText("Recommended")).toBeInTheDocument();
+    expect(within(row("Whisper Large v3")).getByText("More accurate")).toBeInTheDocument();
+  });
+
+  it("offers to delete files of earlier versions", async () => {
+    vi.spyOn(dictation, "legacyModels").mockResolvedValue([
+      { name: "ggml-small-q5_1.bin", sizeBytes: 190_000_000 },
+    ]);
+    const remove = vi.spyOn(dictation, "deleteLegacyModels").mockResolvedValue(undefined);
+    renderPage();
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Delete unused models" }));
+    expect(remove).toHaveBeenCalled();
   });
 
   it("offers the language detector only for Auto-detect", async () => {
     const download = vi.spyOn(dictation, "download").mockResolvedValue(undefined);
     renderPage();
-    const notice = await screen.findByText("Language detection");
-    const row = notice.closest("[id='language-detector']") as HTMLElement;
-    await userEvent.setup().click(within(row).getByRole("button", { name: "Download" }));
+    const notice = await screen.findByText("Language detector");
+    const detector = notice.closest("[id='language-detector']") as HTMLElement;
+    await userEvent.setup().click(within(detector).getByRole("button", { name: "Download" }));
     expect(download).toHaveBeenCalledWith(LANGUAGE_DETECTOR_MODEL);
-    useVoice.setState({ language: "uk" });
+    act(() => useVoice.setState({ language: "uk" }));
     expect(await screen.findByText("Whisper Small")).toBeInTheDocument();
-    expect(screen.queryByText("Language detection")).not.toBeInTheDocument();
+    expect(screen.queryByText("Language detector")).not.toBeInTheDocument();
   });
 });

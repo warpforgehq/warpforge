@@ -3,18 +3,10 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import {
-  DEFAULT_DICTATION_MODEL,
-  dictation,
-  DICTATION_LANGUAGES,
-  type DictationModel,
-  formatBytes,
-  isDesktopShell,
-} from "@/lib/dictation";
+import { dictation, isDesktopShell } from "@/lib/dictation";
 import { useVoice } from "@/store/voice";
 
 import {
-  SettingsBadge,
   settingsControl,
   SettingsNote,
   SettingsPage,
@@ -22,69 +14,10 @@ import {
   SettingsSection,
   Toggle,
 } from "../primitives";
+import { DictationLanguage, SpokenLanguages } from "./VoiceLanguages";
 import { LanguageDetectorNotice } from "./VoiceModelNotices";
-import { SpokenLanguages, VoiceVocabulary } from "./VoiceRecognition";
-
-const MODELS_KEY = ["dictation", "models"];
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function ModelControl({
-  model,
-  active,
-  progress,
-  onDownload,
-}: {
-  model: DictationModel;
-  active: boolean;
-  progress: number | undefined;
-  onDownload: () => void;
-}) {
-  const queryClient = useQueryClient();
-  const setModel = useVoice((s) => s.setModel);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: MODELS_KEY });
-
-  const remove = async () => {
-    try {
-      await dictation.deleteModel(model.id);
-    } catch (error) {
-      toast.error(message(error));
-    }
-    await refresh();
-  };
-
-  if (progress !== undefined) {
-    return (
-      <div className="flex items-center gap-2">
-        <span className="text-[0.75rem] tabular-nums text-muted-foreground">{progress}%</span>
-        <Button type="button" variant="ghost" size="sm" onClick={() => void remove()}>
-          Cancel
-        </Button>
-      </div>
-    );
-  }
-  if (!model.installed) {
-    return (
-      <Button type="button" variant="outline" size="sm" onClick={onDownload}>
-        Download
-      </Button>
-    );
-  }
-  return (
-    <div className="flex items-center gap-2">
-      {!active && (
-        <Button type="button" variant="outline" size="sm" onClick={() => setModel(model.id)}>
-          Use
-        </Button>
-      )}
-      <Button type="button" variant="ghost" size="sm" onClick={() => void remove()}>
-        Delete
-      </Button>
-    </div>
-  );
-}
+import { errorMessage as message, MODELS_KEY, SpeechModels } from "./VoiceModels";
+import { VoiceVocabulary } from "./VoiceRecognition";
 
 export default function VoicePage() {
   const queryClient = useQueryClient();
@@ -144,8 +77,6 @@ export default function VoicePage() {
     progress,
     onDownload: (id: string) => void download(id),
   };
-  const activeModel =
-    installed.find((m) => m.id === voice.model)?.id ?? installed[0]?.id ?? voice.model;
 
   return (
     <SettingsPage page="voice">
@@ -154,63 +85,16 @@ export default function VoicePage() {
           <SettingsNote>Voice input is available in the Warpforge desktop app.</SettingsNote>
         </SettingsSection>
       )}
-      <SettingsSection id="speech-model" title="Speech model">
-        {speechModels.map((model) => {
-          const active = model.installed && model.id === activeModel;
-          return (
-            <SettingsRow
-              key={model.id}
-              title={model.label}
-              meta={
-                <>
-                  <SettingsBadge>{formatBytes(model.sizeBytes)}</SettingsBadge>
-                  {model.id === DEFAULT_DICTATION_MODEL && (
-                    <SettingsBadge>Recommended</SettingsBadge>
-                  )}
-                  {active && <SettingsBadge>In use</SettingsBadge>}
-                </>
-              }
-              description={model.description}
-              control={
-                <ModelControl
-                  model={model}
-                  active={active}
-                  progress={progress[model.id]}
-                  onDownload={() => void download(model.id)}
-                />
-              }
-            />
-          );
-        })}
-        {backend.data && <SettingsNote>Running on CPU.</SettingsNote>}
-        {models.isError && <SettingsNote>{message(models.error)}</SettingsNote>}
-        <SettingsNote>
-          Models download once to ~/.warpforge/models. Speech is transcribed on this Mac and never
-          uploaded.
-        </SettingsNote>
-      </SettingsSection>
+      <SpeechModels
+        models={models.data ?? []}
+        cpu={backend.data ?? false}
+        error={models.error}
+        progress={progress}
+        onDownload={notices.onDownload}
+      />
 
       <SettingsSection title="Recognition">
-        <SettingsRow
-          id="dictation-language"
-          title="Language"
-          description="What you speak. Auto-detect picks one of your languages at the start of each dictation."
-          hint="Pick a language when short phrases come out in the wrong one."
-          control={
-            <select
-              value={voice.language}
-              onChange={(e) => voice.setLanguage(e.target.value)}
-              className={`${settingsControl} max-w-56`}
-              aria-label="Dictation language"
-            >
-              {DICTATION_LANGUAGES.map(({ code, label }) => (
-                <option key={code} value={code}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          }
-        />
+        <DictationLanguage />
         <SpokenLanguages />
         <LanguageDetectorNotice {...notices} />
       </SettingsSection>

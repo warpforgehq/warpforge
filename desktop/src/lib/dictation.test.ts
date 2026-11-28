@@ -14,7 +14,17 @@ function model(
   installed: boolean,
   role: DictationModel["role"] = "asr",
 ): DictationModel {
-  return { id, label: id, description: "", role, sizeBytes: 1, installed, isDefault: false };
+  return {
+    id,
+    label: id,
+    description: "",
+    role,
+    languages: [],
+    sizeBytes: 1,
+    installed,
+    isDefault: false,
+    results: null,
+  };
 }
 
 describe("insertTranscript", () => {

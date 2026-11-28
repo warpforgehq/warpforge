@@ -12,17 +12,17 @@ Talking is often faster than typing a long prompt. Warpforge turns your speech i
 
 Voice input needs a speech model on disk. The first time you press the microphone button in the composer, Warpforge offers to download the recommended one (about 740 MB) and shows the progress right there. It's a one-time download.
 
-You can also manage models in **Settings → Voice**:
+You can also manage models in **Settings → Voice → Speech model**. The table grades each model for the languages you chose in **Languages I speak**, one column per language (a single combined column past five languages):
 
-- **Parakeet Ultra** — the recommended model. The most accurate choice for Ukrainian, Russian, English and 22 more European languages, and fast even without a GPU.
-- **Parakeet TDT 0.6b v3** — about 740 MB. The same 25 European languages, slightly less accurate.
-- **Whisper Large v3 Turbo** — about 890 MB. Covers about 100 languages; slow without a GPU.
-- **Whisper Large v3** — about 1.7 GB. The widest language coverage at usable accuracy; best on Apple Silicon.
-- **Whisper Small** — about 270 MB. Wide language support in a small download, less accurate.
+- **Grades** run from A to F with + and −, based on the word error rate on the FLEURS public speech test set: A is under 5%, F is over 30%. Hover a grade for the exact rate.
+- **Speed** bars show how long a 30-second dictation takes to transcribe on your Mac, four bars being the fastest.
+- **Recommended** balances accuracy and wait, **Faster** is the quickest model with every language at C or better, and **More accurate** has the fewest errors.
 
-Download, switch or delete models from that list. A small voice activity model (about 1 MB) comes along with your first speech model, so silence is never transcribed. Models live in `~/.warpforge/models`. An interrupted download picks up where it left off, and every model is verified before it's used. Intel Macs use the CPU. Apple Silicon Macs can fall back to the CPU if GPU transcription fails. Settings → Voice shows when the CPU is in use.
+Models you have downloaded are listed under **On this Mac**, the rest under **For your languages**. Models that lack one of your languages sit in a collapsed **Missing a language** group. **Change languages** jumps to the language list, and the grades and picks update as you change it.
 
-If you used voice input before, your earlier Whisper model is no longer used: Settings → Voice offers Parakeet Ultra as the new default. The old files stay in `~/.warpforge/models` until you delete them.
+Download, switch or delete models from the table. A small voice activity model (about 1 MB) comes along with your first speech model, so silence is never transcribed. Models live in `~/.warpforge/models`. An interrupted download picks up where it left off, and every model is verified before it's used. Intel Macs use the CPU. Apple Silicon Macs can fall back to the CPU if GPU transcription fails. Settings → Voice shows when the CPU is in use.
+
+If you used voice input before, your earlier Whisper model files are no longer used. While they are on disk, the Speech model section shows **Delete unused models** to free the space.
 
 The first time you record, macOS asks for permission to use the microphone. If you said no, turn it back on in **System Settings → Privacy & Security → Microphone**.
 
@@ -42,9 +42,9 @@ The shortcut works in any keyboard layout, including Ukrainian and Russian.
 
 ## Languages
 
-**Auto-detect** listens to the first few seconds of each dictation and picks one of the languages you chose in **Settings → Voice → Languages I speak**, so Ukrainian is never mistaken for Russian when Russian isn't on your list. Ukrainian, Russian and English are selected by default. If you pick a single language there, Auto-detect simply uses it.
+**Auto** listens to the first few seconds of each dictation and picks one of the languages in **Settings → Voice → Languages I speak**, so Ukrainian is never mistaken for Russian when Russian isn't on your list. Ukrainian, Russian and English are selected by default. Remove a language with the × on its chip, or add one with **Add language** and search by its English or native name. At least one language always stays. If only one is left, Auto simply uses it.
 
-Detection uses a small language detector (about 45 MB). Settings → Voice offers it while Language is Auto-detect; without it the speech model guesses the language on its own. For short phrases that regularly come out in the wrong language, select a fixed language in **Settings → Voice → Language**.
+Detection uses a small **Language detector** (about 45 MB). Settings → Voice offers it while Language is Auto; without it the speech model guesses the language on its own. For short phrases that regularly come out in the wrong language, select a fixed language in **Settings → Voice → Language**: the list offers the languages you speak. Removing that language from your list switches Language back to Auto.
 
 Everything — voice activity, language detection and transcription — runs on your Mac and works offline once the models are downloaded.
 

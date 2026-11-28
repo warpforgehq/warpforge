@@ -55,9 +55,11 @@ describe("New Task dictation", () => {
         label: "Whisper Small",
         description: "",
         role: "asr",
+        languages: [],
         sizeBytes: 1,
         installed: true,
         isDefault: false,
+        results: null,
       },
     ]);
     vi.spyOn(dictation, "start").mockResolvedValue(undefined);
