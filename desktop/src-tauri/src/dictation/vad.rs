@@ -5,7 +5,8 @@ use super::audio::{rms, WHISPER_RATE};
 const FRAME: usize = (WHISPER_RATE / 50) as usize;
 const MIN_VOICED_FRAMES: usize = 4;
 const PAUSE_FRAMES: usize = 20;
-const PADDING_FRAMES: usize = 6;
+const LEADING_FRAMES: usize = 6;
+const HANGOVER_FRAMES: usize = 12;
 const WINDOW: usize = 25 * WHISPER_RATE as usize;
 const PROBE_GAP: usize = WHISPER_RATE as usize / 3;
 const LONG_GAP: usize = 2 * WHISPER_RATE as usize;
@@ -53,29 +54,41 @@ pub fn windows(ranges: &[Range<usize>]) -> Vec<Window> {
     windows
 }
 
-const SPEECH_RMS: f32 = 0.01;
+const MIN_SPEECH_RMS: f32 = 0.003;
+const MAX_SPEECH_RMS: f32 = 0.02;
 
 pub fn speech_ranges(samples: &[f32]) -> Vec<Range<usize>> {
+    let levels: Vec<_> = samples.chunks(FRAME).map(rms).collect();
+    if levels.is_empty() {
+        return Vec::new();
+    }
+    let mut sorted = levels.clone();
+    let (_, noise_floor, _) = sorted.select_nth_unstable_by(levels.len() / 10, f32::total_cmp);
+    let threshold = (*noise_floor * 10.0_f32.sqrt()).clamp(MIN_SPEECH_RMS, MAX_SPEECH_RMS);
     let mut ranges = Vec::new();
     let mut start = 0;
     let mut last = 0;
-    let mut voiced = 0;
-    for (i, frame) in samples.chunks(FRAME).enumerate() {
-        if voiced > 0 && i - last >= PAUSE_FRAMES {
-            if voiced >= MIN_VOICED_FRAMES {
-                ranges.push(padded(start, last, samples.len()));
-            }
-            voiced = 0;
+    let mut streak = 0;
+    let mut active = false;
+    for (i, level) in levels.into_iter().enumerate() {
+        if active && i - last >= PAUSE_FRAMES {
+            ranges.push(padded(start, last, samples.len()));
+            active = false;
         }
-        if rms(frame) >= SPEECH_RMS {
-            if voiced == 0 {
-                start = i;
-            }
+        if level < threshold || !level.is_finite() {
+            streak = 0;
+            continue;
+        }
+        streak += 1;
+        if !active && streak >= MIN_VOICED_FRAMES {
+            start = i + 1 - MIN_VOICED_FRAMES;
+            active = true;
+        }
+        if streak >= 2 {
             last = i;
-            voiced += 1;
         }
     }
-    if voiced >= MIN_VOICED_FRAMES {
+    if active {
         ranges.push(padded(start, last, samples.len()));
     }
     for i in 1..ranges.len() {
@@ -92,7 +105,7 @@ pub fn speech_ranges(samples: &[f32]) -> Vec<Range<usize>> {
 }
 
 fn padded(start: usize, last: usize, len: usize) -> Range<usize> {
-    start.saturating_sub(PADDING_FRAMES) * FRAME..((last + 1 + PADDING_FRAMES) * FRAME).min(len)
+    start.saturating_sub(LEADING_FRAMES) * FRAME..((last + 1 + HANGOVER_FRAMES) * FRAME).min(len)
 }
 
 #[cfg(test)]
@@ -109,8 +122,28 @@ mod tests {
         audio[70 * FRAME..90 * FRAME].fill(0.1);
         assert_eq!(
             speech_ranges(&audio),
-            vec![14 * FRAME..36 * FRAME, 64 * FRAME..96 * FRAME]
+            vec![14 * FRAME..42 * FRAME, 64 * FRAME..102 * FRAME]
         );
+    }
+
+    #[test]
+    fn retains_quiet_speech_and_its_word_ending() {
+        let mut audio = vec![0.0007; 80 * FRAME];
+        let quiet_speech = 10.0_f32.powf(-45.0 / 20.0);
+        audio[20 * FRAME..40 * FRAME].fill(quiet_speech);
+        audio[40 * FRAME..48 * FRAME].fill(quiet_speech / 3.0);
+        let ranges = speech_ranges(&audio);
+        assert_eq!(ranges.len(), 1);
+        assert_eq!(ranges[0], 14 * FRAME..52 * FRAME);
+    }
+
+    #[test]
+    fn ignores_repeated_short_clicks() {
+        let mut audio = vec![0.002; 40 * FRAME];
+        for i in (5..25).step_by(4) {
+            audio[i * FRAME..(i + 1) * FRAME].fill(0.15);
+        }
+        assert!(speech_ranges(&audio).is_empty());
     }
 
     #[test]
