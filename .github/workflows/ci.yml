@@ -140,4 +140,4 @@ jobs:
       - run: bun desktop/scripts/stage-sidecar.mjs --profile debug
       # Compiles the whole crate (a superset of `cargo check`) and runs only the
       # dictation unit tests; replacing the check keeps whisper.cpp to one build.
-      - run: cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml dictation::
+      - run: "cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml dictation::"
