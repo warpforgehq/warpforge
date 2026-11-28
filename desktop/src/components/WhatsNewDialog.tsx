@@ -53,7 +53,7 @@ export function WhatsNewDialog() {
                   : `Version ${release.version} is available to install.`}
               </DialogDescription>
             </DialogHeader>
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+            <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-5">
               <ReleaseNotes version={release.version} notes={release.notes} />
             </div>
             <DialogFooter className="border-t px-6 py-4">

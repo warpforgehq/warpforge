@@ -26,11 +26,11 @@ export function ReleaseNotes({ version, notes }: { version: string; notes?: stri
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 [overflow-wrap:anywhere]">
       {sections.map((section) => (
         <section key={section.label ?? "intro"} className="space-y-2">
           {section.label && (
-            <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <h3 className="text-[0.75rem] font-medium text-muted-foreground">
               {section.label}
             </h3>
           )}
