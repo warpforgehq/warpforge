@@ -16,7 +16,7 @@ import type { TaskInfo, WorkflowRunInfo } from "../protocol";
  * A workflow parent has no agent session of its own — the daemon drives its
  * stages — so this bar (not the composer) is where the pipeline is steered.
  * The composer takes over only when a stage asks a question; see
- * `ChatComposer`.
+ * `SessionChat`.
  */
 export const WorkflowControls = memo(function WorkflowControls({ task }: { task: TaskInfo }) {
   const run = task.workflowRun;
