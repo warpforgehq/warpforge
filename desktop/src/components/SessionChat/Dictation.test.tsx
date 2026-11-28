@@ -98,6 +98,7 @@ describe("SessionChat dictation", () => {
       listeners.get("dictation:level")?.({ payload: { id, level: 0.5, elapsedMs: 3_000 } });
     });
     expect(screen.getByText("0:03")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel dictation" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Stop dictation" }));
     await waitFor(() => expect(box.value).toBe("Please зроби commit now"));
@@ -131,7 +132,7 @@ describe("SessionChat dictation", () => {
     expect(box.value).toBe("draft");
   });
 
-  it.each(["button", "Escape"])("discards in-flight transcription via %s", async (method) => {
+  it("discards in-flight transcription on Escape", async () => {
     shell({ installed: true });
     const originalInvoke = invoke.getMockImplementation();
     let resolve = (_text: string) => {};
@@ -148,9 +149,8 @@ describe("SessionChat dictation", () => {
     await screen.findByRole("status", { name: "Recording" });
     await user.click(screen.getByRole("button", { name: "Send" }));
     await screen.findByText("Transcribing…");
-    if (method === "button")
-      await user.click(screen.getByRole("button", { name: "Cancel dictation" }));
-    else fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("button", { name: "Cancel dictation" })).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(commands()).toContain("dictation_cancel"));
     await act(async () => resolve("discard me"));
     expect(await screen.findByRole("button", { name: "Dictate" })).toBeInTheDocument();
