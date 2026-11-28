@@ -98,6 +98,7 @@ impl ModelCache {
             .to_str()
             .filter(|path| !path.contains('\0'))
             .ok_or_else(|| RecognitionError::Other("The speech model path is invalid.".into()))?;
+        super::native_log::install();
         let mut params = WhisperContextParameters::default();
         params.use_gpu(gpu);
         let context = WhisperContext::new_with_params(path, params).map_err(|e| {

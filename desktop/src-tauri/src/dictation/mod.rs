@@ -7,6 +7,7 @@ mod download;
 mod model;
 #[cfg(test)]
 mod model_tests;
+mod native_log;
 mod session;
 mod transcribe;
 mod transcript;
