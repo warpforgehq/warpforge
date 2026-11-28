@@ -162,6 +162,7 @@ fn main() {
             dictation::commands::dictation_start,
             dictation::commands::dictation_stop,
             dictation::commands::dictation_cancel,
+            dictation::commands::dictation_is_cpu,
             dictation::commands::dictation_download,
             dictation::commands::dictation_delete_model
         ])

@@ -1,11 +1,13 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::capture::{self, Event};
 use super::catalog::{self, ModelStatus};
-use super::{download, ensure_microphone_allowed, transcribe, Dictation};
+use super::vocabulary::Vocabulary;
+use super::{download, ensure_microphone_allowed, transcribe, vad, Dictation};
 
 const NO_AUDIO: &str = "The microphone sent no sound. Allow Warpforge in System Settings → \
                         Privacy & Security → Microphone, then try again.";
@@ -32,93 +34,112 @@ pub async fn dictation_devices() -> Result<Vec<String>, String> {
     blocking(|| Ok(capture::input_devices())).await
 }
 
-/// Start recording. Emits `dictation:level` while recording and
-/// `dictation:limit` if the length cap stops it.
-/// @param device input device name; `None` uses the system default
-/// @returns once the microphone is open
 #[tauri::command]
-pub async fn dictation_start(app: AppHandle, device: Option<String>) -> Result<(), String> {
+pub fn dictation_is_cpu(state: State<'_, Dictation>) -> bool {
+    state.models.is_cpu()
+}
+
+#[tauri::command]
+pub async fn dictation_start(
+    app: AppHandle,
+    id: String,
+    device: Option<String>,
+) -> Result<(), String> {
     ensure_microphone_allowed()?;
-    if app.state::<Dictation>().recording_slot().is_some() {
-        return Err("Already recording.".into());
-    }
+    let state = app.state::<Dictation>();
+    state.reserve(&id)?;
     let emitter = app.clone();
+    let event_id = id.clone();
     let recording = blocking(move || {
         capture::start(device, move |event| match event {
             Event::Level { level, elapsed } => {
                 let _ = emitter.emit(
                     "dictation:level",
-                    serde_json::json!({ "level": level, "elapsedMs": elapsed.as_millis() as u64 }),
+                    serde_json::json!({ "id": event_id, "level": level, "elapsedMs": elapsed.as_millis() as u64 }),
                 );
             }
             Event::LimitReached => {
-                let _ = emitter.emit("dictation:limit", ());
+                let _ = emitter.emit("dictation:limit", &event_id);
             }
         })
-    })
-    .await?;
-    let duplicate = {
-        let state = app.state::<Dictation>();
-        let mut slot = state.recording_slot();
-        if slot.is_some() {
-            Some(recording)
-        } else {
-            *slot = Some(recording);
-            None
-        }
+    }).await;
+    let result = match recording {
+        Ok(recording) => match state.opened(&id, recording) {
+            None => return Ok(()),
+            Some(recording) => blocking(move || recording.finish().map(drop)).await,
+        },
+        Err(error) => Err(error),
     };
-    if let Some(recording) = duplicate {
-        blocking(move || recording.finish().map(drop)).await?;
-        return Err("Already recording.".into());
-    }
-    Ok(())
+    state.release(&id);
+    result
 }
 
-/// Stop recording and transcribe it.
-/// @param model catalog id of the model to use
-/// @param language whisper language code, or `auto`
-/// @param custom_words words to bias spelling toward, comma or newline separated
-/// @returns the transcript; empty when nothing was said
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Recognition {
+    model: String,
+    language: String,
+    languages: Vec<String>,
+    custom_words: String,
+    project_words: String,
+    hints: Vec<String>,
+}
+
 #[tauri::command]
 pub async fn dictation_stop(
     state: State<'_, Dictation>,
-    model: String,
-    language: String,
-    custom_words: String,
+    id: String,
+    options: Recognition,
 ) -> Result<String, String> {
-    let recording = state
-        .recording_slot()
-        .take()
-        .ok_or_else(|| "Not recording.".to_string())?;
+    let (recording, cancel) = state.begin_transcription(&id)?;
     let models = state.models.clone();
-    blocking(move || {
-        let captured = recording.finish()?;
-        if captured.is_empty() {
+    let result = blocking(move || {
+        let input = recording.finish()?;
+        if input.is_empty() || cancel.load(Ordering::Relaxed) {
             return Ok(String::new());
         }
-        if captured.iter().all(|s| *s == 0.0) {
+        if input.iter().all(|s| *s == 0.0) {
             return Err(NO_AUDIO.into());
         }
-        let entry = catalog::find(&model).ok_or_else(|| format!("Unknown model {model}."))?;
+        let ranges = vad::speech_ranges(&input);
+        if ranges.is_empty() {
+            return Ok(String::new());
+        }
+        let entry = catalog::find(&options.model)
+            .ok_or_else(|| format!("Unknown model {}.", options.model))?;
         let dir = catalog::models_dir()?;
         if !catalog::is_installed(&dir, entry) {
             return Err(format!("The {} model is not downloaded.", entry.label));
         }
-        let context = models.get(entry.id, &dir.join(entry.file))?;
-        let prompt = transcribe::initial_prompt(&custom_words);
-        let text = transcribe::transcribe(&context, &captured, &language, &prompt);
-        models.touch();
-        text
+        let vocabulary = Vocabulary::new(
+            &options.custom_words,
+            &options.project_words,
+            &options.hints,
+        );
+        models.run(entry.id, &dir.join(entry.file), &cancel, |context| {
+            transcribe::transcribe(
+                context,
+                &input,
+                &ranges,
+                &options.language,
+                &options.languages,
+                &vocabulary.prompt,
+                &cancel,
+            )
+            .map(|text| vocabulary.replace(&text))
+        })
     })
-    .await
+    .await;
+    state.release(&id);
+    result
 }
 
-/// Stop recording and throw the audio away.
 #[tauri::command]
-pub async fn dictation_cancel(state: State<'_, Dictation>) -> Result<(), String> {
-    let recording = state.recording_slot().take();
-    if let Some(recording) = recording {
-        blocking(move || recording.finish().map(drop)).await?;
+pub async fn dictation_cancel(state: State<'_, Dictation>, id: String) -> Result<(), String> {
+    if let Some(recording) = state.cancel_session(&id) {
+        let result = blocking(move || recording.finish().map(drop)).await;
+        state.release(&id);
+        result?;
     }
     Ok(())
 }
@@ -171,10 +192,4 @@ pub fn dictation_delete_model(state: State<'_, Dictation>, id: String) -> Result
     }
     state.models.unload(entry.id);
     download::delete(&catalog::models_dir()?, entry)
-}
-
-impl Dictation {
-    fn recording_slot(&self) -> std::sync::MutexGuard<'_, Option<capture::Recording>> {
-        self.recording.lock().unwrap_or_else(|e| e.into_inner())
-    }
 }

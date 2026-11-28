@@ -1,0 +1,129 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { daemon } from "@/daemon";
+import { dictation } from "@/lib/dictation";
+import type { Snapshot } from "@/protocol";
+import { useUi } from "@/store/ui";
+import { useVoice } from "@/store/voice";
+
+import NewTaskDialog from "./NewTaskDialog";
+
+const snapshot: Snapshot = {
+  agents: [
+    { id: "claude", displayName: "Claude", enabled: true, acpCommand: "claude", models: [] },
+  ],
+  projects: [
+    { name: "demo", path: "/workspace/demo", portRange: [4000, 4099], declaredServices: [] },
+  ],
+  portforwards: [],
+  services: [],
+  tasks: [],
+  terminals: [],
+};
+
+function renderDialog() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <NewTaskDialog open defaultProject="demo" onOpenChange={() => {}} snapshot={snapshot} />
+    </QueryClientProvider>,
+  );
+}
+
+describe("New Task dictation", () => {
+  beforeEach(() => {
+    vi.stubGlobal("__TAURI_INTERNALS__", {});
+    useUi.setState({ autoNameTasks: false, newTaskWorktree: false });
+    useVoice.setState({
+      customWords: "worktree",
+      projectWords: { demo: "deploy = деплой", other: "private" },
+    });
+    vi.spyOn(daemon, "workflowList").mockResolvedValue([]);
+    vi.spyOn(daemon, "request").mockImplementation(async (method) => {
+      if (method === "task.create") return { taskId: "created" };
+      if (method === "git.branches") return { branches: ["main"], current: "main" };
+      return [];
+    });
+    vi.spyOn(dictation, "models").mockResolvedValue([
+      {
+        id: "small-q5_1",
+        label: "Small",
+        description: "",
+        sizeBytes: 1,
+        installed: true,
+        isDefault: false,
+      },
+    ]);
+    vi.spyOn(dictation, "start").mockResolvedValue(undefined);
+    vi.spyOn(dictation, "cancel").mockResolvedValue(undefined);
+    vi.spyOn(dictation, "onLevel").mockResolvedValue(() => {});
+    vi.spyOn(dictation, "onLimit").mockResolvedValue(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    useVoice.setState({ customWords: "", projectWords: {} });
+  });
+
+  it("inserts dictated text and passes vocabulary from the selected project", async () => {
+    const stop = vi.spyOn(dictation, "stop").mockResolvedValue("Перевір deploy");
+    const user = userEvent.setup();
+    renderDialog();
+    await screen.findByText("main");
+    await user.click(screen.getByRole("button", { name: "Dictate" }));
+    await screen.findByRole("status", { name: "Recording" });
+    await user.click(screen.getByRole("button", { name: "Stop dictation" }));
+
+    await waitFor(() =>
+      expect(screen.getByPlaceholderText("What should the agent do?")).toHaveValue(
+        "Перевір deploy",
+      ),
+    );
+    expect(stop).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        customWords: "worktree",
+        projectWords: "deploy = деплой",
+        hints: ["demo", "main"],
+      }),
+    );
+    expect(daemon.request).not.toHaveBeenCalledWith("task.create", expect.anything());
+  });
+
+  it("finishes recording before submitting the combined prompt", async () => {
+    let finish = (_text: string) => {};
+    const reply = new Promise<string>((resolve) => {
+      finish = resolve;
+    });
+    const stop = vi.spyOn(dictation, "stop").mockReturnValue(reply);
+    const user = userEvent.setup();
+    renderDialog();
+    const prompt = screen.getByPlaceholderText("What should the agent do?");
+    const start = screen.getByRole("button", { name: "Start task" });
+    expect(start).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Dictate" }));
+    await screen.findByRole("status", { name: "Recording" });
+    expect(start).toBeEnabled();
+    await user.type(prompt, "Please");
+    await user.click(start);
+    await screen.findByText("Transcribing…");
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(daemon.request).not.toHaveBeenCalledWith("task.create", expect.anything());
+
+    await act(async () => finish("commit the changes"));
+    await waitFor(() =>
+      expect(daemon.request).toHaveBeenCalledWith(
+        "task.create",
+        expect.objectContaining({ prompt: "Please commit the changes" }),
+      ),
+    );
+    expect(
+      vi.mocked(daemon.request).mock.calls.filter(([method]) => method === "task.create"),
+    ).toHaveLength(1);
+  });
+});

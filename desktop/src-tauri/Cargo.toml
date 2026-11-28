@@ -30,6 +30,7 @@ warpforge-protocol = { path = "../../crates/warpforge-protocol" }
 env_logger = "0.11"
 cpal = "0.16"
 sha2 = "0.10"
+regex = "1"
 whisper-rs = "0.14"
 
 [dev-dependencies]

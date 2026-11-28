@@ -9,6 +9,9 @@ import {
   useState,
 } from "react";
 
+import { dictationCanFinish, useDictation } from "@/hooks/useDictation";
+import { useDictationShortcut } from "@/hooks/useDictationShortcut";
+import { type DictationContext, isDesktopShell } from "@/lib/dictation";
 import { cn } from "@/lib/utils";
 
 import {
@@ -29,6 +32,7 @@ import { AttachButton } from "./composer/AttachButton";
 import { AttachmentBar } from "./composer/AttachmentBar";
 import { ComposerActionButton } from "./composer/ComposerActionButton";
 import { ContextUsageIndicator } from "./composer/ContextUsageIndicator";
+import { DictationButton } from "./composer/DictationButton";
 import { diffAttachment } from "./composer/diffAttachment";
 import { FileMentionMenu } from "./composer/FileMentionMenu";
 import { SlashCommandMenu } from "./composer/SlashCommandMenu";
@@ -80,6 +84,8 @@ export const Composer = forwardRef<
     initialValue?: string;
     onDraftChange?: (text: string) => void;
     hideSendButton?: boolean;
+    voice?: DictationContext;
+    onDictationPendingChange?: (pending: boolean) => void;
     compact?: boolean;
     contextUsage?: ContextUsage;
     className?: string;
@@ -99,6 +105,8 @@ export const Composer = forwardRef<
       initialValue = "",
       onDraftChange,
       hideSendButton = false,
+      voice,
+      onDictationPendingChange,
       compact = false,
       contextUsage,
       className,
@@ -114,7 +122,7 @@ export const Composer = forwardRef<
     const [stopping, setStopping] = useState(false);
     const textRef = useRef<HTMLTextAreaElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
-    const sendActionRef = useRef<() => void>(() => {});
+    const sendActionRef = useRef<(dictatedDraft?: string) => void>(() => {});
     // One error line, one owner: attaching a file, sending and stopping all
     // report through the same state, so neither can leave the other's message
     // stranded under an unrelated action.
@@ -146,6 +154,24 @@ export const Composer = forwardRef<
 
     const insertText = useComposerDictation({ textRef, value, setValue, setCaret, onDraftChange });
 
+    const voiceEnabled = !!voice && isDesktopShell();
+    const dictation = useDictation(
+      (text, submit) => {
+        if (!voiceEnabled || disabled) return;
+        const next = insertText(text);
+        if (submit) sendActionRef.current(next);
+      },
+      voice,
+      onDictationPendingChange,
+    );
+    useDictationShortcut(dictation, voiceEnabled && !disabled && !sending);
+    const cancelDictation = dictation.cancel;
+    useEffect(() => {
+      if ((!voiceEnabled || disabled) && !sending) void cancelDictation();
+    }, [cancelDictation, disabled, sending, voiceEnabled]);
+    const dictationPending = dictationCanFinish(dictation.phase);
+    const dictationBusy =
+      dictation.phase.kind === "transcribing" || dictation.phase.kind === "cancelling";
     useImperativeHandle(ref, () => ({
       attachDiff(file, formattedContent) {
         setDiffs((prev) => [...prev, diffAttachment(file, formattedContent)]);
@@ -214,20 +240,17 @@ export const Composer = forwardRef<
     useEffect(() => setMenuIndex(0), [value]);
 
     const fileSet = useMemo(() => new Set(files.map((file) => file.path)), [files]);
-    const draft = { textRef, value, setValue, setCaret };
-    const drop = useComposerDrop({ ...draft, fileSet, attach });
-    const fileAttachments = extractFileReferences(value)
-      .map(splitFileReference)
-      .filter((fileRef) => fileSet.has(fileRef.path));
+    const drop = useComposerDrop({ textRef, value, setValue, setCaret, fileSet, attach });
 
-    async function send() {
-      const text = value.trim();
-      if (
-        (!text && diffs.length === 0 && attachments.length === 0 && contexts.length === 0) ||
-        disabled ||
-        sending
-      )
-        return;
+    async function send(dictatedDraft?: string) {
+      if (disabled || sending) return;
+      if (dictatedDraft === undefined && dictation.finishForSend()) return;
+      const draft = dictatedDraft ?? value;
+      const text = draft.trim();
+      if (!text && diffs.length === 0 && attachments.length === 0 && contexts.length === 0) return;
+      const fileAttachments = extractFileReferences(draft)
+        .map(splitFileReference)
+        .filter((fileRef) => fileSet.has(fileRef.path));
       const parts = text ? [text] : [];
       diffs.forEach((diff) => parts.push(`\`\`\`diff\n${diff.content}\n\`\`\``));
       contexts.forEach((c) => parts.push(c.body));
@@ -279,7 +302,7 @@ export const Composer = forwardRef<
     }
 
     useLayoutEffect(() => {
-      sendActionRef.current = () => void send();
+      sendActionRef.current = (draft) => void send(draft);
     });
 
     const pickFile = (path: string) => {
@@ -349,8 +372,9 @@ export const Composer = forwardRef<
     };
 
     const hasSubmission = !!(value.trim() || diffs.length || attachments.length || contexts.length);
-    const canSend = hasSubmission && !disabled && !sending;
-    const action = onCancel && !hasSubmission ? "stop" : "send";
+    const canSend = (hasSubmission || dictationPending) && !disabled && !sending && !dictationBusy;
+    const action =
+      onCancel && !hasSubmission && !dictationPending && !dictationBusy ? "stop" : "send";
     return (
       <div className={cn("relative", compact ? "p-1.5" : "p-2", className)} {...drop.handlers}>
         {mentionOpen && (
@@ -431,6 +455,9 @@ export const Composer = forwardRef<
                 e.currentTarget.value = "";
               }}
             />
+            {voiceEnabled && (
+              <DictationButton dictation={dictation} disabled={disabled || sending} />
+            )}
             <AttachButton disabled={disabled || sending} onClick={openFilePicker} />
             <div className="ml-auto shrink-0">
               {contextUsage && contextUsage.size > 0 ? (

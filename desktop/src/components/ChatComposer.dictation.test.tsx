@@ -82,10 +82,10 @@ describe("ChatComposer — dictation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     listeners.clear();
-    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
+    vi.stubGlobal("__TAURI_INTERNALS__", {});
   });
   afterEach(() => {
-    delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
+    vi.unstubAllGlobals();
   });
 
   it("inserts the transcript at the cursor without sending", async () => {
@@ -98,19 +98,26 @@ describe("ChatComposer — dictation", () => {
 
     await user.click(screen.getByRole("button", { name: "Dictate" }));
     expect(await screen.findByRole("status", { name: "Recording" })).toBeInTheDocument();
-    expect(invoke).toHaveBeenCalledWith("dictation_start", { device: null });
+    const id = invoke.mock.calls.find(([command]) => command === "dictation_start")?.[1]?.id;
+    expect(id).toEqual(expect.any(String));
+    expect(invoke).toHaveBeenCalledWith("dictation_start", { id, device: null });
 
     await act(async () => {
-      listeners.get("dictation:level")?.({ payload: { level: 0.5, elapsedMs: 3_000 } });
+      listeners.get("dictation:level")?.({ payload: { id, level: 0.5, elapsedMs: 3_000 } });
     });
     expect(screen.getByText("0:03")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Stop dictation" }));
     await waitFor(() => expect(box.value).toBe("Please зроби commit now"));
-    expect(invoke).toHaveBeenCalledWith(
-      "dictation_stop",
-      expect.objectContaining({ model: "large-v3-turbo-q5_0", language: "auto" }),
-    );
+    expect(invoke).toHaveBeenCalledWith("dictation_stop", {
+      id,
+      options: expect.objectContaining({
+        model: "large-v3-turbo-q5_0",
+        language: "auto",
+        languages: ["uk", "ru", "en"],
+        hints: ["warpforge"],
+      }),
+    });
     expect(request).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Dictate" })).toBeInTheDocument();
   });
@@ -130,6 +137,33 @@ describe("ChatComposer — dictation", () => {
     expect(commands()).not.toContain("dictation_stop");
     expect(await screen.findByRole("button", { name: "Dictate" })).toBeInTheDocument();
     expect(box.value).toBe("draft");
+  });
+
+  it.each(["button", "Escape"])("discards in-flight transcription via %s", async (method) => {
+    shell({ installed: true });
+    const originalInvoke = invoke.getMockImplementation();
+    let resolve = (_text: string) => {};
+    invoke.mockImplementation((command, args) =>
+      command === "dictation_stop"
+        ? new Promise<string>((done) => {
+            resolve = done;
+          })
+        : originalInvoke!(command, args),
+    );
+    const user = userEvent.setup();
+    renderComposer();
+    await user.click(screen.getByRole("button", { name: "Dictate" }));
+    await screen.findByRole("status", { name: "Recording" });
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Transcribing…");
+    if (method === "button")
+      await user.click(screen.getByRole("button", { name: "Cancel dictation" }));
+    else fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(commands()).toContain("dictation_cancel"));
+    await act(async () => resolve("discard me"));
+    expect(await screen.findByRole("button", { name: "Dictate" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    expect(request).not.toHaveBeenCalled();
   });
 
   it("offers the default model download when none is installed", async () => {

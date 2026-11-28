@@ -15,12 +15,14 @@ export interface DictationProgress {
 }
 
 export interface DictationLevel {
+  id: string;
   level: number;
   elapsedMs: number;
 }
 
 export const DEFAULT_DICTATION_MODEL = "large-v3-turbo-q5_0";
 export const DEFAULT_DICTATION_MODEL_BYTES = 574_041_195;
+export const DEFAULT_DICTATION_LANGUAGES = ["uk", "ru", "en"];
 export const MAX_RECORDING_MS = 5 * 60 * 1000;
 
 /** Whisper language codes offered in Settings, the three primary ones first. */
@@ -83,17 +85,31 @@ async function on<T>(event: string, handler: (payload: T) => void): Promise<() =
   return listen<T>(event, (e) => handler(e.payload));
 }
 
+export interface DictationContext {
+  project?: string | null;
+  branch?: string | null;
+}
+
+interface Recognition {
+  model: string;
+  language: string;
+  languages: string[];
+  customWords: string;
+  projectWords: string;
+  hints: string[];
+}
+
 export const dictation = {
   models: () => call<DictationModel[]>("dictation_models"),
   devices: () => call<string[]>("dictation_devices"),
-  start: (device: string | null) => call<void>("dictation_start", { device }),
-  stop: (opts: { model: string; language: string; customWords: string }) =>
-    call<string>("dictation_stop", opts),
-  cancel: () => call<void>("dictation_cancel"),
+  isCpu: () => call<boolean>("dictation_is_cpu"),
+  start: (id: string, device: string | null) => call<void>("dictation_start", { id, device }),
+  stop: (id: string, options: Recognition) => call<string>("dictation_stop", { id, options }),
+  cancel: (id: string) => call<void>("dictation_cancel", { id }),
   download: (id: string) => call<void>("dictation_download", { id }),
   deleteModel: (id: string) => call<void>("dictation_delete_model", { id }),
   onLevel: (handler: (level: DictationLevel) => void) => on("dictation:level", handler),
-  onLimit: (handler: () => void) => on<null>("dictation:limit", () => handler()),
+  onLimit: (handler: (id: string) => void) => on("dictation:limit", handler),
   onProgress: (handler: (progress: DictationProgress) => void) => on("dictation:progress", handler),
 };
 

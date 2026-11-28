@@ -20,6 +20,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "../primitives";
+import { SpokenLanguages, VoiceVocabulary } from "./VoiceRecognition";
 
 const MODELS_KEY = ["dictation", "models"];
 
@@ -89,6 +90,11 @@ export default function VoicePage() {
   const [progress, setProgress] = useState<Record<string, number>>({});
 
   const models = useQuery({ queryKey: MODELS_KEY, queryFn: dictation.models, enabled: desktop });
+  const backend = useQuery({
+    queryKey: ["dictation", "cpu"],
+    queryFn: dictation.isCpu,
+    enabled: desktop,
+  });
   const devices = useQuery({
     queryKey: ["dictation", "devices"],
     queryFn: dictation.devices,
@@ -162,6 +168,7 @@ export default function VoicePage() {
             />
           );
         })}
+        {backend.data && <SettingsNote>Running on CPU.</SettingsNote>}
         {models.isError && <SettingsNote>{message(models.error)}</SettingsNote>}
         <SettingsNote>
           Models download once to ~/.warpforge/models. Speech is transcribed on this Mac and never
@@ -173,7 +180,7 @@ export default function VoicePage() {
         <SettingsRow
           id="dictation-language"
           title="Language"
-          description="What you speak. Auto-detect handles mixed languages."
+          description="What you speak. Auto-detect can switch languages after pauses."
           hint="Pick a language when short phrases come out in the wrong one."
           control={
             <select
@@ -190,23 +197,10 @@ export default function VoicePage() {
             </select>
           }
         />
-        <div id="custom-words" tabIndex={-1} className="space-y-2 px-3.5 py-3">
-          <div>
-            <h3 className="text-[0.8125rem] font-medium text-foreground">Custom words</h3>
-            <p className="mt-0.5 text-[0.75rem] leading-relaxed text-muted-foreground">
-              Names and terms to spell exactly, separated by commas or new lines.
-            </p>
-          </div>
-          <textarea
-            value={voice.customWords}
-            onChange={(e) => voice.setCustomWords(e.target.value)}
-            rows={3}
-            placeholder="Warpforge, worktree, pull request, Tauri"
-            aria-label="Custom words"
-            className={`${settingsControl} h-auto w-full resize-y py-1.5`}
-          />
-        </div>
+        <SpokenLanguages />
       </SettingsSection>
+
+      <VoiceVocabulary />
 
       <SettingsSection title="Microphone">
         <SettingsRow

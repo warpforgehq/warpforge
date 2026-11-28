@@ -6,7 +6,7 @@ sidebar:
   label: Voice input
 ---
 
-Talking is often faster than typing a long prompt. Warpforge turns your speech into text right in the chat composer, and the transcription runs entirely on your Mac: no audio is uploaded anywhere, and it works offline once the speech model is downloaded.
+Talking is often faster than typing a long prompt. Warpforge turns your speech into text in the chat and New Task composers, and the transcription runs entirely on your Mac: no audio is uploaded anywhere, and it works offline once the speech model is downloaded.
 
 ## First run: download a speech model
 
@@ -14,34 +14,37 @@ Voice input needs a speech model on disk. The first time you press the microphon
 
 You can also manage models in **Settings → Voice**:
 
-- **Large v3 Turbo** — recommended. The most accurate, especially when you mix languages in one sentence.
+- **Large v3 Turbo** is the recommended model for speed and accuracy on mixed-language speech.
+- **Large v3** is a 1.1 GB download and takes longer to transcribe.
 - **Small** — about 190 MB. Faster and lighter, but less accurate on mixed speech.
 
-Download, switch or delete models from that list. Models live in `~/.warpforge/models`. An interrupted download picks up where it left off, and every model is verified before it's used.
+Download, switch or delete models from that list. Models live in `~/.warpforge/models`. An interrupted download picks up where it left off, and every model is verified before it's used. Intel Macs use the CPU. Apple Silicon Macs can fall back to the CPU if GPU transcription fails. Settings → Voice shows when the CPU is in use.
 
 The first time you record, macOS asks for permission to use the microphone. If you said no, turn it back on in **System Settings → Privacy & Security → Microphone**.
 
 ## Dictating
 
-1. Click the **microphone** in the chat composer, or press **⌘⇧D**.
+1. Click the **microphone** in the chat or New Task composer, or press **⌘⇧D**.
 2. Speak. The composer shows a live level meter and how long you've been recording.
 3. Click **stop**, or press **⌘⇧D** again.
 
-The text is inserted where your cursor is in the draft, or replaces the selected text. It is never sent on its own, so you can read it over and fix it first.
+The text lands at your cursor or replaces your selection. To send in one step, press **Send** in chat or **Start task** in New Task while recording. Warpforge finishes transcription, inserts the text and submits the combined draft.
 
-- **Push to talk:** hold **⌘⇧D** while you speak and let go to finish.
-- **Cancel:** press **Esc** while recording to throw the recording away.
+- Hold **⌘⇧D** while you speak and let go to finish.
+- Press **Esc** or click **Cancel dictation** during recording or transcription to discard it.
 - A recording can be up to 5 minutes long.
 
 The shortcut works in any keyboard layout, including Ukrainian and Russian.
 
 ## Languages
 
-**Auto-detect** is the default and handles speech that switches between languages, like a Ukrainian sentence full of English technical terms. If short phrases come out in the wrong language, pick yours in **Settings → Voice → Language**: Ukrainian, Russian, English and around thirty more are available.
+**Auto-detect** identifies the language again after a pause. In **Settings → Voice → Languages I speak**, choose the languages you use. Ukrainian, Russian and English are selected by default. For short phrases that regularly come out in the wrong language, select a fixed language in **Settings → Voice → Language**.
 
-## Custom words
+## Vocabulary
 
-List names and terms you want spelled exactly in **Settings → Voice → Custom words**, separated by commas or new lines — for example `Warpforge, worktree, pull request, Tauri`. This keeps project names and English terms spelled correctly even in the middle of Ukrainian or Russian speech.
+Add names and technical terms in **Settings → Voice → Vocabulary**. Enter one term per line, such as `worktree`, or give a term aliases by writing `commit = коміт, комміт`. When a transcript contains a whole alias, Warpforge replaces it with the preferred spelling.
+
+**Personal words** apply everywhere. **Project words** apply to the selected project and are stored in the desktop app on this device. Warpforge also uses the project name and current branch as spelling hints.
 
 ## Microphone
 
