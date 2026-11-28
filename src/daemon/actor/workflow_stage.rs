@@ -384,6 +384,13 @@ impl Daemon {
             return;
         }
 
+        let factory_implement = stage == StageKind::Implement && self.runner_delivers(&parent_id);
+        if factory_implement {
+            run.commit_subject = workflow::parse_commit_subject(&text.closing)
+                .or_else(|| workflow::parse_commit_subject(&text.full))
+                .or(run.commit_subject);
+        }
+
         match stage {
             StageKind::Review => {
                 self.workflow_review_finished(&parent_id, run, child_id, output)
@@ -444,9 +451,7 @@ impl Daemon {
                             });
                         match stage {
                             StageKind::Plan => run.plan_output = Some(output.clone()),
-                            StageKind::Implement if self.runner_delivers(&parent_id) => {
-                                run.commit_subject = workflow::parse_commit_subject(&text.closing)
-                                    .or_else(|| workflow::parse_commit_subject(&text.full));
+                            StageKind::Implement if factory_implement => {
                                 let summary = workflow::strip_protocol_blocks(&output).trim();
                                 run.last_summary = Some(summary.to_string());
                             }

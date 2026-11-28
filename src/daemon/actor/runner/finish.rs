@@ -177,6 +177,7 @@ impl Daemon {
             title: logic::pr_title(item.as_ref(), title),
             commit_subject: logic::commit_subject(
                 item.as_ref(),
+                title,
                 workflow_run.and_then(|r| r.commit_subject.as_deref()),
             ),
             body: logic::pr_body(item.as_ref(), &facts),

@@ -95,7 +95,11 @@ pub(crate) fn pr_title(item: Option<&wire::BacklogItem>, title: &str) -> String 
 const MAX_SUBJECT_CHARS: usize = 72;
 const DEFAULT_SUBJECT: &str = "chore: deliver Factory changes";
 
-pub(crate) fn commit_subject(item: Option<&wire::BacklogItem>, subject: Option<&str>) -> String {
+pub(crate) fn commit_subject(
+    item: Option<&wire::BacklogItem>,
+    title: &str,
+    subject: Option<&str>,
+) -> String {
     if let Some(subject) = subject.map(str::trim).filter(|subject| {
         subject.chars().count() <= MAX_SUBJECT_CHARS
             && !subject.chars().any(char::is_control)
@@ -103,10 +107,24 @@ pub(crate) fn commit_subject(item: Option<&wire::BacklogItem>, subject: Option<&
     }) {
         return subject.to_string();
     }
-    let Some(title) = item.and_then(|item| item.title.trim().lines().next()) else {
-        return DEFAULT_SUBJECT.to_string();
-    };
-    let (prefix, description) = conventional_subject(title).unwrap_or(("chore", title));
+    item.and_then(|item| subject_from_title(&item.title))
+        .or_else(|| subject_from_title(title))
+        .unwrap_or_else(|| DEFAULT_SUBJECT.to_string())
+}
+
+fn subject_from_title(title: &str) -> Option<String> {
+    let title = title.trim().lines().next()?;
+    let (prefix, description) = conventional_subject(title)
+        .or_else(|| {
+            let (prefix, description) = title.split_once(": ")?;
+            [
+                "feat", "fix", "chore", "docs", "refactor", "perf", "test", "style", "ci", "build",
+            ]
+            .into_iter()
+            .find(|kind| kind.eq_ignore_ascii_case(prefix))
+            .map(|kind| (kind, description))
+        })
+        .unwrap_or(("chore", title));
     let mut subject = format!("{prefix}:");
     let prefix_len = subject.chars().count();
     let mut len = prefix_len;
@@ -122,11 +140,7 @@ pub(crate) fn commit_subject(item: Option<&wire::BacklogItem>, subject: Option<&
         subject.push_str(word);
         len += width;
     }
-    if len == prefix_len {
-        DEFAULT_SUBJECT.to_string()
-    } else {
-        subject
-    }
+    (len > prefix_len).then_some(subject)
 }
 
 fn conventional_subject(subject: &str) -> Option<(&str, &str)> {
