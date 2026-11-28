@@ -1,6 +1,7 @@
 import type { Update } from "@tauri-apps/plugin-updater";
 
 import { daemon } from "@/daemon";
+import { useUi } from "@/store/ui";
 
 export type UpdateStatus =
   | "unsupported"
@@ -161,6 +162,9 @@ export class DesktopUpdater {
         return;
       }
       handoffAccepted = true;
+      useUi
+        .getState()
+        .setPendingRelease({ version: this.update.version, notes: this.state.notes ?? "" });
       await daemon.waitForDisconnect();
       await this.update.install();
       const { relaunch } = await import("@tauri-apps/plugin-process");

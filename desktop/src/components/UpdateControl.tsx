@@ -1,4 +1,4 @@
-import { Download, ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
+import { Download, ExternalLink, LoaderCircle, RefreshCw, Sparkles } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,9 @@ import {
 } from "@/components/ui/dialog";
 import { externalChangelogUrl, openExternalLink } from "@/lib/externalLinks";
 import { updater } from "@/lib/updater";
+import { useWhatsNew } from "@/store/whatsNew";
+
+import { WhatsNewDialog } from "./WhatsNewDialog";
 
 interface UpdateControlProps {
   daemonConnected: boolean;
@@ -20,6 +23,7 @@ interface UpdateControlProps {
 export default function UpdateControl({ daemonConnected }: UpdateControlProps) {
   const state = useSyncExternalStore(updater.subscribe, updater.getState);
   const [open, setOpen] = useState(false);
+  const showWhatsNew = useWhatsNew((s) => s.show);
 
   useEffect(() => {
     void updater.initialize();
@@ -34,6 +38,7 @@ export default function UpdateControl({ daemonConnected }: UpdateControlProps) {
 
   if (state.status === "unsupported") return null;
 
+  const { nextVersion } = state;
   const busy = ["checking", "downloading", "installing"].includes(state.status);
   const updateReady = state.status === "ready" || state.status === "installing";
   const hasUpdate = ["available", "downloading", "ready", "installing"].includes(state.status);
@@ -69,10 +74,16 @@ export default function UpdateControl({ daemonConnected }: UpdateControlProps) {
           {hasUpdate && (
             <div className="space-y-3 text-sm">
               <p className="font-medium">Version {state.nextVersion} is available.</p>
-              {state.notes && (
-                <div className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md bg-secondary/60 p-3 text-muted-foreground">
-                  {state.notes}
-                </div>
+              {nextVersion && (
+                <Button
+                  onClick={() => {
+                    setOpen(false);
+                    showWhatsNew({ version: nextVersion, notes: state.notes });
+                  }}
+                  variant="outline"
+                >
+                  <Sparkles /> What's new in {nextVersion}
+                </Button>
               )}
               {state.status === "downloading" && (
                 <p className="text-muted-foreground">
@@ -121,6 +132,7 @@ export default function UpdateControl({ daemonConnected }: UpdateControlProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <WhatsNewDialog />
     </>
   );
 }

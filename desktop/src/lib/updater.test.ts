@@ -14,6 +14,7 @@ const { check, prepareUpdateHandoff, resumeAfterFailedUpdate, update } = vi.hois
 
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.1.0" }));
 vi.mock("@tauri-apps/plugin-updater", () => ({ check }));
+vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: async () => {} }));
 vi.mock("@/daemon", () => ({
   daemon: {
     prepareUpdateHandoff,
@@ -21,6 +22,8 @@ vi.mock("@/daemon", () => ({
     waitForDisconnect: vi.fn<() => Promise<void>>(async () => {}),
   },
 }));
+
+import { useUi } from "@/store/ui";
 
 import { AUTO_CHECK_INTERVAL_MS, DesktopUpdater } from "./updater";
 
@@ -62,6 +65,18 @@ describe("DesktopUpdater", () => {
     });
     expect(update.install).not.toHaveBeenCalled();
     expect(resumeAfterFailedUpdate).toHaveBeenCalledOnce();
+  });
+
+  it("saves the release notes with the version it is about to install", async () => {
+    prepareUpdateHandoff.mockResolvedValueOnce({ ready: true, blockers: [] } as never);
+    const updater = new DesktopUpdater();
+
+    await updater.check();
+    await updater.download();
+    await updater.installAndRestart();
+
+    expect(update.install).toHaveBeenCalledOnce();
+    expect(useUi.getState().pendingRelease).toEqual({ version: "0.2.0", notes: "Safer updates" });
   });
 
   describe("startAutoCheck", () => {
