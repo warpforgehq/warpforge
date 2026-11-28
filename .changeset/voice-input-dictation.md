@@ -6,4 +6,4 @@ Dictate privately in task chats and New Task. Click the microphone or press ⌘�
 
 Press Send or Start task while recording or transcribing to submit when dictation finishes. If no speech is heard, your typed draft still sends. Press Esc during recording or transcription to discard the audio and keep your draft. Warpforge tells you if leaving a composer discards dictation. Longer recordings use less memory and transcribe faster when you pause frequently. Voice input picks up quieter microphones, including ones with a single active channel, chooses a stable channel for each audio block, and preserves soft word endings. Settings → Voice also offers the full-size Large v3 model and shows when transcription is running on the CPU. Warpforge tries the GPU again when it next loads a model on Apple Silicon.
 
-To investigate recognition issues, enable Keep the last recording in Settings → Voice → Diagnostics, then use Show in Finder to listen to the saved audio.
+To investigate recognition issues, enable Keep the last recording in Settings → Voice → Diagnostics, then use Show in Finder to listen to the exact audio sent for transcription.
