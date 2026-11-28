@@ -1,10 +1,12 @@
 use std::fs::File;
 use std::io::BufWriter;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
+use transcribe_cpp::CancelToken;
+
 use super::audio::WHISPER_RATE;
+use super::vocabulary::Delivery;
 
 pub fn recording_path() -> Result<PathBuf, String> {
     dirs::home_dir()
@@ -13,14 +15,14 @@ pub fn recording_path() -> Result<PathBuf, String> {
 }
 
 pub struct Diagnostics<'a> {
-    pub cancel: &'a AtomicBool,
+    pub cancel: &'a CancelToken,
     pub warning: Option<String>,
     writer: Option<hound::WavWriter<BufWriter<File>>>,
     decoded: Duration,
 }
 
 impl<'a> Diagnostics<'a> {
-    pub fn new(cancel: &'a AtomicBool, keep_recording: bool) -> Self {
+    pub fn new(cancel: &'a CancelToken, keep_recording: bool) -> Self {
         let mut diagnostics = Self {
             cancel,
             warning: None,
@@ -48,11 +50,18 @@ impl<'a> Diagnostics<'a> {
         }
     }
 
-    pub fn decoded(&mut self, started: Instant, samples: usize, language: &str) {
+    pub fn engine(&self, backend: &str, language: Option<&str>, vocabulary: Delivery) {
+        eprintln!(
+            "warpforge: dictation backend={backend} language={} vocabulary={vocabulary:?}",
+            language.unwrap_or("auto")
+        );
+    }
+
+    pub fn decoded(&mut self, started: Instant, samples: usize) {
         let elapsed = started.elapsed();
         self.decoded += elapsed;
         eprintln!(
-            "warpforge: dictation decode language={language} samples={samples} decode_ms={}",
+            "warpforge: dictation decode samples={samples} decode_ms={}",
             elapsed.as_millis()
         );
     }
@@ -104,7 +113,7 @@ mod tests {
     fn saves_the_exact_decode_samples_and_overwrites_the_previous_recording() {
         let dir = crate::dictation::test_dir();
         let path = dir.join("last.wav");
-        let cancel = AtomicBool::new(false);
+        let cancel = CancelToken::new();
         let mut diagnostics = Diagnostics::new(&cancel, false);
         assert!(diagnostics.writer.is_none());
         diagnostics.writer = Some(create_writer(&path).unwrap());

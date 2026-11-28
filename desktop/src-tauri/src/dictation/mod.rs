@@ -1,6 +1,7 @@
 mod audio;
 mod capture;
 mod catalog;
+mod chunking;
 pub mod commands;
 mod diagnostics;
 mod download;
@@ -8,6 +9,7 @@ mod model;
 #[cfg(test)]
 mod model_tests;
 mod native_log;
+mod pipeline;
 mod session;
 mod transcribe;
 mod transcript;

@@ -1,0 +1,2005 @@
+{
+  "schema": 2,
+  "defaultModel": "parakeet-ultra",
+  "benchmarks": {
+    "quant": "Q8_0",
+    "accuracy": {
+      "dataset": "fleurs",
+      "split": "test"
+    },
+    "speed": {
+      "accelerated": {
+        "machine": "ryzen-4750u",
+        "backend": "vulkan"
+      },
+      "cpu": {
+        "machine": "ryzen-4750u",
+        "backend": "cpu"
+      }
+    }
+  },
+  "models": [
+    {
+      "id": "parakeet-ultra",
+      "name": "Parakeet Ultra",
+      "description": "Best accuracy across 25 European languages",
+      "repository": "handy-computer/parakeet-ultra-gguf",
+      "revision": "39eeb55181f0d354fd934f06e92fd8d5037fed8e",
+      "license": "cc-by-4.0",
+      "languages": [
+        "en",
+        "de",
+        "fr",
+        "es",
+        "it",
+        "pt",
+        "ru",
+        "uk",
+        "hr",
+        "sl",
+        "lv",
+        "lt",
+        "et",
+        "fi",
+        "sv",
+        "da",
+        "nl",
+        "pl",
+        "cs",
+        "sk",
+        "hu",
+        "ro",
+        "bg",
+        "el",
+        "mt"
+      ],
+      "capabilities": {
+        "streaming": false,
+        "translate": false,
+        "languageDetection": true
+      },
+      "quant": "Q8_0",
+      "role": "asr",
+      "files": {
+        "F32": {
+          "filename": "parakeet-ultra-F32.gguf",
+          "size": 2509290240,
+          "sha256": "ae1df0bc1abd85407718b9be718634aad81cbba44ae18da078cc0dfa2d6eb5de"
+        },
+        "F16": {
+          "filename": "parakeet-ultra-F16.gguf",
+          "size": 1256724448,
+          "sha256": "cd97f94fa50a034a9019a47e2ed7a2de3963eed8316d1df4de9efdccca6fe78d"
+        },
+        "Q8_0": {
+          "filename": "parakeet-ultra-Q8_0.gguf",
+          "size": 740363168,
+          "sha256": "007a59761e9258779f189df396b50d12b83bb5b79e66df4b955c230d2f2a0a59"
+        },
+        "Q6_K": {
+          "filename": "parakeet-ultra-Q6_K.gguf",
+          "size": 611196832,
+          "sha256": "ba146253d9b5eb7c729dfa897174cb5bad0a7d05129863805e0caf7d571c7493"
+        },
+        "Q5_K_M": {
+          "filename": "parakeet-ultra-Q5_K_M.gguf",
+          "size": 549800864,
+          "sha256": "f6e3d8172547a3bb468e92ff395696e6d2e0371a9e52690a27741b4e8561c997"
+        },
+        "Q4_K_M": {
+          "filename": "parakeet-ultra-Q4_K_M.gguf",
+          "size": 486280096,
+          "sha256": "c69b7a5f9071a7afd8a1818ef7ae542c386c4b01ed0cac380c19a99947646bf9"
+        }
+      }
+    },
+    {
+      "id": "parakeet-tdt-0.6b-v3",
+      "name": "Parakeet TDT 0.6B v3",
+      "description": "Fast and accurate, great overall multilingual pick",
+      "repository": "handy-computer/parakeet-tdt-0.6b-v3-gguf",
+      "revision": "85ac09ea12fc4b1112fa76810059364bc6adc9de",
+      "license": "cc-by-4.0",
+      "languages": [
+        "bg",
+        "hr",
+        "cs",
+        "da",
+        "nl",
+        "en",
+        "et",
+        "fi",
+        "fr",
+        "de",
+        "el",
+        "hu",
+        "it",
+        "lv",
+        "lt",
+        "mt",
+        "pl",
+        "pt",
+        "ro",
+        "ru",
+        "sk",
+        "sl",
+        "es",
+        "sv",
+        "uk"
+      ],
+      "capabilities": {
+        "streaming": false,
+        "translate": false,
+        "languageDetection": true
+      },
+      "quant": "Q8_0",
+      "role": "asr",
+      "files": {
+        "F32": {
+          "filename": "parakeet-tdt-0.6b-v3-F32.gguf",
+          "size": 2508435616,
+          "sha256": "bbd36acd8c6fbb817e658e3acc9f75002cb6a74932c687e74fefccfcc7b9f47e"
+        },
+        "F16": {
+          "filename": "parakeet-tdt-0.6b-v3-F16.gguf",
+          "size": 1255869856,
+          "sha256": "d9ec7e2c39da7b4fec3e01e71e82c7f7bbe97741e08c0c054091bf3d520a41d3"
+        },
+        "Q8_0": {
+          "filename": "parakeet-tdt-0.6b-v3-Q8_0.gguf",
+          "size": 739508576,
+          "sha256": "5859f77944efcd8eafa23a6350731960b2b55b2203df51f319665c807d802cc7"
+        },
+        "Q6_K": {
+          "filename": "parakeet-tdt-0.6b-v3-Q6_K.gguf",
+          "size": 610342240,
+          "sha256": "ab1bbcbe3e1c4c2ec12ca1df1aeafd22e9043ce7262e4b5f5c5d7d76418a9ae8"
+        },
+        "Q5_K_M": {
+          "filename": "parakeet-tdt-0.6b-v3-Q5_K_M.gguf",
+          "size": 548946272,
+          "sha256": "cc722e76adc1a629fc0b2535de879d99b8160d07ad4c0215e2ca7d7ea0ae4b8f"
+        },
+        "Q4_K_M": {
+          "filename": "parakeet-tdt-0.6b-v3-Q4_K_M.gguf",
+          "size": 485425504,
+          "sha256": "b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181"
+        }
+      }
+    },
+    {
+      "id": "whisper-large-v3-turbo",
+      "name": "Whisper Large v3 Turbo",
+      "description": "Accurate in many languages. Slow without a GPU",
+      "repository": "handy-computer/whisper-large-v3-turbo-gguf",
+      "revision": "5eaf945c7978e564bae5b28a5b1639dd93c2bfb1",
+      "license": "apache-2.0",
+      "languages": [
+        "af",
+        "am",
+        "ar",
+        "as",
+        "az",
+        "ba",
+        "be",
+        "bg",
+        "bn",
+        "bo",
+        "br",
+        "bs",
+        "ca",
+        "cs",
+        "cy",
+        "da",
+        "de",
+        "el",
+        "en",
+        "es",
+        "et",
+        "eu",
+        "fa",
+        "fi",
+        "fo",
+        "fr",
+        "gl",
+        "gu",
+        "haw",
+        "ha",
+        "he",
+        "hi",
+        "hr",
+        "ht",
+        "hu",
+        "hy",
+        "id",
+        "is",
+        "it",
+        "ja",
+        "jw",
+        "ka",
+        "kk",
+        "km",
+        "kn",
+        "ko",
+        "la",
+        "lb",
+        "ln",
+        "lo",
+        "lt",
+        "lv",
+        "mg",
+        "mi",
+        "mk",
+        "ml",
+        "mn",
+        "mr",
+        "ms",
+        "mt",
+        "my",
+        "ne",
+        "nl",
+        "nn",
+        "no",
+        "oc",
+        "pa",
+        "pl",
+        "ps",
+        "pt",
+        "ro",
+        "ru",
+        "sa",
+        "sd",
+        "si",
+        "sk",
+        "sl",
+        "sn",
+        "so",
+        "sq",
+        "sr",
+        "su",
+        "sv",
+        "sw",
+        "ta",
+        "te",
+        "tg",
+        "th",
+        "tk",
+        "tl",
+        "tr",
+        "tt",
+        "uk",
+        "ur",
+        "uz",
+        "vi",
+        "yi",
+        "yo",
+        "yue",
+        "zh"
+      ],
+      "capabilities": {
+        "streaming": false,
+        "translate": false,
+        "languageDetection": true
+      },
+      "quant": "Q8_0",
+      "role": "asr",
+      "files": {
+        "F16": {
+          "filename": "whisper-large-v3-turbo-F16.gguf",
+          "size": 1625935520,
+          "sha256": "e1d0144e9afc9f479d9e51fc92c7dea9dc36059655eeb3819f16ad2de779046a"
+        },
+        "Q8_0": {
+          "filename": "whisper-large-v3-turbo-Q8_0.gguf",
+          "size": 886381760,
+          "sha256": "b2e30cc286bc9f3aba4db9099fc7403543497c05ce7100d0d83091ddfd25a183"
+        },
+        "Q6_K": {
+          "filename": "whisper-large-v3-turbo-Q6_K.gguf",
+          "size": 692536928,
+          "sha256": "3881dc17bf345f7ce4a3c48327074951e1550c8a1e89fa58d554d9f26a1b6274"
+        },
+        "Q5_K_M": {
+          "filename": "whisper-large-v3-turbo-Q5_K_M.gguf",
+          "size": 619628128,
+          "sha256": "977b5db4e004349dffd1ab9caa10ba5aaba3fc3edd3ba72cadb84328a3203e36"
+        },
+        "Q4_K_M": {
+          "filename": "whisper-large-v3-turbo-Q4_K_M.gguf",
+          "size": 536069728,
+          "sha256": "ecfe9b6beb4ab18fef49187cc968cc74b5168b94629c8830e2ca6b794c6e25ed"
+        }
+      }
+    },
+    {
+      "id": "whisper-large-v3",
+      "name": "Whisper Large v3",
+      "description": "Most languages at usable accuracy. Best on Apple Silicon or a GPU.",
+      "repository": "handy-computer/whisper-large-v3-gguf",
+      "revision": "e3e29bee6389c7da4a141406f07bb80ddac5337c",
+      "license": "apache-2.0",
+      "languages": [
+        "af",
+        "am",
+        "ar",
+        "as",
+        "az",
+        "ba",
+        "be",
+        "bg",
+        "bn",
+        "bo",
+        "br",
+        "bs",
+        "ca",
+        "cs",
+        "cy",
+        "da",
+        "de",
+        "el",
+        "en",
+        "es",
+        "et",
+        "eu",
+        "fa",
+        "fi",
+        "fo",
+        "fr",
+        "gl",
+        "gu",
+        "haw",
+        "ha",
+        "he",
+        "hi",
+        "hr",
+        "ht",
+        "hu",
+        "hy",
+        "id",
+        "is",
+        "it",
+        "ja",
+        "jw",
+        "ka",
+        "kk",
+        "km",
+        "kn",
+        "ko",
+        "la",
+        "lb",
+        "ln",
+        "lo",
+        "lt",
+        "lv",
+        "mg",
+        "mi",
+        "mk",
+        "ml",
+        "mn",
+        "mr",
+        "ms",
+        "mt",
+        "my",
+        "ne",
+        "nl",
+        "nn",
+        "no",
+        "oc",
+        "pa",
+        "pl",
+        "ps",
+        "pt",
+        "ro",
+        "ru",
+        "sa",
+        "sd",
+        "si",
+        "sk",
+        "sl",
+        "sn",
+        "so",
+        "sq",
+        "sr",
+        "su",
+        "sv",
+        "sw",
+        "ta",
+        "te",
+        "tg",
+        "th",
+        "tk",
+        "tl",
+        "tr",
+        "tt",
+        "uk",
+        "ur",
+        "uz",
+        "vi",
+        "yi",
+        "yo",
+        "yue",
+        "zh"
+      ],
+      "capabilities": {
+        "streaming": false,
+        "translate": true,
+        "languageDetection": true
+      },
+      "quant": "Q8_0",
+      "role": "asr",
+      "files": {
+        "F16": {
+          "filename": "whisper-large-v3-F16.gguf",
+          "size": 3107236640,
+          "sha256": "e633ab1d74b0e98f4f57daedaee34291297dbbf01389bda3d890766600c1c584"
+        },
+        "Q8_0": {
+          "filename": "whisper-large-v3-Q8_0.gguf",
+          "size": 1668741440,
+          "sha256": "2fa1a5f179f8a511a53e2108db270aa4af3ce08cd976af4180e2854666bb4ba3"
+        },
+        "Q6_K": {
+          "filename": "whisper-large-v3-Q6_K.gguf",
+          "size": 1297130208,
+          "sha256": "88e6dc60bd0538da145a50c19f4778e4a106fe28713adeeca43163215ee02805"
+        },
+        "Q5_K_M": {
+          "filename": "whisper-large-v3-Q5_K_M.gguf",
+          "size": 1161143008,
+          "sha256": "6053d0fd69a0fd48b8fea5ea7a52b9e0cde389343566fa30e453a1b2b258dc38"
+        },
+        "Q4_K_M": {
+          "filename": "whisper-large-v3-Q4_K_M.gguf",
+          "size": 997303008,
+          "sha256": "6fe933811cec4cd3159debc46520ecd3aac6c7e322ece2ac61fcfdab184e1fe0"
+        }
+      }
+    },
+    {
+      "id": "whisper-small",
+      "name": "Whisper Small",
+      "description": "Wide language support in a relatively small model.",
+      "repository": "handy-computer/whisper-small-gguf",
+      "revision": "c0214bd34be9296695486f838e0142f900803159",
+      "license": "apache-2.0",
+      "languages": [
+        "af",
+        "am",
+        "ar",
+        "as",
+        "az",
+        "ba",
+        "be",
+        "bg",
+        "bn",
+        "bo",
+        "br",
+        "bs",
+        "ca",
+        "cs",
+        "cy",
+        "da",
+        "de",
+        "el",
+        "en",
+        "es",
+        "et",
+        "eu",
+        "fa",
+        "fi",
+        "fo",
+        "fr",
+        "gl",
+        "gu",
+        "haw",
+        "ha",
+        "he",
+        "hi",
+        "hr",
+        "ht",
+        "hu",
+        "hy",
+        "id",
+        "is",
+        "it",
+        "ja",
+        "jw",
+        "ka",
+        "kk",
+        "km",
+        "kn",
+        "ko",
+        "la",
+        "lb",
+        "ln",
+        "lo",
+        "lt",
+        "lv",
+        "mg",
+        "mi",
+        "mk",
+        "ml",
+        "mn",
+        "mr",
+        "ms",
+        "mt",
+        "my",
+        "ne",
+        "nl",
+        "nn",
+        "no",
+        "oc",
+        "pa",
+        "pl",
+        "ps",
+        "pt",
+        "ro",
+        "ru",
+        "sa",
+        "sd",
+        "si",
+        "sk",
+        "sl",
+        "sn",
+        "so",
+        "sq",
+        "sr",
+        "su",
+        "sv",
+        "sw",
+        "ta",
+        "te",
+        "tg",
+        "th",
+        "tk",
+        "tl",
+        "tr",
+        "tt",
+        "uk",
+        "ur",
+        "uz",
+        "vi",
+        "yi",
+        "yo",
+        "zh"
+      ],
+      "capabilities": {
+        "streaming": false,
+        "translate": true,
+        "languageDetection": true
+      },
+      "quant": "Q8_0",
+      "role": "asr",
+      "files": {
+        "F32": {
+          "filename": "whisper-small-F32.gguf",
+          "size": 968914848,
+          "sha256": "6bc797078fdddcc890999130dfc33dfc30d82de5a9115a840ec73853262a9d21"
+        },
+        "F16": {
+          "filename": "whisper-small-F16.gguf",
+          "size": 492888480,
+          "sha256": "bef65e1ac9d012269453243243aac0d0f67792693ba6c99b584a124e0ee326fc"
+        },
+        "Q8_0": {
+          "filename": "whisper-small-Q8_0.gguf",
+          "size": 269751136,
+          "sha256": "9b9c8811bbcc82a7766f0fb0925614bdacb0923b2cc630daeac17108b655b860"
+        },
+        "Q6_K": {
+          "filename": "whisper-small-Q6_K.gguf",
+          "size": 212107328,
+          "sha256": "4d14215a972101fff787fc59e30b908ee511c725600317e02c9032cb8799f32d"
+        },
+        "Q5_K_M": {
+          "filename": "whisper-small-Q5_K_M.gguf",
+          "size": 193749056,
+          "sha256": "326cd00c3e7217c751667c7c1600eaf7e0de174e186ca2c16b4bf590251c3c3b"
+        },
+        "Q4_K_M": {
+          "filename": "whisper-small-Q4_K_M.gguf",
+          "size": 171630656,
+          "sha256": "b204d2005a3e5d4fe6153bd61e5e8b32e757ff7b017ac8f61c6f051c2f80e939"
+        }
+      }
+    },
+    {
+      "id": "lang-id-voxlingua107-ecapa",
+      "name": "VoxLingua107 Language ID",
+      "description": "Detects which of your languages you speak",
+      "repository": "handy-computer/lang-id-voxlingua107-ecapa-gguf",
+      "revision": "41cf26039e317c6b8883bf0a61b0785dc663fc26",
+      "license": "apache-2.0",
+      "languages": [
+        "ab",
+        "af",
+        "am",
+        "ar",
+        "as",
+        "az",
+        "ba",
+        "be",
+        "bg",
+        "bn",
+        "bo",
+        "br",
+        "bs",
+        "ca",
+        "ceb",
+        "cs",
+        "cy",
+        "da",
+        "de",
+        "el",
+        "en",
+        "eo",
+        "es",
+        "et",
+        "eu",
+        "fa",
+        "fi",
+        "fo",
+        "fr",
+        "gl",
+        "gn",
+        "gu",
+        "gv",
+        "ha",
+        "haw",
+        "hi",
+        "hr",
+        "ht",
+        "hu",
+        "hy",
+        "ia",
+        "id",
+        "is",
+        "it",
+        "iw",
+        "ja",
+        "jw",
+        "ka",
+        "kk",
+        "km",
+        "kn",
+        "ko",
+        "la",
+        "lb",
+        "ln",
+        "lo",
+        "lt",
+        "lv",
+        "mg",
+        "mi",
+        "mk",
+        "ml",
+        "mn",
+        "mr",
+        "ms",
+        "mt",
+        "my",
+        "ne",
+        "nl",
+        "nn",
+        "no",
+        "oc",
+        "pa",
+        "pl",
+        "ps",
+        "pt",
+        "ro",
+        "ru",
+        "sa",
+        "sco",
+        "sd",
+        "si",
+        "sk",
+        "sl",
+        "sn",
+        "so",
+        "sq",
+        "sr",
+        "su",
+        "sv",
+        "sw",
+        "ta",
+        "te",
+        "tg",
+        "th",
+        "tk",
+        "tl",
+        "tr",
+        "tt",
+        "uk",
+        "ur",
+        "uz",
+        "vi",
+        "war",
+        "yi",
+        "yo",
+        "zh"
+      ],
+      "capabilities": {
+        "streaming": false,
+        "translate": false,
+        "languageDetection": false
+      },
+      "quant": "F16",
+      "role": "langid",
+      "files": {
+        "F32": {
+          "filename": "lang-id-voxlingua107-ecapa-F32.gguf",
+          "size": 84993184,
+          "sha256": "d0420e485112ca05e31aa06e1615556102083a9725e89b55a1f0963c0c0ead66"
+        },
+        "F16": {
+          "filename": "lang-id-voxlingua107-ecapa-F16.gguf",
+          "size": 45299872,
+          "sha256": "1f4f1a8279a3bf6eef63ff1fe2b6e5328adb184d43cacab55557592b6197530e"
+        },
+        "Q8_0": {
+          "filename": "lang-id-voxlingua107-ecapa-Q8_0.gguf",
+          "size": 26693632,
+          "sha256": "063e6cb0af3d53085fc7d68356dfde5ecee2ffa7bc79855f7e4ff930081bfe3a"
+        }
+      }
+    },
+    {
+      "id": "silero-vad-v6.2",
+      "name": "Silero VAD v6.2",
+      "description": "Finds speech in a recording so silence is never transcribed",
+      "repository": "handy-computer/silero-vad-v6.2-gguf",
+      "revision": "97bbd75179f535e4708bccdf61e9278b8b60dfc7",
+      "license": "mit",
+      "languages": [],
+      "capabilities": {
+        "streaming": true,
+        "translate": false,
+        "languageDetection": false
+      },
+      "quant": "F32",
+      "role": "vad",
+      "files": {
+        "F32": {
+          "filename": "silero-vad-v6.2-F32.gguf",
+          "size": 1241056,
+          "sha256": "0d871a800c420fdd5d1b17a3aea4296d1c39608f0ff4a9295eb76457eb1c88e6"
+        }
+      }
+    }
+  ],
+  "results": {
+    "parakeet-ultra": {
+      "accuracy": {
+        "bg": {
+          "error": 11.04,
+          "ciLower": 10.32
+        },
+        "cs": {
+          "error": 11.04,
+          "ciLower": 10.21
+        },
+        "da": {
+          "error": 15.98,
+          "ciLower": 15.28
+        },
+        "de": {
+          "error": 4.58,
+          "ciLower": 4.17
+        },
+        "el": {
+          "error": 32.25,
+          "ciLower": 31.18
+        },
+        "en": {
+          "error": 4.26,
+          "ciLower": 3.84
+        },
+        "es": {
+          "error": 3.06,
+          "ciLower": 2.75
+        },
+        "et": {
+          "error": 14.44,
+          "ciLower": 13.68
+        },
+        "fi": {
+          "error": 11.14,
+          "ciLower": 10.44
+        },
+        "fr": {
+          "error": 4.66,
+          "ciLower": 4.21
+        },
+        "hr": {
+          "error": 11.3,
+          "ciLower": 10.55
+        },
+        "hu": {
+          "error": 13.09,
+          "ciLower": 12.41
+        },
+        "it": {
+          "error": 2.34,
+          "ciLower": 2.07
+        },
+        "lt": {
+          "error": 17.06,
+          "ciLower": 16.38
+        },
+        "lv": {
+          "error": 18.04,
+          "ciLower": 17.22
+        },
+        "mt": {
+          "error": 17.01,
+          "ciLower": 16.28
+        },
+        "nl": {
+          "error": 6.7,
+          "ciLower": 5.99
+        },
+        "pl": {
+          "error": 6.16,
+          "ciLower": 5.64
+        },
+        "pt": {
+          "error": 4.16,
+          "ciLower": 3.71
+        },
+        "ro": {
+          "error": 10.12,
+          "ciLower": 9.48
+        },
+        "ru": {
+          "error": 5.63,
+          "ciLower": 5.2
+        },
+        "sk": {
+          "error": 7.83,
+          "ciLower": 7.17
+        },
+        "sl": {
+          "error": 18.98,
+          "ciLower": 18.08
+        },
+        "sv": {
+          "error": 12.83,
+          "ciLower": 12.09
+        },
+        "uk": {
+          "error": 5.71,
+          "ciLower": 5.2
+        }
+      },
+      "performance": {
+        "accelerated": 23,
+        "cpu": 13.29
+      }
+    },
+    "parakeet-tdt-0.6b-v3": {
+      "accuracy": {
+        "bg": {
+          "error": 12.81,
+          "ciLower": 12.01
+        },
+        "cs": {
+          "error": 12.31,
+          "ciLower": 11.42
+        },
+        "da": {
+          "error": 18.64,
+          "ciLower": 17.84
+        },
+        "de": {
+          "error": 5.24,
+          "ciLower": 4.83
+        },
+        "el": {
+          "error": 35.33,
+          "ciLower": 34.07
+        },
+        "en": {
+          "error": 4.83,
+          "ciLower": 4.39
+        },
+        "es": {
+          "error": 3.65,
+          "ciLower": 3.32
+        },
+        "et": {
+          "error": 17.96,
+          "ciLower": 17.06
+        },
+        "fi": {
+          "error": 13.3,
+          "ciLower": 12.48
+        },
+        "fr": {
+          "error": 5.3,
+          "ciLower": 4.77
+        },
+        "hr": {
+          "error": 12.59,
+          "ciLower": 11.85
+        },
+        "hu": {
+          "error": 16.06,
+          "ciLower": 15.24
+        },
+        "it": {
+          "error": 3.02,
+          "ciLower": 2.72
+        },
+        "lt": {
+          "error": 22.2,
+          "ciLower": 21.36
+        },
+        "lv": {
+          "error": 23.77,
+          "ciLower": 22.87
+        },
+        "mt": {
+          "error": 20.63,
+          "ciLower": 19.86
+        },
+        "nl": {
+          "error": 7.66,
+          "ciLower": 6.83
+        },
+        "pl": {
+          "error": 7.37,
+          "ciLower": 6.75
+        },
+        "pt": {
+          "error": 4.96,
+          "ciLower": 4.49
+        },
+        "ro": {
+          "error": 12.62,
+          "ciLower": 11.95
+        },
+        "ru": {
+          "error": 6.54,
+          "ciLower": 6.08
+        },
+        "sk": {
+          "error": 10.19,
+          "ciLower": 9.43
+        },
+        "sl": {
+          "error": 24.3,
+          "ciLower": 23.22
+        },
+        "sv": {
+          "error": 15.25,
+          "ciLower": 14.38
+        },
+        "uk": {
+          "error": 6.84,
+          "ciLower": 6.25
+        }
+      },
+      "performance": {
+        "accelerated": 25.065,
+        "cpu": 13.655
+      }
+    },
+    "whisper-large-v3-turbo": {
+      "accuracy": {
+        "af": {
+          "error": 36.06,
+          "ciLower": 33.6
+        },
+        "am": {
+          "error": 146.29,
+          "ciLower": 142.41
+        },
+        "ar": {
+          "error": 15.48,
+          "ciLower": 14.1
+        },
+        "as": {
+          "error": 101.22,
+          "ciLower": 100.8
+        },
+        "az": {
+          "error": 23.15,
+          "ciLower": 22.1
+        },
+        "be": {
+          "error": 50.65,
+          "ciLower": 49.58
+        },
+        "bg": {
+          "error": 13.58,
+          "ciLower": 12.78
+        },
+        "bn": {
+          "error": 67.53,
+          "ciLower": 66.01
+        },
+        "bs": {
+          "error": 14.77,
+          "ciLower": 14.06
+        },
+        "ca": {
+          "error": 5.42,
+          "ciLower": 5.01
+        },
+        "cs": {
+          "error": 11.81,
+          "ciLower": 11.06
+        },
+        "cy": {
+          "error": 36.42,
+          "ciLower": 35.37
+        },
+        "da": {
+          "error": 13.6,
+          "ciLower": 12.93
+        },
+        "de": {
+          "error": 4.54,
+          "ciLower": 4.14
+        },
+        "el": {
+          "error": 13.26,
+          "ciLower": 12.35
+        },
+        "en": {
+          "error": 4.38,
+          "ciLower": 3.95
+        },
+        "es": {
+          "error": 3.12,
+          "ciLower": 2.8
+        },
+        "et": {
+          "error": 18.44,
+          "ciLower": 17.5
+        },
+        "fa": {
+          "error": 30.56,
+          "ciLower": 29.52
+        },
+        "fi": {
+          "error": 8.29,
+          "ciLower": 7.65
+        },
+        "fil": {
+          "error": 12.08,
+          "ciLower": 11.43
+        },
+        "fr": {
+          "error": 5.51,
+          "ciLower": 5.01
+        },
+        "gl": {
+          "error": 12.76,
+          "ciLower": 12.22
+        },
+        "gu": {
+          "error": 78.95,
+          "ciLower": 77.6
+        },
+        "ha": {
+          "error": 97.24,
+          "ciLower": 95.3
+        },
+        "he": {
+          "error": 29.71,
+          "ciLower": 28.05
+        },
+        "hi": {
+          "error": 18.85,
+          "ciLower": 17.82
+        },
+        "hr": {
+          "error": 12.54,
+          "ciLower": 11.83
+        },
+        "hu": {
+          "error": 15.07,
+          "ciLower": 14.25
+        },
+        "hy": {
+          "error": 45.62,
+          "ciLower": 44.42
+        },
+        "id": {
+          "error": 7.2,
+          "ciLower": 6.56
+        },
+        "is": {
+          "error": 21.39,
+          "ciLower": 17.91
+        },
+        "it": {
+          "error": 2.77,
+          "ciLower": 2.45
+        },
+        "ja": {
+          "error": 4.82,
+          "ciLower": 4.4
+        },
+        "jv": {
+          "error": 53.8,
+          "ciLower": 52.56
+        },
+        "ka": {
+          "error": 109.21,
+          "ciLower": 107.78
+        },
+        "kk": {
+          "error": 21.27,
+          "ciLower": 20.15
+        },
+        "km": {
+          "error": 95.2,
+          "ciLower": 93.97
+        },
+        "kn": {
+          "error": 32.57,
+          "ciLower": 31.26
+        },
+        "ko": {
+          "error": 5.24,
+          "ciLower": 4.3
+        },
+        "lb": {
+          "error": 87.21,
+          "ciLower": 86.38
+        },
+        "ln": {
+          "error": 75.39,
+          "ciLower": 72.93
+        },
+        "lo": {
+          "error": 115.41,
+          "ciLower": 111.93
+        },
+        "lt": {
+          "error": 25.11,
+          "ciLower": 24.23
+        },
+        "lv": {
+          "error": 19.53,
+          "ciLower": 18.64
+        },
+        "mi": {
+          "error": 48.91,
+          "ciLower": 47.53
+        },
+        "mk": {
+          "error": 17.85,
+          "ciLower": 17.07
+        },
+        "ml": {
+          "error": 98.75,
+          "ciLower": 98.01
+        },
+        "mn": {
+          "error": 101.49,
+          "ciLower": 100.04
+        },
+        "mr": {
+          "error": 36.12,
+          "ciLower": 35.26
+        },
+        "ms": {
+          "error": 8.64,
+          "ciLower": 8
+        },
+        "mt": {
+          "error": 70.92,
+          "ciLower": 69.87
+        },
+        "my": {
+          "error": 121.67,
+          "ciLower": 117.84
+        },
+        "nb": {
+          "error": 9.1,
+          "ciLower": 8.23
+        },
+        "ne": {
+          "error": 43.15,
+          "ciLower": 42.1
+        },
+        "nl": {
+          "error": 5.98,
+          "ciLower": 5.35
+        },
+        "oc": {
+          "error": 70.94,
+          "ciLower": 69.87
+        },
+        "pa": {
+          "error": 99.53,
+          "ciLower": 98.36
+        },
+        "pl": {
+          "error": 5.81,
+          "ciLower": 5.26
+        },
+        "ps": {
+          "error": 91.81,
+          "ciLower": 90.6
+        },
+        "pt": {
+          "error": 4.17,
+          "ciLower": 3.73
+        },
+        "ro": {
+          "error": 10.9,
+          "ciLower": 10.18
+        },
+        "ru": {
+          "error": 5.93,
+          "ciLower": 4.94
+        },
+        "sd": {
+          "error": 122.1,
+          "ciLower": 119.64
+        },
+        "sk": {
+          "error": 10.21,
+          "ciLower": 9.44
+        },
+        "sl": {
+          "error": 20.56,
+          "ciLower": 19.59
+        },
+        "sn": {
+          "error": 110.94,
+          "ciLower": 109.37
+        },
+        "so": {
+          "error": 101.29,
+          "ciLower": 99.86
+        },
+        "sr": {
+          "error": 32.36,
+          "ciLower": 29.53
+        },
+        "sv": {
+          "error": 8.72,
+          "ciLower": 8.12
+        },
+        "sw": {
+          "error": 33.96,
+          "ciLower": 32.53
+        },
+        "ta": {
+          "error": 27.41,
+          "ciLower": 26.29
+        },
+        "te": {
+          "error": 63.03,
+          "ciLower": 60.4
+        },
+        "tg": {
+          "error": 106.06,
+          "ciLower": 104.44
+        },
+        "th": {
+          "error": 13.15,
+          "ciLower": 12.45
+        },
+        "tr": {
+          "error": 6.97,
+          "ciLower": 6.33
+        },
+        "uk": {
+          "error": 7.31,
+          "ciLower": 6.72
+        },
+        "ur": {
+          "error": 23.19,
+          "ciLower": 21.92
+        },
+        "uz": {
+          "error": 102.52,
+          "ciLower": 101.45
+        },
+        "vi": {
+          "error": 9.48,
+          "ciLower": 8.85
+        },
+        "yo": {
+          "error": 99.38,
+          "ciLower": 98.13
+        },
+        "yue": {
+          "error": 34.62,
+          "ciLower": 33.41
+        },
+        "zh": {
+          "error": 8.5,
+          "ciLower": 7.65
+        }
+      },
+      "performance": {
+        "accelerated": 3.095,
+        "cpu": 1.43
+      }
+    },
+    "whisper-large-v3": {
+      "accuracy": {
+        "af": {
+          "error": 32.43,
+          "ciLower": 30.62
+        },
+        "am": {
+          "error": 132.7,
+          "ciLower": 128.33
+        },
+        "ar": {
+          "error": 14.92,
+          "ciLower": 13.55
+        },
+        "as": {
+          "error": 104.77,
+          "ciLower": 104.31
+        },
+        "az": {
+          "error": 21.1,
+          "ciLower": 20.13
+        },
+        "be": {
+          "error": 43.78,
+          "ciLower": 42.88
+        },
+        "bg": {
+          "error": 12.82,
+          "ciLower": 12
+        },
+        "bn": {
+          "error": 55.03,
+          "ciLower": 53.68
+        },
+        "bs": {
+          "error": 13.5,
+          "ciLower": 12.8
+        },
+        "ca": {
+          "error": 4.97,
+          "ciLower": 4.52
+        },
+        "cs": {
+          "error": 10.5,
+          "ciLower": 9.79
+        },
+        "cy": {
+          "error": 30.67,
+          "ciLower": 29.64
+        },
+        "da": {
+          "error": 12.48,
+          "ciLower": 11.78
+        },
+        "de": {
+          "error": 4.13,
+          "ciLower": 3.74
+        },
+        "el": {
+          "error": 11.53,
+          "ciLower": 10.7
+        },
+        "en": {
+          "error": 4.03,
+          "ciLower": 3.59
+        },
+        "es": {
+          "error": 2.7,
+          "ciLower": 2.41
+        },
+        "et": {
+          "error": 18.3,
+          "ciLower": 17.41
+        },
+        "fa": {
+          "error": 30.11,
+          "ciLower": 29.13
+        },
+        "fi": {
+          "error": 7.73,
+          "ciLower": 7.12
+        },
+        "fil": {
+          "error": 11.82,
+          "ciLower": 11.17
+        },
+        "fr": {
+          "error": 5.39,
+          "ciLower": 4.88
+        },
+        "gl": {
+          "error": 13.27,
+          "ciLower": 12.74
+        },
+        "gu": {
+          "error": 66.38,
+          "ciLower": 64.99
+        },
+        "ha": {
+          "error": 85.65,
+          "ciLower": 84.44
+        },
+        "he": {
+          "error": 26.73,
+          "ciLower": 25.1
+        },
+        "hi": {
+          "error": 17.06,
+          "ciLower": 15.97
+        },
+        "hr": {
+          "error": 10.94,
+          "ciLower": 10.34
+        },
+        "hu": {
+          "error": 13.4,
+          "ciLower": 12.72
+        },
+        "hy": {
+          "error": 43.64,
+          "ciLower": 42.4
+        },
+        "id": {
+          "error": 6.08,
+          "ciLower": 5.48
+        },
+        "is": {
+          "error": 31.85,
+          "ciLower": 27.47
+        },
+        "it": {
+          "error": 2.54,
+          "ciLower": 2.16
+        },
+        "ja": {
+          "error": 4.81,
+          "ciLower": 4.25
+        },
+        "jv": {
+          "error": 64.72,
+          "ciLower": 63.4
+        },
+        "ka": {
+          "error": 93.97,
+          "ciLower": 93.03
+        },
+        "kk": {
+          "error": 33.07,
+          "ciLower": 32.07
+        },
+        "km": {
+          "error": 101.09,
+          "ciLower": 99.27
+        },
+        "kn": {
+          "error": 31.99,
+          "ciLower": 30.69
+        },
+        "ko": {
+          "error": 4.89,
+          "ciLower": 3.93
+        },
+        "lb": {
+          "error": 85.67,
+          "ciLower": 84.45
+        },
+        "ln": {
+          "error": 72.22,
+          "ciLower": 70.26
+        },
+        "lo": {
+          "error": 100.28,
+          "ciLower": 99.24
+        },
+        "lt": {
+          "error": 24.55,
+          "ciLower": 23.68
+        },
+        "lv": {
+          "error": 19.21,
+          "ciLower": 18.35
+        },
+        "mi": {
+          "error": 38.78,
+          "ciLower": 37.57
+        },
+        "mk": {
+          "error": 15.09,
+          "ciLower": 14.29
+        },
+        "ml": {
+          "error": 100.17,
+          "ciLower": 99.88
+        },
+        "mn": {
+          "error": 85.6,
+          "ciLower": 84.78
+        },
+        "mr": {
+          "error": 34.3,
+          "ciLower": 33.52
+        },
+        "ms": {
+          "error": 7.59,
+          "ciLower": 7.04
+        },
+        "mt": {
+          "error": 68.79,
+          "ciLower": 67.66
+        },
+        "my": {
+          "error": 143.39,
+          "ciLower": 138.96
+        },
+        "nb": {
+          "error": 8.19,
+          "ciLower": 7.34
+        },
+        "ne": {
+          "error": 40.44,
+          "ciLower": 39.64
+        },
+        "nl": {
+          "error": 5.42,
+          "ciLower": 4.81
+        },
+        "oc": {
+          "error": 69.15,
+          "ciLower": 68.2
+        },
+        "pa": {
+          "error": 57.39,
+          "ciLower": 55.51
+        },
+        "pl": {
+          "error": 4.69,
+          "ciLower": 4.15
+        },
+        "ps": {
+          "error": 89.14,
+          "ciLower": 88.29
+        },
+        "pt": {
+          "error": 3.88,
+          "ciLower": 3.45
+        },
+        "ro": {
+          "error": 9.2,
+          "ciLower": 8.56
+        },
+        "ru": {
+          "error": 4.96,
+          "ciLower": 4.51
+        },
+        "sd": {
+          "error": 184.2,
+          "ciLower": 182.18
+        },
+        "sk": {
+          "error": 9.25,
+          "ciLower": 8.57
+        },
+        "sl": {
+          "error": 19.15,
+          "ciLower": 18.25
+        },
+        "sn": {
+          "error": 115.38,
+          "ciLower": 113.66
+        },
+        "so": {
+          "error": 91.1,
+          "ciLower": 90.11
+        },
+        "sr": {
+          "error": 28.49,
+          "ciLower": 25.44
+        },
+        "sv": {
+          "error": 7.8,
+          "ciLower": 7.22
+        },
+        "sw": {
+          "error": 34.57,
+          "ciLower": 33.19
+        },
+        "ta": {
+          "error": 20.04,
+          "ciLower": 18.55
+        },
+        "te": {
+          "error": 65.84,
+          "ciLower": 63.45
+        },
+        "tg": {
+          "error": 80.86,
+          "ciLower": 78.75
+        },
+        "th": {
+          "error": 8.78,
+          "ciLower": 8.1
+        },
+        "tr": {
+          "error": 6.51,
+          "ciLower": 5.9
+        },
+        "uk": {
+          "error": 6.28,
+          "ciLower": 5.74
+        },
+        "ur": {
+          "error": 21.75,
+          "ciLower": 20.42
+        },
+        "uz": {
+          "error": 86.28,
+          "ciLower": 85.19
+        },
+        "vi": {
+          "error": 8.74,
+          "ciLower": 8.12
+        },
+        "yo": {
+          "error": 97.26,
+          "ciLower": 96.45
+        },
+        "yue": {
+          "error": 22.06,
+          "ciLower": 20.16
+        },
+        "zh": {
+          "error": 7.98,
+          "ciLower": 7.12
+        }
+      },
+      "performance": {
+        "accelerated": 1.995,
+        "cpu": 0.97
+      }
+    },
+    "whisper-small": {
+      "accuracy": {
+        "af": {
+          "error": 62.2,
+          "ciLower": 59.75
+        },
+        "am": {
+          "error": 128.3,
+          "ciLower": 123.47
+        },
+        "ar": {
+          "error": 32.15,
+          "ciLower": 30.52
+        },
+        "as": {
+          "error": 104.15,
+          "ciLower": 103.27
+        },
+        "az": {
+          "error": 51.64,
+          "ciLower": 50.65
+        },
+        "be": {
+          "error": 76.85,
+          "ciLower": 75.97
+        },
+        "bg": {
+          "error": 40.39,
+          "ciLower": 39.26
+        },
+        "bn": {
+          "error": 103.04,
+          "ciLower": 102.14
+        },
+        "bs": {
+          "error": 42.35,
+          "ciLower": 41.23
+        },
+        "ca": {
+          "error": 14.19,
+          "ciLower": 13.47
+        },
+        "cs": {
+          "error": 40.57,
+          "ciLower": 39.32
+        },
+        "cy": {
+          "error": 64.47,
+          "ciLower": 63.31
+        },
+        "da": {
+          "error": 35.52,
+          "ciLower": 34.52
+        },
+        "de": {
+          "error": 9.86,
+          "ciLower": 9.23
+        },
+        "el": {
+          "error": 33.98,
+          "ciLower": 32.74
+        },
+        "en": {
+          "error": 6.51,
+          "ciLower": 5.88
+        },
+        "es": {
+          "error": 5.92,
+          "ciLower": 5.49
+        },
+        "et": {
+          "error": 54.79,
+          "ciLower": 53.58
+        },
+        "fa": {
+          "error": 58.44,
+          "ciLower": 57.1
+        },
+        "fi": {
+          "error": 26.48,
+          "ciLower": 25.4
+        },
+        "fil": {
+          "error": 28.52,
+          "ciLower": 27.52
+        },
+        "fr": {
+          "error": 13.3,
+          "ciLower": 12.47
+        },
+        "gl": {
+          "error": 32.72,
+          "ciLower": 31.82
+        },
+        "gu": {
+          "error": 104.02,
+          "ciLower": 103.44
+        },
+        "ha": {
+          "error": 94.21,
+          "ciLower": 92.9
+        },
+        "he": {
+          "error": 46.06,
+          "ciLower": 44.34
+        },
+        "hi": {
+          "error": 42.05,
+          "ciLower": 39.97
+        },
+        "hr": {
+          "error": 36.05,
+          "ciLower": 35
+        },
+        "hu": {
+          "error": 42.39,
+          "ciLower": 41.32
+        },
+        "hy": {
+          "error": 87.84,
+          "ciLower": 86.83
+        },
+        "id": {
+          "error": 18.02,
+          "ciLower": 17.02
+        },
+        "is": {
+          "error": 74.54,
+          "ciLower": 69.87
+        },
+        "it": {
+          "error": 7.97,
+          "ciLower": 7.4
+        },
+        "ja": {
+          "error": 12.81,
+          "ciLower": 12.05
+        },
+        "jv": {
+          "error": 94.42,
+          "ciLower": 91.78
+        },
+        "ka": {
+          "error": 130.64,
+          "ciLower": 125.94
+        },
+        "kk": {
+          "error": 73.54,
+          "ciLower": 72.52
+        },
+        "km": {
+          "error": 116.96,
+          "ciLower": 113.31
+        },
+        "kn": {
+          "error": 99.65,
+          "ciLower": 98.84
+        },
+        "ko": {
+          "error": 7.7,
+          "ciLower": 6.65
+        },
+        "lb": {
+          "error": 110.02,
+          "ciLower": 107.69
+        },
+        "ln": {
+          "error": 98.65,
+          "ciLower": 95.84
+        },
+        "lo": {
+          "error": 101.52,
+          "ciLower": 100.96
+        },
+        "lt": {
+          "error": 70.21,
+          "ciLower": 68.92
+        },
+        "lv": {
+          "error": 57.42,
+          "ciLower": 56.2
+        },
+        "mi": {
+          "error": 62.82,
+          "ciLower": 61.29
+        },
+        "mk": {
+          "error": 41.53,
+          "ciLower": 40.36
+        },
+        "ml": {
+          "error": 100.35,
+          "ciLower": 100.05
+        },
+        "mn": {
+          "error": 142.37,
+          "ciLower": 136.73
+        },
+        "mr": {
+          "error": 63.66,
+          "ciLower": 62.16
+        },
+        "ms": {
+          "error": 21.48,
+          "ciLower": 20.38
+        },
+        "mt": {
+          "error": 97.32,
+          "ciLower": 95.64
+        },
+        "my": {
+          "error": 132.91,
+          "ciLower": 127.85
+        },
+        "nb": {
+          "error": 25.53,
+          "ciLower": 24.2
+        },
+        "ne": {
+          "error": 70.48,
+          "ciLower": 69.13
+        },
+        "nl": {
+          "error": 18.48,
+          "ciLower": 17.29
+        },
+        "oc": {
+          "error": 90.43,
+          "ciLower": 87.82
+        },
+        "pa": {
+          "error": 101.31,
+          "ciLower": 100.72
+        },
+        "pl": {
+          "error": 16.82,
+          "ciLower": 15.87
+        },
+        "ps": {
+          "error": 93.61,
+          "ciLower": 92.96
+        },
+        "pt": {
+          "error": 7.65,
+          "ciLower": 6.96
+        },
+        "ro": {
+          "error": 33.88,
+          "ciLower": 32.65
+        },
+        "ru": {
+          "error": 11.9,
+          "ciLower": 11.19
+        },
+        "sd": {
+          "error": 112.24,
+          "ciLower": 110.08
+        },
+        "sk": {
+          "error": 36.05,
+          "ciLower": 34.98
+        },
+        "sl": {
+          "error": 52.7,
+          "ciLower": 51.43
+        },
+        "sn": {
+          "error": 132.9,
+          "ciLower": 128.31
+        },
+        "so": {
+          "error": 103.39,
+          "ciLower": 102.69
+        },
+        "sr": {
+          "error": 44.91,
+          "ciLower": 42.81
+        },
+        "sv": {
+          "error": 23.1,
+          "ciLower": 21.94
+        },
+        "sw": {
+          "error": 76.22,
+          "ciLower": 74.6
+        },
+        "ta": {
+          "error": 35.35,
+          "ciLower": 33.42
+        },
+        "te": {
+          "error": 102.23,
+          "ciLower": 101.21
+        },
+        "tg": {
+          "error": 86.78,
+          "ciLower": 85.6
+        },
+        "th": {
+          "error": 22.55,
+          "ciLower": 21.71
+        },
+        "tr": {
+          "error": 15.95,
+          "ciLower": 14.93
+        },
+        "uk": {
+          "error": 20.42,
+          "ciLower": 19.43
+        },
+        "ur": {
+          "error": 39.75,
+          "ciLower": 38.23
+        },
+        "uz": {
+          "error": 114.92,
+          "ciLower": 111.78
+        },
+        "vi": {
+          "error": 22.47,
+          "ciLower": 21.57
+        },
+        "yo": {
+          "error": 118.5,
+          "ciLower": 114.83
+        },
+        "zh": {
+          "error": 23.06,
+          "ciLower": 21.79
+        }
+      },
+      "performance": {
+        "accelerated": 11.695,
+        "cpu": 5.86
+      }
+    }
+  }
+}

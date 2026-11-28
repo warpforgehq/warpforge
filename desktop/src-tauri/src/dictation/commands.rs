@@ -1,17 +1,13 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::capture::{self, Event};
-use super::catalog::{self, ModelStatus};
-use super::diagnostics::{self, Diagnostics};
-use super::vocabulary::Vocabulary;
-use super::{download, ensure_microphone_allowed, transcribe, vad, Dictation};
-
-const NO_AUDIO: &str = "The microphone sent no sound. Allow Warpforge in System Settings → \
-                        Privacy & Security → Microphone, then try again.";
+use super::catalog::{self, ModelEntry, ModelStatus, Role};
+use super::diagnostics;
+use super::pipeline::{self, Recognition, Transcript};
+use super::{download, ensure_microphone_allowed, Dictation};
 
 async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, String> + Send + 'static,
@@ -75,25 +71,6 @@ pub async fn dictation_start(
     result
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Recognition {
-    model: String,
-    language: String,
-    languages: Vec<String>,
-    custom_words: String,
-    project_words: String,
-    hints: Vec<String>,
-    #[serde(default)]
-    keep_recording: bool,
-}
-
-#[derive(Default, Serialize)]
-pub struct Transcript {
-    text: String,
-    warning: Option<String>,
-}
-
 #[tauri::command]
 pub async fn dictation_stop(
     state: State<'_, Dictation>,
@@ -102,57 +79,9 @@ pub async fn dictation_stop(
 ) -> Result<Transcript, String> {
     let (recording, cancel) = state.begin_transcription(&id)?;
     let models = state.models.clone();
-    let recording_id = id.clone();
     let result = blocking(move || {
         let input = recording.finish()?;
-        if input.is_empty() || cancel.load(Ordering::Relaxed) {
-            return Ok(Transcript::default());
-        }
-        if input.iter().all(|s| *s == 0.0) {
-            return Err(NO_AUDIO.into());
-        }
-        let ranges = vad::speech_ranges(&input);
-        eprintln!(
-            "warpforge: dictation id={recording_id} model={} duration_ms={} windows={} tail_trimmed_samples={}",
-            options.model,
-            input.len() * 1000 / super::audio::WHISPER_RATE as usize,
-            vad::windows(&ranges).len(),
-            input.len().saturating_sub(ranges.last().map_or(0, |range| range.end))
-        );
-        if ranges.is_empty() {
-            return Ok(Transcript::default());
-        }
-        let entry = catalog::find(&options.model)
-            .ok_or_else(|| format!("Unknown model {}.", options.model))?;
-        let dir = catalog::models_dir()?;
-        if !catalog::is_installed(&dir, entry) {
-            return Err(format!("The {} model is not downloaded.", entry.label));
-        }
-        let vocabulary = Vocabulary::new(
-            &options.custom_words,
-            &options.project_words,
-            &options.hints,
-        );
-        models.run(entry.id, &dir.join(entry.file), &cancel, |context| {
-            let mut diagnostics = Diagnostics::new(&cancel, options.keep_recording);
-            let result = transcribe::transcribe(
-                context,
-                &input,
-                &ranges,
-                &options.language,
-                &options.languages,
-                &vocabulary.prompt,
-                &mut diagnostics,
-            );
-            diagnostics.finish();
-            result.map(|text| Transcript {
-                text: vocabulary.replace(&text),
-                warning: match (&vocabulary.warning, &diagnostics.warning) {
-                    (Some(first), Some(second)) => Some(format!("{first} {second}")),
-                    (first, second) => first.as_ref().or(second.as_ref()).cloned(),
-                },
-            })
-        })
+        pipeline::recognize(&models, &catalog::models_dir()?, &input, &options, &cancel)
     })
     .await;
     state.release(&id);
@@ -169,22 +98,32 @@ pub async fn dictation_cancel(state: State<'_, Dictation>, id: String) -> Result
     Ok(())
 }
 
-/// Download a catalog model, resuming a partial download. Emits
-/// `dictation:progress` while it runs.
+/// Download a catalog model, resuming a partial download. A speech model
+/// also fetches the voice activity model it needs. Emits `dictation:progress`
+/// while it runs.
 /// @param id catalog id
 /// @returns once the model is verified and installed
 #[tauri::command]
 pub async fn dictation_download(app: AppHandle, id: String) -> Result<(), String> {
     let entry = catalog::find(&id).ok_or_else(|| format!("Unknown model {id}."))?;
     let dir = catalog::models_dir()?;
+    if entry.role == Role::Asr {
+        if let Some(vad) = catalog::helper(Role::Vad).filter(|vad| !catalog::is_installed(&dir, vad)) {
+            fetch(&app, vad, dir.clone()).await?;
+        }
+    }
+    fetch(&app, entry, dir).await
+}
+
+async fn fetch(app: &AppHandle, entry: &'static ModelEntry, dir: std::path::PathBuf) -> Result<(), String> {
     let cancel = Arc::new(AtomicBool::new(false));
     {
         let state = app.state::<Dictation>();
         let mut downloads = state.downloads.lock().unwrap_or_else(|e| e.into_inner());
-        if downloads.contains_key(entry.id) {
-            return Err(format!("{} is already downloading.", entry.label));
+        if downloads.contains_key(entry.id.as_str()) {
+            return Err(format!("{} is already downloading.", entry.name));
         }
-        downloads.insert(entry.id, cancel.clone());
+        downloads.insert(&entry.id, cancel.clone());
     }
     let emitter = app.clone();
     let result = blocking(move || {
@@ -198,7 +137,7 @@ pub async fn dictation_download(app: AppHandle, id: String) -> Result<(), String
         .downloads
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .remove(entry.id);
+        .remove(entry.id.as_str());
     result
 }
 
@@ -211,11 +150,11 @@ pub fn dictation_delete_model(state: State<'_, Dictation>, id: String) -> Result
         .downloads
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .get(entry.id)
+        .get(entry.id.as_str())
     {
         cancel.store(true, Ordering::SeqCst);
     }
-    state.models.unload(entry.id);
+    state.models.unload(&entry.id);
     download::delete(&catalog::models_dir()?, entry)
 }
 
