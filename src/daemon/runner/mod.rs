@@ -11,7 +11,7 @@ mod order;
 mod tests;
 
 pub(crate) use brief::{
-    brief_body, commit_message, pr_body, pr_title, strip_preamble, with_preamble, PrFacts,
+    brief_body, commit_subject, pr_body, pr_title, strip_preamble, with_preamble, PrFacts,
 };
 pub(crate) use gate::{headroom_refusal, pipeline_agents, slot_refusal, Slots, DAY_SECS};
 pub(crate) use lead::resolve_lead;

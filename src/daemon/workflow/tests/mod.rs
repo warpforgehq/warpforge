@@ -198,7 +198,7 @@ fn default_prompts_include_context_and_protocols() {
     assert!(plan.contains("need_user_input"));
     assert!(plan.contains("User guidance"));
 
-    let implement = build_implement_prompt(&run.spec, &ctx);
+    let implement = build_implement_prompt(&run.spec, &ctx, false);
     assert!(implement.contains("Approved plan"));
     assert!(implement.contains("1. do things"));
 
@@ -228,8 +228,9 @@ fn custom_prompts_render_placeholders_and_keep_protocol() {
         max_rounds: 3,
         ..Default::default()
     };
-    let implement = build_implement_prompt(&run.spec, &ctx);
+    let implement = build_implement_prompt(&run.spec, &ctx, true);
     assert!(implement.starts_with("Do the thing now"));
+    assert!(implement.contains("\"commit_subject\""));
     assert!(
         implement.contains("need_user_input"),
         "protocol always appended"

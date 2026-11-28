@@ -92,21 +92,62 @@ pub(crate) fn pr_title(item: Option<&wire::BacklogItem>, title: &str) -> String 
     }
 }
 
-/// The commit message: the title line, then the pipeline's summary.
-/// @param item the backlog item, when the task has one
-/// @param title the task's title
-/// @param summary the implementer's final summary, when there is one
-/// @returns the full message
-pub(crate) fn commit_message(
-    item: Option<&wire::BacklogItem>,
-    title: &str,
-    summary: Option<&str>,
-) -> String {
-    let head = pr_title(item, title);
-    match summary.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(summary) => format!("{head}\n\n{summary}"),
-        None => head,
+const MAX_SUBJECT_CHARS: usize = 72;
+const DEFAULT_SUBJECT: &str = "chore: deliver Factory changes";
+
+pub(crate) fn commit_subject(item: Option<&wire::BacklogItem>, subject: Option<&str>) -> String {
+    if let Some(subject) = subject.map(str::trim).filter(|subject| {
+        subject.chars().count() <= MAX_SUBJECT_CHARS
+            && !subject.chars().any(char::is_control)
+            && conventional_subject(subject).is_some()
+    }) {
+        return subject.to_string();
     }
+    let Some(title) = item.and_then(|item| item.title.trim().lines().next()) else {
+        return DEFAULT_SUBJECT.to_string();
+    };
+    let (prefix, description) = conventional_subject(title).unwrap_or(("chore", title));
+    let mut subject = format!("{prefix}:");
+    let prefix_len = subject.chars().count();
+    let mut len = prefix_len;
+    for word in description
+        .split(|c: char| c.is_whitespace() || c.is_control())
+        .filter(|word| !word.is_empty())
+    {
+        let width = word.chars().count() + 1;
+        if len + width > MAX_SUBJECT_CHARS {
+            break;
+        }
+        subject.push(' ');
+        subject.push_str(word);
+        len += width;
+    }
+    if len == prefix_len {
+        DEFAULT_SUBJECT.to_string()
+    } else {
+        subject
+    }
+}
+
+fn conventional_subject(subject: &str) -> Option<(&str, &str)> {
+    let (prefix, description) = subject.split_once(": ")?;
+    let scope_prefix = prefix.strip_suffix('!').unwrap_or(prefix);
+    let kind = if let Some((kind, scope)) = scope_prefix.split_once('(') {
+        let scope = scope.strip_suffix(')')?;
+        if scope.is_empty()
+            || scope.contains(['(', ')'])
+            || scope.chars().any(|c| c.is_whitespace() || c.is_control())
+        {
+            return None;
+        }
+        kind
+    } else {
+        scope_prefix
+    };
+    (!kind.is_empty()
+        && kind.bytes().all(|b| b.is_ascii_lowercase())
+        && !description.trim().is_empty())
+    .then_some((prefix, description))
 }
 
 /// What the pipeline reported, for the pull request body.

@@ -53,7 +53,7 @@ fn job(work: &Path) -> DeliveryJob {
         worktree: work.to_string_lossy().into_owned(),
         base: Some("main".into()),
         title: "Fix it (#87)".into(),
-        message: "Fix it (#87)\n\nChanged a.txt.".into(),
+        commit_subject: "fix: update the text file".into(),
         body: "Closes #87".into(),
     }
 }
@@ -111,8 +111,7 @@ async fn delivery_commits_pushes_and_opens_a_draft_on_the_task_branch() {
         .output()
         .unwrap();
     let log = String::from_utf8_lossy(&log.stdout);
-    assert!(log.starts_with("Fix it (#87)\n"), "{log}");
-    assert!(log.contains("Changed a.txt."), "{log}");
+    assert_eq!(log.trim_end(), "fix: update the text file");
     let files = std::process::Command::new("git")
         .arg("--git-dir")
         .arg(&origin)
@@ -129,6 +128,49 @@ async fn delivery_commits_pushes_and_opens_a_draft_on_the_task_branch() {
     // A pushed branch with no new edits is still a change to deliver.
     let again = deliver(job(&work), opener(Arc::clone(&calls))).await;
     assert!(matches!(again, Delivery::Opened { .. }), "{again:?}");
+}
+
+#[tokio::test]
+async fn delivery_commits_a_deleted_file() {
+    let root = tempfile::tempdir().unwrap();
+    let (work, _) = checkout(root.path(), "warpforge/task/t1").await;
+    std::fs::remove_file(work.join("a.txt")).unwrap();
+
+    let result = deliver(job(&work), opener(Arc::default())).await;
+
+    assert!(matches!(result, Delivery::Opened { .. }), "{result:?}");
+    assert_eq!(committed_paths(&work).await, "D\ta.txt");
+}
+
+#[tokio::test]
+async fn delivery_commits_a_renamed_file() {
+    let root = tempfile::tempdir().unwrap();
+    let (work, _) = checkout(root.path(), "warpforge/task/t1").await;
+    std::fs::rename(work.join("a.txt"), work.join("renamed..txt")).unwrap();
+
+    let result = deliver(job(&work), opener(Arc::default())).await;
+
+    assert!(matches!(result, Delivery::Opened { .. }), "{result:?}");
+    assert_eq!(committed_paths(&work).await, "R100\ta.txt\trenamed..txt");
+}
+
+async fn committed_paths(work: &Path) -> String {
+    let out = tokio::process::Command::new("git")
+        .arg("-C")
+        .arg(work)
+        .args(["diff", "--name-status", "-M", "HEAD^", "HEAD"])
+        .output()
+        .await
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout)
+        .unwrap()
+        .trim_end()
+        .to_string()
 }
 
 #[tokio::test]

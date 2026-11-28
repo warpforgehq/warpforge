@@ -29,6 +29,10 @@ function handle(msg) {
     if (msg.params && typeof msg.params.cwd === "string") cwd = msg.params.cwd;
     send({ jsonrpc: "2.0", id: msg.id, result: { sessionId: SID } });
   } else if (msg.method === "session/prompt") {
+    const requestedSubject = msg.params.prompt.some(({ text }) => text?.includes('"commit_subject"'));
+    const subject = requestedSubject
+      ? '\n\n```json\n{"commit_subject": "feat: add the Factory output file"}\n```'
+      : "";
     turns += 1;
     writeFileSync(join(cwd, "factory-change.txt"), `change ${turns}\n`);
     send({
@@ -51,7 +55,7 @@ function handle(msg) {
         sessionId: SID,
         update: {
           sessionUpdate: "agent_message_chunk",
-          content: { type: "text", text: "IMPL-DONE: wrote factory-change.txt." },
+          content: { type: "text", text: `IMPL-DONE: wrote factory-change.txt.${subject}` },
         },
       },
     });

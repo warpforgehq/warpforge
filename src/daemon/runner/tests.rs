@@ -225,10 +225,6 @@ fn the_pull_request_links_and_closes_a_github_issue() {
     assert!(body.contains("## Verification"));
     assert!(!body.contains("Low-severity"));
     assert!(body.contains("2 review round(s), agent cost not reported"));
-    assert_eq!(
-        commit_message(Some(&github), "ignored", Some("Rewrote the cache.")),
-        "Fix the cache (#87)\n\nRewrote the cache."
-    );
 
     let local = item("local", None);
     let body = pr_body(
@@ -241,6 +237,36 @@ fn the_pull_request_links_and_closes_a_github_issue() {
     assert!(body.starts_with("Backlog item #12"), "{body}");
     assert!(!body.contains("Closes"));
     assert!(body.contains("$1.23"));
+}
+
+#[test]
+fn commit_subject_uses_only_a_usable_implementer_subject() {
+    let item = item("github", Some("#87"));
+    assert_eq!(
+        commit_subject(
+            Some(&item),
+            Some("feat(composer): add local voice dictation")
+        ),
+        "feat(composer): add local voice dictation"
+    );
+    for subject in [
+        None,
+        Some("I made no code changes."),
+        Some("fix: repair cache\n\nTranscript"),
+    ] {
+        assert_eq!(commit_subject(Some(&item), subject), "chore: Fix the cache");
+    }
+    assert_eq!(commit_subject(None, None), "chore: deliver Factory changes");
+}
+
+#[test]
+fn commit_subject_falls_back_to_whole_words_in_a_long_backlog_title() {
+    let mut item = item("local", None);
+    item.title = "Local voice dictation into the agent chat composer, fully on-device. User dictates text into the composer".into();
+    assert_eq!(
+        commit_subject(Some(&item), None),
+        "chore: Local voice dictation into the agent chat composer, fully"
+    );
 }
 
 #[test]

@@ -46,7 +46,7 @@ pub(crate) struct DeliveryJob {
     /// The local name of the branch the task forked from.
     pub base: Option<String>,
     pub title: String,
-    pub message: String,
+    pub commit_subject: String,
     pub body: String,
 }
 
@@ -164,8 +164,7 @@ async fn copied_files(job: &DeliveryJob) -> Vec<String> {
 }
 
 /// Stage the worktree's change without the copied local files.
-/// @returns the staged paths
-async fn stage_change(job: &DeliveryJob) -> Result<Vec<String>, String> {
+async fn stage_change(job: &DeliveryJob) -> Result<bool, String> {
     let copied = copied_files(job).await;
     git_stdout(&job.worktree, &["add", "-A"])
         .await
@@ -180,11 +179,7 @@ async fn stage_change(job: &DeliveryJob) -> Result<Vec<String>, String> {
     let staged = git_stdout(&job.worktree, &["diff", "--cached", "--name-only", "-z"])
         .await
         .ok_or_else(|| "git diff failed in the task checkout".to_string())?;
-    Ok(staged
-        .split('\0')
-        .filter(|path| !path.is_empty())
-        .map(str::to_string)
-        .collect())
+    Ok(!staged.is_empty())
 }
 
 /// The pull request number at the end of a GitHub pull request URL.
@@ -208,8 +203,8 @@ pub(crate) async fn deliver(job: DeliveryJob, open_pr: PrOpener) -> Delivery {
     if !owns_branch(&branch) {
         return Delivery::Failed(format!("`{branch}` is not a branch the Factory created"));
     }
-    let staged = match stage_change(&job).await {
-        Ok(staged) => staged,
+    let has_staged_changes = match stage_change(&job).await {
+        Ok(has_staged_changes) => has_staged_changes,
         Err(reason) => return Delivery::Failed(reason),
     };
     let ahead = match job.base.as_deref() {
@@ -222,11 +217,11 @@ pub(crate) async fn deliver(job: DeliveryJob, open_pr: PrOpener) -> Delivery {
         .unwrap_or(0),
         None => 0,
     };
-    if staged.is_empty() && ahead == 0 {
+    if !has_staged_changes && ahead == 0 {
         return Delivery::NoChanges;
     }
-    if !staged.is_empty() {
-        if let Err(error) = diff::commit(&job.worktree, &job.message, Some(&staged), false).await {
+    if has_staged_changes {
+        if let Err(error) = diff::commit_staged(&job.worktree, &job.commit_subject, false).await {
             return Delivery::Failed(format!("{error:#}"));
         }
     }

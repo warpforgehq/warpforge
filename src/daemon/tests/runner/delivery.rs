@@ -65,7 +65,22 @@ async fn a_successful_run_opens_a_draft_pr_and_its_outcome_closes_the_item() {
         assert!(body.contains("IMPL-DONE"), "{body}");
         assert_eq!(base.as_deref(), Some("main"));
     }
-    assert!(origin_branches(&repo.origin).contains(&format!("warpforge/task/{task_id}")));
+    let commit = std::process::Command::new("git")
+        .arg("--git-dir")
+        .arg(&repo.origin)
+        .args([
+            "log",
+            "-1",
+            "--format=%B",
+            &format!("warpforge/task/{task_id}"),
+        ])
+        .output()
+        .unwrap();
+    assert!(commit.status.success());
+    assert_eq!(
+        String::from_utf8(commit.stdout).unwrap().trim_end(),
+        "feat: add the Factory output file"
+    );
     let held = wait_status(&daemon, "open pull request holds the queue", |s| {
         s.hold == Some(wire::RunnerWait::OpenPrs { open: 1, limit: 1 })
     })

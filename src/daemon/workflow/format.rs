@@ -49,10 +49,8 @@ pub fn format_diff(files: &[wire::FileDiff]) -> String {
     out
 }
 
-/// Strip the trailing machine protocol block (the `verdict` / `need_user_input`
-/// JSON fence) so the parent's timeline shows the agent's prose instead of the
-/// wire format it was asked to emit. Falls back to the full text when nothing
-/// matches, and always clips to the summary budget.
+/// Show the agent's prose on the timeline, clipped to the summary budget.
+/// Fall back to the full text when the reply has no prose.
 pub fn display_output(text: &str) -> String {
     let trimmed = strip_protocol_blocks(text).trim().to_string();
     let trimmed = trimmed.as_str();
@@ -65,9 +63,9 @@ pub fn display_output(text: &str) -> String {
 }
 
 /// Drop the trailing machine protocol fences from an agent reply.
-pub(super) fn strip_protocol_blocks(text: &str) -> &str {
+pub fn strip_protocol_blocks(text: &str) -> &str {
     let mut visible = text;
-    for key in ["verdict", "need_user_input"] {
+    for key in ["verdict", "need_user_input", "commit_subject"] {
         if let Some(start) = protocol_block_start(visible, key) {
             visible = &visible[..start];
         }

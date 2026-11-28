@@ -32,6 +32,8 @@ pub struct WorkflowRun {
     pub plan_output: Option<String>,
     /// Final text of the last implement/fix session.
     pub last_summary: Option<String>,
+    #[serde(default)]
+    pub commit_subject: Option<String>,
     pub last_verdict: Option<Verdict>,
     /// Findings of the latest review round that still need fixing.
     #[serde(default)]
@@ -127,6 +129,7 @@ impl WorkflowRun {
             pending_guidance: None,
             plan_output: None,
             last_summary: None,
+            commit_subject: None,
             last_verdict: None,
             open_findings: Vec::new(),
             deferred_findings: Vec::new(),
