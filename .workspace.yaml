@@ -1,6 +1,9 @@
 # .workspace.yaml — Warpforge project configuration
 name: warpforge
 
+worktree:
+  setup: cd desktop && bun install --frozen-lockfile
+
 services:
   # Landing/docs site (Astro + Tailwind v4). Runs from the www/ subdir.
   web:
