@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import { DICTATION_LANGUAGES, formatBytes } from "@/lib/dictation";
 import {
@@ -18,6 +18,8 @@ import { SettingsBadge } from "../primitives";
 
 /** Past this many languages the table shows one combined grade column. */
 const MAX_GRADE_COLUMNS = 5;
+/** Past this many, a table too narrow for a column per language combines them. */
+const MAX_NARROW_GRADE_COLUMNS = 3;
 
 const PICK_LABELS: Record<Pick, string> = {
   recommended: "Recommended",
@@ -96,8 +98,52 @@ interface TableProps {
   renderAction: (rated: RatedModel) => ReactNode;
 }
 
+const NAME_REM = 9;
+const LANGUAGE_REM = 2.25;
+const SPEED_REM = 2.75;
+const SIZE_REM = 4.25;
+const ACTION_REM = 5;
+const GAP_REM = 0.5;
+const PADDING_REM = 1.75;
+
 function gridStyle(columns: number): CSSProperties {
-  return { gridTemplateColumns: `minmax(0,1fr) repeat(${columns}, 2.25rem) 3rem 4rem 9.5rem` };
+  return {
+    gridTemplateColumns: `minmax(${NAME_REM}rem,1fr) repeat(${columns}, ${LANGUAGE_REM}rem) ${SPEED_REM}rem ${SIZE_REM}rem ${ACTION_REM}rem`,
+  };
+}
+
+function neededRem(columns: number): number {
+  const fixed = NAME_REM + SPEED_REM + SIZE_REM + ACTION_REM + PADDING_REM;
+  return fixed + columns * LANGUAGE_REM + (columns + 3) * GAP_REM;
+}
+
+/**
+ * Whether the grade columns collapse into one for this many languages.
+ * @param languages how many languages are graded
+ * @param widthRem width available to the table, in rem
+ * @returns true for one combined column
+ */
+export function combineGrades(languages: number, widthRem: number): boolean {
+  if (languages > MAX_GRADE_COLUMNS) return true;
+  return languages > MAX_NARROW_GRADE_COLUMNS && widthRem < neededRem(languages);
+}
+
+function useWidthRem() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(Infinity);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const measure = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      setWidth(element.clientWidth / rem);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
 }
 
 function Row({
@@ -105,24 +151,33 @@ function Row({
   languages,
   activeModel,
   renderAction,
-}: { rated: RatedModel } & Omit<TableProps, "groups">) {
-  const combined = languages.length > MAX_GRADE_COLUMNS;
+  combined,
+}: { rated: RatedModel; combined: boolean } & Omit<TableProps, "groups">) {
   const { model } = rated;
+  const badges = [
+    ...rated.picks.map((pick) => PICK_LABELS[pick]),
+    ...(model.installed && model.id === activeModel ? ["In use"] : []),
+  ];
   return (
     <div
       data-model-row={model.id}
       style={gridStyle(combined ? 1 : languages.length)}
       className="grid items-center gap-x-2 px-3.5 py-2"
     >
-      <div
-        className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5"
-        title={model.description}
-      >
-        <span className="truncate text-[0.8125rem] font-medium text-foreground">{model.label}</span>
-        {rated.picks.map((pick) => (
-          <SettingsBadge key={pick}>{PICK_LABELS[pick]}</SettingsBadge>
-        ))}
-        {model.installed && model.id === activeModel && <SettingsBadge>In use</SettingsBadge>}
+      <div className="min-w-0">
+        <div
+          className="truncate text-[0.8125rem] font-medium text-foreground"
+          title={model.description ? `${model.label}: ${model.description}` : model.label}
+        >
+          {model.label}
+        </div>
+        {badges.length > 0 && (
+          <div className="mt-0.5 flex flex-wrap gap-1">
+            {badges.map((badge) => (
+              <SettingsBadge key={badge}>{badge}</SettingsBadge>
+            ))}
+          </div>
+        )}
       </div>
       {combined ? (
         <span className="flex justify-center">
@@ -164,7 +219,8 @@ function GroupHeading({ children }: { children: ReactNode }) {
  */
 export function ModelTable({ languages, groups, activeModel, renderAction }: TableProps) {
   const [showMissing, setShowMissing] = useState(false);
-  const combined = languages.length > MAX_GRADE_COLUMNS;
+  const [ref, widthRem] = useWidthRem();
+  const combined = combineGrades(languages.length, widthRem);
   const rows = (list: RatedModel[]) =>
     list.map((rated) => (
       <Row
@@ -173,6 +229,7 @@ export function ModelTable({ languages, groups, activeModel, renderAction }: Tab
         languages={languages}
         activeModel={activeModel}
         renderAction={renderAction}
+        combined={combined}
       />
     ));
   const section = (label: string, list: RatedModel[]) =>
@@ -184,7 +241,7 @@ export function ModelTable({ languages, groups, activeModel, renderAction }: Tab
     );
 
   return (
-    <div className="py-1">
+    <div ref={ref} className="py-1">
       <div
         style={gridStyle(combined ? 1 : languages.length)}
         className="grid items-center gap-x-2 px-3.5 pt-2"
