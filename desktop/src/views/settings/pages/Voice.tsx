@@ -21,6 +21,7 @@ import {
   SettingsSection,
   Toggle,
 } from "../primitives";
+import { LanguageDetectorNotice, NewDefaultModelNotice } from "./VoiceModelNotices";
 import { SpokenLanguages, VoiceVocabulary } from "./VoiceRecognition";
 
 const MODELS_KEY = ["dictation", "models"];
@@ -120,11 +121,15 @@ export default function VoicePage() {
     };
   }, []);
 
+  const speechModels = models.data?.filter((m) => m.role === "asr") ?? [];
+  const installed = speechModels.filter((m) => m.installed);
+
   const download = async (id: string) => {
     setProgress((prev) => ({ ...prev, [id]: 0 }));
     try {
       await dictation.download(id);
-      if (!models.data?.some((m) => m.installed)) voice.setModel(id);
+      const speech = models.data?.find((m) => m.id === id)?.role === "asr";
+      if (speech && !installed.length) voice.setModel(id);
     } catch (error) {
       toast.error(message(error));
     } finally {
@@ -133,7 +138,11 @@ export default function VoicePage() {
     }
   };
 
-  const installed = models.data?.filter((m) => m.installed) ?? [];
+  const notices = {
+    models: models.data ?? [],
+    progress,
+    onDownload: (id: string) => void download(id),
+  };
   const activeModel =
     installed.find((m) => m.id === voice.model)?.id ?? installed[0]?.id ?? voice.model;
 
@@ -145,7 +154,8 @@ export default function VoicePage() {
         </SettingsSection>
       )}
       <SettingsSection id="speech-model" title="Speech model">
-        {(models.data ?? []).map((model) => {
+        <NewDefaultModelNotice {...notices} />
+        {speechModels.map((model) => {
           const active = model.installed && model.id === activeModel;
           return (
             <SettingsRow
@@ -181,7 +191,7 @@ export default function VoicePage() {
         <SettingsRow
           id="dictation-language"
           title="Language"
-          description="What you speak. Auto-detect can switch languages after longer pauses."
+          description="What you speak. Auto-detect picks one of your languages at the start of each dictation."
           hint="Pick a language when short phrases come out in the wrong one."
           control={
             <select
@@ -199,6 +209,7 @@ export default function VoicePage() {
           }
         />
         <SpokenLanguages />
+        <LanguageDetectorNotice {...notices} />
       </SettingsSection>
 
       <VoiceVocabulary />

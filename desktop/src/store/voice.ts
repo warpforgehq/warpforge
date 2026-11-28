@@ -1,7 +1,11 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import { DEFAULT_DICTATION_LANGUAGES, DEFAULT_DICTATION_MODEL } from "@/lib/dictation";
+import {
+  DEFAULT_DICTATION_LANGUAGES,
+  DEFAULT_DICTATION_MODEL,
+  LEGACY_DICTATION_MODELS,
+} from "@/lib/dictation";
 
 interface VoiceState {
   /** Catalog id of the speech model to transcribe with. */
@@ -15,6 +19,8 @@ interface VoiceState {
   /** Input device name; null follows the system default. */
   device: string | null;
   keepRecording: boolean;
+  /** Set when an earlier release's Whisper model was in use, so Voice can offer the new default. */
+  legacyModel: boolean;
   setModel: (model: string) => void;
   setLanguages: (languages: string[]) => void;
   setProjectWords: (project: string, words: string) => void;
@@ -34,6 +40,7 @@ export const useVoice = create<VoiceState>()(
       customWords: "",
       device: null,
       keepRecording: false,
+      legacyModel: false,
       setModel: (model) => set({ model }),
       setLanguages: (languages) => {
         if (languages.length) set({ languages });
@@ -45,9 +52,23 @@ export const useVoice = create<VoiceState>()(
       setDevice: (device) => set({ device }),
       setKeepRecording: (keepRecording) => set({ keepRecording }),
     }),
-    { name: "wf-voice", version: 1 },
+    { name: "wf-voice", version: 2, migrate: migrateVoice },
   ),
 );
+
+/**
+ * Move settings of an earlier release to the current model catalog.
+ * @param persisted the stored settings
+ * @param version the version they were stored with
+ * @returns settings whose model is in the current catalog
+ */
+export function migrateVoice(persisted: unknown, version: number): VoiceState {
+  const state = (persisted ?? {}) as VoiceState;
+  if (version < 2 && LEGACY_DICTATION_MODELS.includes(state.model)) {
+    return { ...state, model: DEFAULT_DICTATION_MODEL, legacyModel: true };
+  }
+  return state;
+}
 
 export function projectVocabulary(
   words: VoiceState["projectWords"],

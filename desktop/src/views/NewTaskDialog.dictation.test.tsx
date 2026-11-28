@@ -51,9 +51,10 @@ describe("New Task dictation", () => {
     });
     vi.spyOn(dictation, "models").mockResolvedValue([
       {
-        id: "small-q5_1",
-        label: "Small",
+        id: "whisper-small",
+        label: "Whisper Small",
         description: "",
+        role: "asr",
         sizeBytes: 1,
         installed: true,
         isDefault: false,
