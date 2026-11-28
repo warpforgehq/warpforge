@@ -5176,7 +5176,7 @@ dependencies = [
 
 [[package]]
 name = "warpforge-desktop"
-version = "0.33.2"
+version = "0.34.0"
 dependencies = [
  "base64 0.22.1",
  "block2",
@@ -5210,7 +5210,7 @@ dependencies = [
 
 [[package]]
 name = "warpforge-protocol"
-version = "0.33.2"
+version = "0.34.0"
 dependencies = [
  "serde",
  "serde_json",

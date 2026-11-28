@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.34.0
+
+### Minor Changes
+
+- Dictate privately in task chats and New Task. Click the microphone or press ⌘⇧D, and hold the shortcut for push-to-talk. The shortcut follows the focused composer and works across keyboard layouts. Speech stays on your Mac and works offline. Parakeet Ultra is the default speech model: the most accurate choice for Ukrainian, Russian, English and 22 more European languages, and quick even without a GPU. Whisper models remain available for other languages. Auto picks one of the languages you speak at the start of each dictation, so Ukrainian is not mistaken for Russian, and silence is skipped before transcription. In Settings → Voice, choose the languages you speak and add personal or project vocabulary with preferred spellings for technical terms. Project terms get priority in long vocabularies. If aliases cannot load, dictation continues and shows a warning. Unusable spelling hints also let transcription continue. ([#66](https://github.com/warpforgehq/warpforge/pull/66))
+
+  Press Send or Start task while recording or transcribing to submit when dictation finishes. If no speech is heard, your typed draft still sends. Press Esc during recording or transcription to discard the audio and keep your draft. Warpforge tells you if leaving a composer discards dictation. Longer recordings are split at natural pauses. Voice input picks up quieter microphones, including ones with a single active channel, chooses a stable channel for each audio block, and preserves soft word endings. Settings → Voice grades every speech model from A to F for each language you speak, shows how fast it transcribes on your Mac, and marks the recommended, faster and more accurate choice. Delete unused models frees the space taken by earlier Whisper files. The page also offers the small language detector for Auto and shows when transcription is running on the CPU. Warpforge tries the GPU again when it next loads a model on Apple Silicon.
+
+  To investigate recognition issues, enable Keep the last recording in Settings → Voice → Diagnostics, then use Show in Finder to listen to the exact audio sent for transcription.
+
+### Patch Changes
+
+- Warpforge recovers when a slow login shell hides tools like pnpm or your installed agents. It checks common install folders and refreshes tool detection after a command is missing. A warning explains when your shell PATH could not be loaded. ([#72](https://github.com/warpforgehq/warpforge/pull/72))
+
+- Warpforge uses less CPU while agents reply. ([#74](https://github.com/warpforgehq/warpforge/pull/74))
+
+- Release notes in What's new wrap long links and paths instead of spilling out of the window. ([#73](https://github.com/warpforgehq/warpforge/pull/73))
+
 ## 0.33.2
 
 ### Patch Changes
