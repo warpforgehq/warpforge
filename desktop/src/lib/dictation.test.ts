@@ -9,8 +9,12 @@ import {
   type DictationModel,
 } from "./dictation";
 
-function model(id: string, installed: boolean): DictationModel {
-  return { id, label: id, description: "", sizeBytes: 1, installed, isDefault: false };
+function model(
+  id: string,
+  installed: boolean,
+  role: DictationModel["role"] = "asr",
+): DictationModel {
+  return { id, label: id, description: "", role, sizeBytes: 1, installed, isDefault: false };
 }
 
 describe("insertTranscript", () => {
@@ -60,6 +64,11 @@ describe("pickInstalledModel", () => {
   it("returns null with nothing installed", () => {
     expect(pickInstalledModel([model("a", false)], "a")).toBeNull();
   });
+
+  it("never records with a helper model", () => {
+    const helpers = [model("vad", true, "vad"), model("langid", true, "langid")];
+    expect(pickInstalledModel([...helpers, model("a", false)], "vad")).toBeNull();
+  });
 });
 
 describe("formatElapsed", () => {
@@ -85,7 +94,7 @@ describe("dictation vocabulary recovery", () => {
     const toastWarning = vi.spyOn(toast, "warning");
 
     const text = await dictation.stop("recording", {
-      model: "small-q5_1",
+      model: "whisper-small",
       language: "uk",
       languages: ["uk"],
       customWords: "",

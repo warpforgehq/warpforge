@@ -1,10 +1,14 @@
 import { toast } from "sonner";
 
+/** What a catalog model does: speech recognition, language ID or voice activity. */
+export type DictationModelRole = "asr" | "langid" | "vad";
+
 /** Speech model as listed by the desktop shell. */
 export interface DictationModel {
   id: string;
   label: string;
   description: string;
+  role: DictationModelRole;
   sizeBytes: number;
   installed: boolean;
   isDefault: boolean;
@@ -22,12 +26,16 @@ export interface DictationLevel {
   elapsedMs: number;
 }
 
-export const DEFAULT_DICTATION_MODEL = "large-v3-turbo-q5_0";
-export const DEFAULT_DICTATION_MODEL_BYTES = 574_041_195;
+export const DEFAULT_DICTATION_MODEL = "parakeet-ultra";
+export const DEFAULT_DICTATION_MODEL_BYTES = 740_363_168;
+export const LANGUAGE_DETECTOR_MODEL = "lang-id-voxlingua107-ecapa";
+export const LANGUAGE_DETECTOR_BYTES = 45_299_872;
+/** Whisper models of earlier releases; their files stay on disk but are no longer offered. */
+export const LEGACY_DICTATION_MODELS = ["large-v3-turbo-q5_0", "large-v3-q5_0", "small-q5_1"];
 export const DEFAULT_DICTATION_LANGUAGES = ["uk", "ru", "en"];
 export const MAX_RECORDING_MS = 5 * 60 * 1000;
 
-/** Whisper language codes offered in Settings, the three primary ones first. */
+/** Language codes offered in Settings, the three primary ones first. */
 export const DICTATION_LANGUAGES: { code: string; label: string }[] = [
   { code: "auto", label: "Auto-detect" },
   { code: "uk", label: "Ukrainian" },
@@ -125,9 +133,14 @@ export const dictation = {
   onProgress: (handler: (progress: DictationProgress) => void) => on("dictation:progress", handler),
 };
 
-/** The model to record with: the chosen one if installed, else any installed one. */
+/**
+ * The speech model to record with: the chosen one if installed, else any installed one.
+ * @param models catalog models from the desktop shell
+ * @param chosen the model id from settings
+ * @returns an installed speech model id, or null when none is downloaded
+ */
 export function pickInstalledModel(models: DictationModel[], chosen: string): string | null {
-  const installed = models.filter((m) => m.installed);
+  const installed = models.filter((m) => m.installed && m.role === "asr");
   return (installed.find((m) => m.id === chosen) ?? installed[0])?.id ?? null;
 }
 

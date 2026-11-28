@@ -50,9 +50,10 @@ function shell(opts: { installed: boolean; transcript?: string }) {
       case "dictation_models":
         return [
           {
-            id: "large-v3-turbo-q5_0",
-            label: "Large v3 Turbo",
+            id: "parakeet-ultra",
+            label: "Parakeet Ultra",
             description: "",
+            role: "asr",
             sizeBytes: 1,
             installed: opts.installed,
             isDefault: true,
@@ -105,7 +106,7 @@ describe("SessionChat dictation", () => {
     expect(invoke).toHaveBeenCalledWith("dictation_stop", {
       id,
       options: expect.objectContaining({
-        model: "large-v3-turbo-q5_0",
+        model: "parakeet-ultra",
         language: "auto",
         languages: ["uk", "ru", "en"],
         hints: ["warpforge", "main"],
@@ -199,7 +200,7 @@ describe("SessionChat dictation", () => {
     expect(commands()).not.toContain("dictation_start");
 
     await user.click(download);
-    expect(invoke).toHaveBeenCalledWith("dictation_download", { id: "large-v3-turbo-q5_0" });
+    expect(invoke).toHaveBeenCalledWith("dictation_download", { id: "parakeet-ultra" });
   });
 
   it("toggles recording with ⌘⇧D in any keyboard layout", async () => {
