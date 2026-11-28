@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::capture::{self, Event};
@@ -85,25 +85,31 @@ pub struct Recognition {
     hints: Vec<String>,
 }
 
+#[derive(Default, Serialize)]
+pub struct Transcript {
+    text: String,
+    warning: Option<String>,
+}
+
 #[tauri::command]
 pub async fn dictation_stop(
     state: State<'_, Dictation>,
     id: String,
     options: Recognition,
-) -> Result<String, String> {
+) -> Result<Transcript, String> {
     let (recording, cancel) = state.begin_transcription(&id)?;
     let models = state.models.clone();
     let result = blocking(move || {
         let input = recording.finish()?;
         if input.is_empty() || cancel.load(Ordering::Relaxed) {
-            return Ok(String::new());
+            return Ok(Transcript::default());
         }
         if input.iter().all(|s| *s == 0.0) {
             return Err(NO_AUDIO.into());
         }
         let ranges = vad::speech_ranges(&input);
         if ranges.is_empty() {
-            return Ok(String::new());
+            return Ok(Transcript::default());
         }
         let entry = catalog::find(&options.model)
             .ok_or_else(|| format!("Unknown model {}.", options.model))?;
@@ -115,7 +121,7 @@ pub async fn dictation_stop(
             &options.custom_words,
             &options.project_words,
             &options.hints,
-        )?;
+        );
         models.run(entry.id, &dir.join(entry.file), &cancel, |context| {
             transcribe::transcribe(
                 context,
@@ -126,7 +132,10 @@ pub async fn dictation_stop(
                 &vocabulary.prompt,
                 &cancel,
             )
-            .map(|text| vocabulary.replace(&text))
+            .map(|text| Transcript {
+                text: vocabulary.replace(&text),
+                warning: vocabulary.warning.clone(),
+            })
         })
     })
     .await;
