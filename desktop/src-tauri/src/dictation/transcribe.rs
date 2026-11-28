@@ -1,9 +1,11 @@
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperState, WhisperToken};
+use whisper_rs::{
+    FullParams, SamplingStrategy, WhisperContext, WhisperError, WhisperState, WhisperToken,
+};
 
-use super::{audio::WHISPER_RATE, transcript, vad};
+use super::{audio::WHISPER_RATE, model::RecognitionError, transcript, vad};
 
 const MIN_SWITCH_SAMPLES: usize = WHISPER_RATE as usize * 3 / 2;
 const SWITCH_MARGIN: f32 = 0.2;
@@ -17,7 +19,7 @@ pub fn transcribe(
     languages: &[String],
     prompt: &str,
     cancel: &AtomicBool,
-) -> Result<String, String> {
+) -> Result<String, RecognitionError> {
     let mut text = String::new();
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
     if ranges.is_empty() || cancel.load(Ordering::Relaxed) {
@@ -25,7 +27,7 @@ pub fn transcribe(
     }
     let mut state = context
         .create_state()
-        .map_err(|e| format!("Could not start transcription: {e:?}"))?;
+        .map_err(|e| RecognitionError::Backend(format!("Could not start transcription: {e:?}")))?;
     let language = if language_id(language).is_some() {
         language
     } else {
@@ -78,15 +80,19 @@ pub fn transcribe(
             if cancel.load(Ordering::Relaxed) {
                 return Ok(String::new());
             }
-            decode_segment(
-                &mut state,
+            let decoded = decode_segment(
+                state,
                 &samples[range],
                 language,
                 prompt,
                 threads,
                 cancel,
                 &mut text,
-            )?;
+            );
+            if cancel.load(Ordering::Relaxed) {
+                return Ok(String::new());
+            }
+            state = decoded?;
         }
     }
     if cancel.load(Ordering::Relaxed) {
@@ -101,14 +107,14 @@ fn prompt_tail(tokens: &[WhisperToken], text_context: usize) -> &[WhisperToken] 
 }
 
 fn decode_segment(
-    state: &mut WhisperState,
+    mut state: WhisperState,
     audio: &[f32],
     language: &str,
     prompt: &[WhisperToken],
     threads: usize,
     cancel: &AtomicBool,
     text: &mut String,
-) -> Result<(), String> {
+) -> Result<WhisperState, RecognitionError> {
     let mut padded = Vec::new();
     let min_len = WHISPER_RATE as usize * 11 / 10;
     let audio = if audio.len() < min_len {
@@ -134,11 +140,24 @@ fn decode_segment(
     if !prompt.is_empty() {
         params.set_tokens(prompt);
     }
-    let decoded = decode(state, params, audio, cancel);
-    if cancel.load(Ordering::Relaxed) {
-        return Ok(());
+    if let Err(error) = decode(&mut state, params, audio, cancel) {
+        if matches!(error, WhisperError::GenericError(-7)) {
+            // whisper.cpp frees the state itself on decoder cache allocation failure.
+            std::mem::forget(state);
+        }
+        return Err(backend_error(
+            error,
+            matches!(
+                error,
+                WhisperError::GenericError(-9..=-6)
+                    | WhisperError::FailedToEncode
+                    | WhisperError::FailedToDecode
+            ),
+        ));
     }
-    decoded?;
+    if cancel.load(Ordering::Relaxed) {
+        return Ok(state);
+    }
     let count = state.full_n_segments().map_err(decode_error)?;
     for i in 0..count {
         let raw = state.full_get_segment_text_lossy(i).map_err(decode_error)?;
@@ -146,7 +165,7 @@ fn decode_segment(
             transcript::append(text, &segment);
         }
     }
-    Ok(())
+    Ok(state)
 }
 
 fn detect_language(
@@ -155,12 +174,14 @@ fn detect_language(
     languages: &[String],
     threads: usize,
     previous: Option<&'static str>,
-) -> Result<&'static str, String> {
+) -> Result<&'static str, RecognitionError> {
     if let Some(previous) = previous.filter(|_| audio.len() < MIN_SWITCH_SAMPLES) {
         return Ok(previous);
     }
     state.pcm_to_mel(audio, threads).map_err(decode_error)?;
-    let (_, probabilities) = state.lang_detect(0, threads).map_err(decode_error)?;
+    let (_, probabilities) = state.lang_detect(0, threads).map_err(|error| {
+        backend_error(error, matches!(error, WhisperError::GenericError(-7 | -6)))
+    })?;
     Ok(select_language(
         languages.iter().map(String::as_str),
         &probabilities,
@@ -218,21 +239,30 @@ fn decode(
     mut params: FullParams<'_, '_>,
     audio: &[f32],
     cancel: &AtomicBool,
-) -> Result<(), String> {
+) -> Result<(), WhisperError> {
     // The flag outlives the synchronous FFI call and is safe to read from any worker.
     unsafe {
         params.set_abort_callback(Some(abort));
         params.set_abort_callback_user_data(std::ptr::from_ref(cancel).cast_mut().cast());
     }
-    state.full(params, audio).map(drop).map_err(decode_error)
+    state.full(params, audio).map(drop)
 }
 
 unsafe extern "C" fn abort(data: *mut std::ffi::c_void) -> bool {
     unsafe { &*data.cast::<AtomicBool>() }.load(Ordering::Relaxed)
 }
 
-fn decode_error(error: whisper_rs::WhisperError) -> String {
-    format!("Transcription failed: {error:?}")
+fn decode_error(error: WhisperError) -> RecognitionError {
+    backend_error(error, false)
+}
+
+fn backend_error(error: WhisperError, backend: bool) -> RecognitionError {
+    let message = format!("Transcription failed: {error:?}");
+    if backend {
+        RecognitionError::Backend(message)
+    } else {
+        RecognitionError::Other(message)
+    }
 }
 
 #[cfg(test)]
