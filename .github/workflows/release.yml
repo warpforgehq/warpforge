@@ -413,7 +413,15 @@ jobs:
           ' release-assets/latest.json > release-assets/latest.normalized.json
           mv release-assets/latest.normalized.json release-assets/latest.json
 
+          # The app shows these as "What's new". Set them here rather than
+          # trusting tauri-action to copy the body of a release it did not create.
+          release_notes="$(node scripts/changelog-entry.mjs "$RELEASE_TAG")"
+          jq --arg notes "$release_notes" '.notes = $notes' release-assets/latest.json \
+            > release-assets/latest.notes.json
+          mv release-assets/latest.notes.json release-assets/latest.json
+
           test -f release-assets/latest.json
+          jq -e '(.notes | type) == "string" and (.notes | length) > 0' release-assets/latest.json
           jq -e --arg version "${RELEASE_TAG#v}" '.version == $version' release-assets/latest.json
           jq -e '
             .platforms
