@@ -1,21 +1,40 @@
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample};
 
+use super::audio::{Resampler, WHISPER_RATE};
+
 /// Longest recording; capture stops on its own here.
 pub const MAX_RECORDING: Duration = Duration::from_secs(5 * 60);
 const LEVEL_INTERVAL: Duration = Duration::from_millis(50);
 
-/// Raw audio as the device delivered it.
-pub struct Captured {
-    pub samples: Vec<f32>,
-    pub channels: u16,
-    pub rate: u32,
+const SAMPLE_CAP: usize = MAX_RECORDING.as_secs() as usize * WHISPER_RATE as usize;
+
+// The callback writes each slot once and publishes completed frames through len.
+struct CaptureBuffer {
+    samples: Box<[AtomicU32]>,
+    len: AtomicUsize,
+}
+
+impl CaptureBuffer {
+    fn new() -> Self {
+        Self {
+            samples: (0..SAMPLE_CAP).map(|_| AtomicU32::new(0)).collect(),
+            len: AtomicUsize::new(0),
+        }
+    }
+
+    fn finish(&self) -> Vec<f32> {
+        self.samples[..self.len.load(Ordering::Acquire)]
+            .iter()
+            .map(|sample| f32::from_bits(sample.load(Ordering::Relaxed)))
+            .collect()
+    }
 }
 
 /// What the capture thread reports while it runs.
@@ -30,13 +49,13 @@ pub enum Event {
 /// its own thread and this handle only talks to that thread.
 pub struct Recording {
     stop: mpsc::Sender<()>,
-    thread: JoinHandle<Captured>,
+    thread: JoinHandle<Vec<f32>>,
 }
 
 impl Recording {
     /// Stop capturing and hand back everything recorded.
     /// @returns the captured audio
-    pub fn finish(self) -> Result<Captured, String> {
+    pub fn finish(self) -> Result<Vec<f32>, String> {
         let _ = self.stop.send(());
         self.thread
             .join()
@@ -88,18 +107,14 @@ pub fn start(
     let thread = std::thread::Builder::new()
         .name("dictation-capture".into())
         .spawn(move || {
-            let buffer = Arc::new(Mutex::new(Vec::<f32>::new()));
+            let buffer = Arc::new(CaptureBuffer::new());
             let peak = Arc::new(AtomicU32::new(0));
             let opened = open_stream(device.as_deref(), buffer.clone(), peak.clone());
-            let (stream, channels, rate) = match opened {
+            let stream = match opened {
                 Ok(opened) => opened,
                 Err(error) => {
                     let _ = ready_tx.send(Err(error));
-                    return Captured {
-                        samples: Vec::new(),
-                        channels: 1,
-                        rate: 16_000,
-                    };
+                    return Vec::new();
                 }
             };
             let _ = ready_tx.send(Ok(()));
@@ -122,12 +137,7 @@ pub fn start(
                 }
             }
             drop(stream);
-            let samples = std::mem::take(&mut *buffer.lock().unwrap_or_else(|e| e.into_inner()));
-            Captured {
-                samples,
-                channels,
-                rate,
-            }
+            buffer.finish()
         })
         .map_err(|e| format!("Could not start recording: {e}"))?;
     match ready_rx.recv() {
@@ -143,13 +153,11 @@ pub fn start(
     }
 }
 
-type Opened = (cpal::Stream, u16, u32);
-
 fn open_stream(
     device: Option<&str>,
-    buffer: Arc<Mutex<Vec<f32>>>,
+    buffer: Arc<CaptureBuffer>,
     peak: Arc<AtomicU32>,
-) -> Result<Opened, String> {
+) -> Result<cpal::Stream, String> {
     let device = pick_device(device)?;
     let supported = device
         .default_input_config()
@@ -168,39 +176,46 @@ fn open_stream(
     stream
         .play()
         .map_err(|e| format!("Could not start the microphone: {e}"))?;
-    Ok((stream, config.channels, config.sample_rate.0))
+    Ok(stream)
 }
 
 fn build<T>(
     device: &cpal::Device,
     config: &cpal::StreamConfig,
-    buffer: Arc<Mutex<Vec<f32>>>,
+    buffer: Arc<CaptureBuffer>,
     peak: Arc<AtomicU32>,
 ) -> Result<cpal::Stream, String>
 where
     T: SizedSample,
     f32: FromSample<T>,
 {
-    let cap = (MAX_RECORDING.as_secs() as usize)
-        * config.sample_rate.0 as usize
-        * usize::from(config.channels);
+    let channels = usize::from(config.channels);
+    let mut resampler = Resampler::new(config.sample_rate.0);
+    let mut len = 0;
     device
         .build_input_stream(
             config,
             move |data: &[T], _: &cpal::InputCallbackInfo| {
                 let mut loudest = 0.0f32;
-                let mut buffer = buffer.lock().unwrap_or_else(|e| e.into_inner());
-                let room = cap.saturating_sub(buffer.len());
-                for &sample in data.iter().take(room) {
-                    let value = sample.to_sample::<f32>();
-                    loudest = loudest.max(value.abs());
-                    buffer.push(value);
+                for frame in data.chunks_exact(channels) {
+                    if len >= SAMPLE_CAP {
+                        break;
+                    }
+                    let mut mono = 0.0;
+                    for &sample in frame {
+                        let value = sample.to_sample::<f32>();
+                        loudest = loudest.max(value.abs());
+                        mono += value;
+                    }
+                    resampler.push(mono / channels as f32, |sample| {
+                        if let Some(slot) = buffer.samples.get(len) {
+                            slot.store(sample.to_bits(), Ordering::Relaxed);
+                            len += 1;
+                        }
+                    });
                 }
-                drop(buffer);
-                let previous = f32::from_bits(peak.load(Ordering::Relaxed));
-                if loudest > previous {
-                    peak.store(loudest.to_bits(), Ordering::Relaxed);
-                }
+                buffer.len.store(len, Ordering::Release);
+                peak.fetch_max(loudest.to_bits(), Ordering::Relaxed);
             },
             |error| eprintln!("warpforge: microphone stream error: {error}"),
             None,
