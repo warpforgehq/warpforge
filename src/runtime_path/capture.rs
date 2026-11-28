@@ -163,13 +163,15 @@ mod tests {
     use std::io::Write;
     use std::os::unix::fs::PermissionsExt;
 
-    fn shell(script: &str) -> tempfile::NamedTempFile {
+    /// Linux refuses to exec a file that is still open for writing (ETXTBSY),
+    /// so the handle is closed and only the path is kept.
+    fn shell(script: &str) -> tempfile::TempPath {
         let mut file = tempfile::NamedTempFile::new().unwrap();
         writeln!(file, "#!/bin/sh\n{script}").unwrap();
         file.as_file()
             .set_permissions(std::fs::Permissions::from_mode(0o700))
             .unwrap();
-        file
+        file.into_temp_path()
     }
 
     #[test]
@@ -205,7 +207,7 @@ mod tests {
         let file = shell("echo startup; (sleep 2) & PATH=/example/bin; eval \"$2\"");
         assert_eq!(
             capture_from(
-                file.path().as_os_str(),
+                file.as_os_str(),
                 OsStr::new("/usr/bin:/bin"),
                 "-lc",
                 Duration::from_secs(1)
@@ -220,13 +222,7 @@ mod tests {
         let file = shell("eval \"$2\"");
         let inherited = OsStr::new("/original/bin:/usr/bin:/bin");
         assert_eq!(
-            capture_from(
-                file.path().as_os_str(),
-                inherited,
-                "-ilc",
-                Duration::from_secs(1)
-            )
-            .unwrap(),
+            capture_from(file.as_os_str(), inherited, "-ilc", Duration::from_secs(1)).unwrap(),
             inherited
         );
     }
@@ -236,7 +232,7 @@ mod tests {
         let file = shell("sleep 10");
         let start = Instant::now();
         let error = capture_from(
-            file.path().as_os_str(),
+            file.as_os_str(),
             OsStr::new("/usr/bin:/bin"),
             "-ilc",
             Duration::from_millis(50),
