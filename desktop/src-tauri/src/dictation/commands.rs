@@ -115,7 +115,7 @@ pub async fn dictation_stop(
             &options.custom_words,
             &options.project_words,
             &options.hints,
-        );
+        )?;
         models.run(entry.id, &dir.join(entry.file), &cancel, |context| {
             transcribe::transcribe(
                 context,
