@@ -99,12 +99,14 @@ interface Recognition {
   customWords: string;
   projectWords: string;
   hints: string[];
+  keepRecording?: boolean;
 }
 
 export const dictation = {
   models: () => call<DictationModel[]>("dictation_models"),
   devices: () => call<string[]>("dictation_devices"),
   isCpu: () => call<boolean>("dictation_is_cpu"),
+  showRecording: () => call<void>("dictation_show_recording"),
   start: (id: string, device: string | null) => call<void>("dictation_start", { id, device }),
   stop: async (id: string, options: Recognition): Promise<string> => {
     const result = await call<string | { text: string; warning: string | null }>("dictation_stop", {

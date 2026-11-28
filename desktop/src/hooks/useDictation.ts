@@ -85,7 +85,7 @@ export function useDictation(
     }
     if (current !== "recording") return;
     setPhase({ kind: "transcribing" });
-    const { language, languages, customWords, projectWords } = useVoice.getState();
+    const { language, languages, customWords, projectWords, keepRecording } = useVoice.getState();
     const { project, branch } = latest.current.context ?? {};
     try {
       const text = await dictation.stop(recording.id, {
@@ -93,6 +93,7 @@ export function useDictation(
         language,
         languages,
         customWords,
+        keepRecording,
         projectWords: projectVocabulary(projectWords, project),
         hints: [project, branch].filter((hint): hint is string => !!hint),
       });

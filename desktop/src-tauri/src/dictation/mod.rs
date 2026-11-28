@@ -2,6 +2,7 @@ mod audio;
 mod capture;
 mod catalog;
 pub mod commands;
+mod diagnostics;
 mod download;
 mod model;
 #[cfg(test)]

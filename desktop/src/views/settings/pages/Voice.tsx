@@ -19,6 +19,7 @@ import {
   SettingsPage,
   SettingsRow,
   SettingsSection,
+  Toggle,
 } from "../primitives";
 import { SpokenLanguages, VoiceVocabulary } from "./VoiceRecognition";
 
@@ -221,6 +222,39 @@ export default function VoicePage() {
                 </option>
               ))}
             </select>
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection id="dictation-diagnostics" title="Diagnostics">
+        <SettingsRow
+          title="Keep the last recording"
+          description="Save the audio sent for transcription to ~/.warpforge/dictation/last.wav. Each dictation overwrites the previous recording."
+          control={
+            <Toggle
+              id="keep-dictation-recording"
+              label="Keep the last recording"
+              checked={voice.keepRecording}
+              disabled={!desktop}
+              onChange={voice.setKeepRecording}
+            />
+          }
+        />
+        <SettingsRow
+          title="Last recording"
+          description="Listen to the saved audio to check missing or garbled words."
+          control={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!desktop}
+              onClick={() =>
+                void dictation.showRecording().catch((error) => toast.error(message(error)))
+              }
+            >
+              Show in Finder
+            </Button>
           }
         />
       </SettingsSection>

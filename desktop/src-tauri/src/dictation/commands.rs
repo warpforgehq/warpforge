@@ -6,6 +6,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::capture::{self, Event};
 use super::catalog::{self, ModelStatus};
+use super::diagnostics::{self, Diagnostics};
 use super::vocabulary::Vocabulary;
 use super::{download, ensure_microphone_allowed, transcribe, vad, Dictation};
 
@@ -83,6 +84,8 @@ pub struct Recognition {
     custom_words: String,
     project_words: String,
     hints: Vec<String>,
+    #[serde(default)]
+    keep_recording: bool,
 }
 
 #[derive(Default, Serialize)]
@@ -99,6 +102,7 @@ pub async fn dictation_stop(
 ) -> Result<Transcript, String> {
     let (recording, cancel) = state.begin_transcription(&id)?;
     let models = state.models.clone();
+    let recording_id = id.clone();
     let result = blocking(move || {
         let input = recording.finish()?;
         if input.is_empty() || cancel.load(Ordering::Relaxed) {
@@ -108,6 +112,13 @@ pub async fn dictation_stop(
             return Err(NO_AUDIO.into());
         }
         let ranges = vad::speech_ranges(&input);
+        eprintln!(
+            "warpforge: dictation id={recording_id} model={} duration_ms={} windows={} tail_trimmed_samples={}",
+            options.model,
+            input.len() * 1000 / super::audio::WHISPER_RATE as usize,
+            vad::windows(&ranges).len(),
+            input.len().saturating_sub(ranges.last().map_or(0, |range| range.end))
+        );
         if ranges.is_empty() {
             return Ok(Transcript::default());
         }
@@ -123,18 +134,23 @@ pub async fn dictation_stop(
             &options.hints,
         );
         models.run(entry.id, &dir.join(entry.file), &cancel, |context| {
-            transcribe::transcribe(
+            let mut diagnostics = Diagnostics::new(&cancel, options.keep_recording);
+            let result = transcribe::transcribe(
                 context,
                 &input,
                 &ranges,
                 &options.language,
                 &options.languages,
                 &vocabulary.prompt,
-                &cancel,
-            )
-            .map(|text| Transcript {
+                &mut diagnostics,
+            );
+            diagnostics.finish();
+            result.map(|text| Transcript {
                 text: vocabulary.replace(&text),
-                warning: vocabulary.warning.clone(),
+                warning: match (&vocabulary.warning, &diagnostics.warning) {
+                    (Some(first), Some(second)) => Some(format!("{first} {second}")),
+                    (first, second) => first.as_ref().or(second.as_ref()).cloned(),
+                },
             })
         })
     })
@@ -201,4 +217,15 @@ pub fn dictation_delete_model(state: State<'_, Dictation>, id: String) -> Result
     }
     state.models.unload(entry.id);
     download::delete(&catalog::models_dir()?, entry)
+}
+
+#[tauri::command]
+pub fn dictation_show_recording() -> Result<(), String> {
+    let path = diagnostics::recording_path()?;
+    if !path.is_file() {
+        return Err(
+            "No recording saved yet. Enable Keep the last recording and dictate first.".into(),
+        );
+    }
+    tauri_plugin_opener::reveal_item_in_dir(path).map_err(|error| error.to_string())
 }
