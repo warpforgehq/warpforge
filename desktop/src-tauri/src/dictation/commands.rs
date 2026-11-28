@@ -5,7 +5,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::capture::{self, Event};
 use super::catalog::{self, ModelStatus};
-use super::{audio, download, ensure_microphone_allowed, transcribe, Dictation};
+use super::{download, ensure_microphone_allowed, transcribe, Dictation};
 
 const NO_AUDIO: &str = "The microphone sent no sound. Allow Warpforge in System Settings → \
                         Privacy & Security → Microphone, then try again.";
@@ -93,10 +93,10 @@ pub async fn dictation_stop(
     let models = state.models.clone();
     blocking(move || {
         let captured = recording.finish()?;
-        if captured.samples.is_empty() {
+        if captured.is_empty() {
             return Ok(String::new());
         }
-        if captured.samples.iter().all(|s| *s == 0.0) {
+        if captured.iter().all(|s| *s == 0.0) {
             return Err(NO_AUDIO.into());
         }
         let entry = catalog::find(&model).ok_or_else(|| format!("Unknown model {model}."))?;
@@ -104,10 +104,9 @@ pub async fn dictation_stop(
         if !catalog::is_installed(&dir, entry) {
             return Err(format!("The {} model is not downloaded.", entry.label));
         }
-        let input = audio::to_whisper_input(&captured.samples, captured.channels, captured.rate);
         let context = models.get(entry.id, &dir.join(entry.file))?;
         let prompt = transcribe::initial_prompt(&custom_words);
-        let text = transcribe::transcribe(&context, &input, &language, &prompt);
+        let text = transcribe::transcribe(&context, &captured, &language, &prompt);
         models.touch();
         text
     })
