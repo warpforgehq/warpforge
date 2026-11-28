@@ -166,9 +166,9 @@ export const Composer = forwardRef<
     );
     useDictationShortcut(dictation, voiceEnabled && !disabled && !sending);
     const cancelDictation = dictation.cancel;
-    useEffect(() => {
-      if ((!voiceEnabled || disabled) && !sending) void cancelDictation();
-    }, [cancelDictation, disabled, sending, voiceEnabled]);
+    useLayoutEffect(() => {
+      if (!voiceEnabled || disabled) void cancelDictation("navigation");
+    }, [cancelDictation, disabled, voiceEnabled]);
     const dictationPending = dictationCanFinish(dictation.phase);
     const dictationBusy = dictation.phase.kind === "cancelling";
     useImperativeHandle(ref, () => ({
