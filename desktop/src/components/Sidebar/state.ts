@@ -1,6 +1,6 @@
 import { shallow } from "zustand/shallow";
 
-import type { DaemonState } from "@/daemon";
+import type { DaemonState } from "../../daemon";
 import type { SessionUpdate } from "@/protocol";
 
 export type SidebarRailState = Pick<DaemonState, "connection" | "snapshot" | "snapshotReady">;
