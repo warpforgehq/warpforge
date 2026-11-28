@@ -2,12 +2,13 @@ use regex::{Regex, RegexBuilder};
 
 pub struct Vocabulary {
     pub prompt: String,
+    pub warning: Option<String>,
     aliases: Vec<String>,
     pattern: Option<Regex>,
 }
 
 impl Vocabulary {
-    pub fn new(personal: &str, project: &str, hints: &[String]) -> Result<Self, String> {
+    pub fn new(personal: &str, project: &str, hints: &[String]) -> Self {
         let mut terms: Vec<_> = hints
             .iter()
             .map(String::as_str)
@@ -35,6 +36,7 @@ impl Vocabulary {
             format!("{}.", terms.join(", "))
         };
         aliases.sort_by_key(|(alias, _, project)| (std::cmp::Reverse(alias.len()), !project));
+        let mut warning = None;
         let pattern = if aliases.is_empty() {
             None
         } else {
@@ -49,25 +51,27 @@ impl Vocabulary {
                     format!(r"(\b{{start-half}}{spelling}\b{{end-half}})")
                 })
                 .collect();
-            Some(
-                RegexBuilder::new(&alternatives.join("|"))
-                    .case_insensitive(true)
-                    .build()
-                    .map_err(|error| {
-                        eprintln!("warpforge: could not compile dictation aliases: {error}");
-                        "Could not load dictation aliases. Check your vocabulary in Voice settings."
-                            .to_string()
-                    })?,
-            )
+            match RegexBuilder::new(&alternatives.join("|"))
+                .case_insensitive(true)
+                .build()
+            {
+                Ok(pattern) => Some(pattern),
+                Err(error) => {
+                    eprintln!("warpforge: could not compile dictation aliases: {error}");
+                    warning = Some("Vocabulary aliases could not be loaded. Dictation continued without alias replacements. Check Vocabulary in Voice settings.".into());
+                    None
+                }
+            }
         };
-        Ok(Self {
+        Self {
             prompt,
+            warning,
             aliases: aliases
                 .into_iter()
                 .map(|(_, term, _)| term.to_owned())
                 .collect(),
             pattern,
-        })
+        }
     }
 
     pub fn replace(&self, text: &str) -> String {
@@ -102,8 +106,7 @@ mod tests {
             "commit = коміт, комміт\nrevision = commit",
             "git commit = гіт коміт",
             &[],
-        )
-        .unwrap();
+        );
         assert_eq!(
             vocab.replace("Коміт, КОММІТ і ГІТ КОМІТ. комітити xкоміт_2 commit."),
             "commit, commit і git commit. комітити xкоміт_2 revision."
@@ -112,11 +115,20 @@ mod tests {
 
     #[test]
     fn matches_apostrophe_variants_and_prefers_project_aliases() {
-        let vocab = Vocabulary::new("personal = про’єкт", "repo = про’єкт", &[]).unwrap();
+        let vocab = Vocabulary::new("personal = про’єкт", "repo = про’єкт", &[]);
         assert_eq!(
             vocab.replace("про’єкт ПРО'ЄКТ проʼєкт супрепро'єкт"),
             "repo repo repo супрепро'єкт"
         );
+    }
+
+    #[test]
+    fn oversized_aliases_keep_the_prompt_and_transcript() {
+        let words = format!("commit = {}", "a".repeat(1_000_000));
+        let vocab = Vocabulary::new(&words, "", &[]);
+        assert!(vocab.warning.is_some());
+        assert_eq!(vocab.prompt, "commit.");
+        assert_eq!(vocab.replace("Зроби коміт"), "Зроби коміт");
     }
 
     #[test]
@@ -125,12 +137,11 @@ mod tests {
             "PR, worktree\ncommit = коміт",
             "Tauri",
             &["Warpforge".into(), "feat/voice".into()],
-        )
-        .unwrap();
+        );
         assert_eq!(
             vocab.prompt,
             "Warpforge, feat/voice, PR, worktree, commit, Tauri."
         );
-        assert!(Vocabulary::new("", "", &[]).unwrap().prompt.is_empty());
+        assert!(Vocabulary::new("", "", &[]).prompt.is_empty());
     }
 }

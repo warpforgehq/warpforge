@@ -1,3 +1,5 @@
+import { toast } from "sonner";
+
 /** Speech model as listed by the desktop shell. */
 export interface DictationModel {
   id: string;
@@ -104,7 +106,15 @@ export const dictation = {
   devices: () => call<string[]>("dictation_devices"),
   isCpu: () => call<boolean>("dictation_is_cpu"),
   start: (id: string, device: string | null) => call<void>("dictation_start", { id, device }),
-  stop: (id: string, options: Recognition) => call<string>("dictation_stop", { id, options }),
+  stop: async (id: string, options: Recognition): Promise<string> => {
+    const result = await call<string | { text: string; warning: string | null }>("dictation_stop", {
+      id,
+      options,
+    });
+    if (typeof result === "string") return result;
+    if (result.warning) toast.warning(result.warning);
+    return result.text;
+  },
   cancel: (id: string) => call<void>("dictation_cancel", { id }),
   download: (id: string) => call<void>("dictation_download", { id }),
   deleteModel: (id: string) => call<void>("dictation_delete_model", { id }),

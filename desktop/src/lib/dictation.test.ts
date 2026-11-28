@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { toast } from "sonner";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  dictation,
   formatElapsed,
   insertTranscript,
   pickInstalledModel,
@@ -64,5 +66,34 @@ describe("formatElapsed", () => {
   it("formats minutes and seconds", () => {
     expect(formatElapsed(0)).toBe("0:00");
     expect(formatElapsed(65_400)).toBe("1:05");
+  });
+});
+
+const invoke = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>());
+vi.mock("@tauri-apps/api/core", () => ({ invoke }));
+
+describe("dictation vocabulary recovery", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("returns the transcript and warns when aliases could not load", async () => {
+    vi.stubGlobal("__TAURI_INTERNALS__", {});
+    const warning = "Dictation continued without alias replacements.";
+    invoke.mockResolvedValue({ text: "Зроби коміт", warning });
+    const toastWarning = vi.spyOn(toast, "warning");
+
+    const text = await dictation.stop("recording", {
+      model: "small-q5_1",
+      language: "uk",
+      languages: ["uk"],
+      customWords: "",
+      projectWords: "",
+      hints: [],
+    });
+
+    expect(text).toBe("Зроби коміт");
+    expect(toastWarning).toHaveBeenCalledWith(warning);
   });
 });
