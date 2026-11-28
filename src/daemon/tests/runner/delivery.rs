@@ -65,20 +65,8 @@ async fn a_successful_run_opens_a_draft_pr_and_its_outcome_closes_the_item() {
         assert!(body.contains("IMPL-DONE"), "{body}");
         assert_eq!(base.as_deref(), Some("main"));
     }
-    let commit = std::process::Command::new("git")
-        .arg("--git-dir")
-        .arg(&repo.origin)
-        .args([
-            "log",
-            "-1",
-            "--format=%B",
-            &format!("warpforge/task/{task_id}"),
-        ])
-        .output()
-        .unwrap();
-    assert!(commit.status.success());
     assert_eq!(
-        String::from_utf8(commit.stdout).unwrap().trim_end(),
+        commit_message(&repo.origin, &task_id),
         "feat: add the Factory output file"
     );
     let held = wait_status(&daemon, "open pull request holds the queue", |s| {
@@ -125,6 +113,72 @@ async fn a_successful_run_opens_a_draft_pr_and_its_outcome_closes_the_item() {
     assert_eq!(item_status(&daemon, &second.id).await, "todo");
     let empty = status(&daemon).await;
     assert!(empty.entries.is_empty(), "{:?}", empty.entries);
+    daemon.shutdown().await;
+}
+
+fn commit_message(origin: &Path, task_id: &str) -> String {
+    let commit = std::process::Command::new("git")
+        .arg("--git-dir")
+        .arg(origin)
+        .args([
+            "log",
+            "-1",
+            "--format=%B",
+            &format!("warpforge/task/{task_id}"),
+        ])
+        .output()
+        .unwrap();
+    assert!(commit.status.success());
+    String::from_utf8(commit.stdout)
+        .unwrap()
+        .trim_end()
+        .to_string()
+}
+
+#[tokio::test]
+async fn delivery_keeps_the_subject_when_implementation_continues_after_a_question() {
+    let repo = factory_repo("name: placeholder\n").await;
+    let reviewer = wf_agent(&repo.dir, "rev.state", "approve");
+    let workflow = format!("name: Factory flow\nreview:\n  reviewers:\n    - agent: {reviewer}\n");
+    std::fs::write(repo.work.join(".warpforge/workflows/test.yaml"), workflow).unwrap();
+    let daemon = Daemon::spawn(
+        repo.projects.clone(),
+        Store::open_at(std::path::Path::new(":memory:")).ok(),
+    );
+    let mut events = daemon.subscribe();
+    let _opened = fake_opener(&daemon).await;
+    let item = create_item(&daemon, "first change", "high").await;
+    settings(&daemon, running_with(&format!("{} --ask", writing_agent()))).await;
+    let task_id = enqueue(&daemon, &[&item]).await.created[0].task_id.clone();
+
+    let waiting = wait_for_parent(&mut events, &task_id, "implementer question", |t| {
+        t.workflow_run
+            .as_ref()
+            .and_then(|run| run.waiting.as_ref())
+            .is_some_and(|wait| wait.kind == wire::WorkflowWaitKind::Question)
+    })
+    .await;
+    let barrier_id = waiting.workflow_run.unwrap().waiting.unwrap().barrier_id;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    daemon
+        .send(Command::WorkflowReply {
+            task: task_id.clone(),
+            message: "Use the default name".into(),
+            barrier_id,
+            reply: tx,
+        })
+        .await;
+    rx.await.unwrap().expect("reply accepted");
+    wait_run(&mut events, "delivered", |run| {
+        run.task_id.as_deref() == Some(task_id.as_str())
+            && run.outcome == wire::ItemRunOutcome::Delivered
+    })
+    .await;
+
+    assert_eq!(
+        commit_message(&repo.origin, &task_id),
+        "feat: add the Factory output file"
+    );
     daemon.shutdown().await;
 }
 

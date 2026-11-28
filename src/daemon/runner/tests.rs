@@ -245,6 +245,7 @@ fn commit_subject_uses_only_a_usable_implementer_subject() {
     assert_eq!(
         commit_subject(
             Some(&item),
+            "Task title",
             Some("feat(composer): add local voice dictation")
         ),
         "feat(composer): add local voice dictation"
@@ -254,9 +255,15 @@ fn commit_subject_uses_only_a_usable_implementer_subject() {
         Some("I made no code changes."),
         Some("fix: repair cache\n\nTranscript"),
     ] {
-        assert_eq!(commit_subject(Some(&item), subject), "chore: Fix the cache");
+        assert_eq!(
+            commit_subject(Some(&item), "Task title", subject),
+            "chore: Fix the cache"
+        );
     }
-    assert_eq!(commit_subject(None, None), "chore: deliver Factory changes");
+    assert_eq!(
+        commit_subject(None, "", None),
+        "chore: deliver Factory changes"
+    );
 }
 
 #[test]
@@ -264,8 +271,38 @@ fn commit_subject_falls_back_to_whole_words_in_a_long_backlog_title() {
     let mut item = item("local", None);
     item.title = "Local voice dictation into the agent chat composer, fully on-device. User dictates text into the composer".into();
     assert_eq!(
-        commit_subject(Some(&item), None),
+        commit_subject(Some(&item), "Task title", None),
         "chore: Local voice dictation into the agent chat composer, fully"
+    );
+}
+
+#[test]
+fn commit_subject_uses_the_task_title_when_the_backlog_title_is_unavailable() {
+    let title =
+        "Local voice dictation into the agent chat composer, fully on-device. User dictates text";
+    let expected = "chore: Local voice dictation into the agent chat composer, fully";
+    assert_eq!(commit_subject(None, title, None), expected);
+
+    let mut item = item("local", None);
+    item.title = "   ".into();
+    assert_eq!(commit_subject(Some(&item), title, None), expected);
+}
+
+#[test]
+fn commit_subject_normalizes_known_title_prefixes() {
+    let mut item = item("local", None);
+    item.title = "Fix: retain WKWebView ownership".into();
+    assert_eq!(
+        commit_subject(Some(&item), "Task title", None),
+        "fix: retain WKWebView ownership"
+    );
+    assert_eq!(
+        commit_subject(None, "CI: verify builds", None),
+        "ci: verify builds"
+    );
+    assert_eq!(
+        commit_subject(None, "Note: preserve detail", None),
+        "chore: Note: preserve detail"
     );
 }
 

@@ -30,10 +30,15 @@ function handle(msg) {
     send({ jsonrpc: "2.0", id: msg.id, result: { sessionId: SID } });
   } else if (msg.method === "session/prompt") {
     const requestedSubject = msg.params.prompt.some(({ text }) => text?.includes('"commit_subject"'));
-    const subject = requestedSubject
-      ? '\n\n```json\n{"commit_subject": "feat: add the Factory output file"}\n```'
-      : "";
     turns += 1;
+    const protocol = {};
+    if (requestedSubject) {
+      protocol.commit_subject = "feat: add the Factory output file";
+      if (turns === 1 && process.argv.includes("--ask")) {
+        protocol.need_user_input = "Which filename?";
+      }
+    }
+    const subject = requestedSubject ? "\n\n```json\n" + JSON.stringify(protocol) + "\n```" : "";
     writeFileSync(join(cwd, "factory-change.txt"), `change ${turns}\n`);
     send({
       jsonrpc: "2.0",

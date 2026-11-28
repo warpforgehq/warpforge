@@ -158,9 +158,10 @@ loop:
    (`diff::commit`), except untracked files the project's `worktree.copy`
    put there (a copied `.env` is a local file, not part of the change). The
    implement stage provides a one-line Conventional Commits subject in its
-   fenced JSON output. If the subject is missing or invalid, use the backlog
-   title shortened at a word boundary, or a generic subject for a task with no
-   item. The commit contains only the subject.
+   fenced JSON output. Later implement turns can replace it by supplying a new
+   subject. If the subject is missing or invalid, try the backlog title, then
+   the task title, then a generic subject. Shorten titles at a word boundary
+   and lowercase known type prefixes. The commit contains only the subject.
 3. Push (`diff::push`) and open a **draft** PR (`diff::create_draft_pr`, the
    draft form of `create_pr`). The body carries the item link (`Closes #N` for
    an issue from the same GitHub repo), the implementer summary, the last verification
