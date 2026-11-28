@@ -129,6 +129,7 @@ export default function NewTaskDialog({
   const inFactory = mode === "factory";
 
   const advisor = useAdvisorPick(agentChoices, agent);
+  const [dictationPending, setDictationPending] = useState(false);
   const [prompt, setPrompt] = useState(initialPrompt ?? "");
   const useWorktree = useUi((s) => s.newTaskWorktree);
   const setUseWorktree = useUi((s) => s.setNewTaskWorktree);
@@ -222,7 +223,9 @@ export default function NewTaskDialog({
     Boolean(agent || smith) &&
     (factorySeed
       ? !!selectedWorkflow && factoryItems.length > 0
-      : !!prompt.trim() && (!!project || chat) && (!inFactory || !!selectedWorkflow));
+      : (!!prompt.trim() || dictationPending) &&
+        (!!project || chat) &&
+        (!inFactory || !!selectedWorkflow));
   const startLabel = factorySeed
     ? `Start ${factoryItems.length} in Factory`
     : inFactory
@@ -378,6 +381,8 @@ export default function NewTaskDialog({
                 className="p-0"
                 initialValue={prompt}
                 onDraftChange={setPrompt}
+                voice={{ project, branch }}
+                onDictationPendingChange={setDictationPending}
                 files={projectFiles}
                 filesLoading={filesQuery.isLoading}
                 imageSupported

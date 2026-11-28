@@ -3,7 +3,14 @@ mod capture;
 mod catalog;
 pub mod commands;
 mod download;
+mod model;
+#[cfg(test)]
+mod model_tests;
+mod session;
 mod transcribe;
+mod transcript;
+mod vad;
+mod vocabulary;
 
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
@@ -12,8 +19,8 @@ use std::sync::{Arc, Mutex};
 /// Dictation state owned by the Tauri app.
 #[derive(Default)]
 pub struct Dictation {
-    recording: Mutex<Option<capture::Recording>>,
-    models: Arc<transcribe::ModelCache>,
+    session: Mutex<Option<session::Session>>,
+    models: Arc<model::ModelCache>,
     downloads: Mutex<HashMap<&'static str, Arc<AtomicBool>>>,
 }
 

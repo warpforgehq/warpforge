@@ -56,17 +56,6 @@ pub fn rms(samples: &[f32]) -> f32 {
     (samples.iter().map(|s| s * s).sum::<f32>() / samples.len() as f32).sqrt()
 }
 
-const FRAME: usize = (WHISPER_RATE / 50) as usize;
-const SPEECH_RMS: f32 = 0.01;
-
-/// Whether any 20 ms frame is loud enough to hold speech. Whisper invents
-/// sentences for silent input, so silent recordings are never transcribed.
-/// @param samples 16 kHz mono samples
-/// @returns true when at least one frame crosses the speech threshold
-pub fn has_speech(samples: &[f32]) -> bool {
-    samples.chunks(FRAME).any(|frame| rms(frame) >= SPEECH_RMS)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

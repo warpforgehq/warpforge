@@ -18,7 +18,7 @@ export function useComposerDictation({
   setValue: (value: string) => void;
   setCaret: (caret: number) => void;
   onDraftChange?: (text: string) => void;
-}): (text: string) => void {
+}): (text: string) => string {
   return useCallback(
     (text: string) => {
       const el = textRef.current;
@@ -36,6 +36,7 @@ export function useComposerDictation({
         textRef.current?.focus();
         textRef.current?.setSelectionRange(result.caret, result.caret);
       });
+      return result.value;
     },
     [onDraftChange, setCaret, setValue, textRef, value],
   );

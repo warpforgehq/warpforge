@@ -1,4 +1,5 @@
 import { LegendList } from "@legendapp/list/react";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowDown } from "lucide-react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
@@ -7,6 +8,7 @@ import type { FileOpenHandler } from "@/components/Markdown";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSessionHistory } from "@/hooks/useSessionHistory";
+import { isDesktopShell } from "@/lib/dictation";
 import type { SessionActivity } from "@/lib/sessionActivity";
 import { pendingPermission } from "@/lib/sessionPermissions";
 import {
@@ -28,11 +30,13 @@ import type {
   AgentConfig,
   CommandInfo,
   EditHunk,
+  GitBranchList,
   ProjectFile,
   PromptSubmission,
   SessionUpdate,
   TaskInfo,
 } from "../../protocol";
+import { daemonQuery } from "../../query";
 import { AgentActivityIndicator } from "../AgentActivityIndicator";
 import { AgentConfigBar } from "../AgentConfigBar";
 import type { ComposerHandle } from "../Composer";
@@ -100,6 +104,11 @@ export function SessionChat({
   // The transcript is fetched per task on open and the list mounts only once
   // it has resolved in full — a mounted transcript is only ever appended to
   // (docs/adr/0005).
+  const branch = useQuery({
+    enabled: isDesktopShell() && !!task.project && active && !readOnly,
+    queryFn: daemonQuery<GitBranchList>("git.branches", { task_id: task.id }),
+    queryKey: ["branches", task.id],
+  }).data?.current;
   const historyResolved = useSessionHistory(task.id);
   const merged = updates;
   const contextUsage = useMemo(() => latestContextUsage(updates), [updates]);
@@ -383,6 +392,7 @@ export function SessionChat({
             // the conversation, three different insets is what read as slop.
             className="px-3"
             ref={composerRef}
+            voice={active ? { project: task.project, branch } : undefined}
             commands={commands}
             contextUsage={contextUsage}
             files={files}

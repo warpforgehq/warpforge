@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { DEFAULT_DICTATION_MODEL, dictation, pickInstalledModel } from "@/lib/dictation";
-import { useVoice } from "@/store/voice";
+import {
+  DEFAULT_DICTATION_MODEL,
+  dictation,
+  type DictationContext,
+  pickInstalledModel,
+} from "@/lib/dictation";
+import { projectVocabulary, useVoice } from "@/store/voice";
 
 export type DictationPhase =
   | { kind: "idle" }
   | { kind: "starting" }
   | { kind: "recording"; level: number; elapsedMs: number }
   | { kind: "transcribing" }
+  | { kind: "cancelling" }
   | { kind: "needsModel" }
   | { kind: "downloading"; downloaded: number; total: number };
 
@@ -18,6 +24,7 @@ export interface Dictation {
   toggle: () => void;
   start: () => Promise<void>;
   stop: () => Promise<void>;
+  finishForSend: () => boolean;
   cancel: () => Promise<void>;
   downloadDefault: () => Promise<void>;
 }
@@ -26,88 +33,142 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * Record-then-transcribe voice input. The transcript goes to `onTranscript`;
- * nothing is ever sent on the user's behalf.
- */
-export function useDictation(onTranscript: (text: string) => void): Dictation {
+export function dictationCanFinish(phase: DictationPhase): boolean {
+  return phase.kind === "starting" || phase.kind === "recording";
+}
+
+interface Recording {
+  id: string;
+  model: string;
+  finish: boolean;
+  send: boolean;
+  cancelled: boolean;
+}
+
+export function useDictation(
+  onTranscript: (text: string, send: boolean) => void,
+  context?: DictationContext,
+  onPendingChange?: (pending: boolean) => void,
+): Dictation {
   const [phase, setPhaseState] = useState<DictationPhase>({ kind: "idle" });
   const phaseRef = useRef(phase);
-  const modelRef = useRef(DEFAULT_DICTATION_MODEL);
-  const stopWhenStarted = useRef(false);
-  const cancelWhenStarted = useRef(false);
-  const onTranscriptRef = useRef(onTranscript);
+  const recordingRef = useRef<Recording | null>(null);
+  const latest = useRef({ onTranscript, context, onPendingChange });
   useLayoutEffect(() => {
-    onTranscriptRef.current = onTranscript;
+    latest.current = { onTranscript, context, onPendingChange };
   });
 
   const setPhase = useCallback((next: DictationPhase) => {
+    const wasPending = dictationCanFinish(phaseRef.current);
+    const pending = dictationCanFinish(next);
     phaseRef.current = next;
     setPhaseState(next);
+    if (pending !== wasPending) latest.current.onPendingChange?.(pending);
   }, []);
 
+  const clear = useCallback(
+    (recording: Recording) => {
+      if (recordingRef.current !== recording) return;
+      recordingRef.current = null;
+      setPhase({ kind: "idle" });
+    },
+    [setPhase],
+  );
+
   const stop = useCallback(async () => {
+    const recording = recordingRef.current;
+    if (!recording || recording.cancelled) return;
     const current = phaseRef.current.kind;
     if (current === "starting") {
-      stopWhenStarted.current = true;
+      recording.finish = true;
       return;
     }
     if (current !== "recording") return;
     setPhase({ kind: "transcribing" });
-    const { language, customWords } = useVoice.getState();
+    const { language, languages, customWords, projectWords } = useVoice.getState();
+    const { project, branch } = latest.current.context ?? {};
     try {
-      const text = await dictation.stop({ model: modelRef.current, language, customWords });
-      if (text.trim()) onTranscriptRef.current(text);
-      else toast.info("No speech was heard.");
+      const text = await dictation.stop(recording.id, {
+        model: recording.model,
+        language,
+        languages,
+        customWords,
+        projectWords: projectVocabulary(projectWords, project),
+        hints: [project, branch].filter((hint): hint is string => !!hint),
+      });
+      if (!recording.cancelled) {
+        if (text.trim()) latest.current.onTranscript(text, recording.send);
+        else toast.info("No speech was heard.");
+      }
     } catch (error) {
-      toast.error(message(error));
-    } finally {
-      setPhase({ kind: "idle" });
+      if (!recording.cancelled) toast.error(message(error));
     }
-  }, [setPhase]);
+    clear(recording);
+  }, [clear, setPhase]);
+
+  const finishForSend = useCallback(() => {
+    const recording = recordingRef.current;
+    if (!recording) return false;
+    if (!recording.cancelled && dictationCanFinish(phaseRef.current)) {
+      recording.send = true;
+      void stop();
+    }
+    return true;
+  }, [stop]);
 
   const cancel = useCallback(async () => {
     const current = phaseRef.current.kind;
-    if (current === "starting") {
-      cancelWhenStarted.current = true;
-      return;
-    }
-    if (current === "needsModel") {
-      setPhase({ kind: "idle" });
-      return;
-    }
-    if (current !== "recording") return;
-    setPhase({ kind: "idle" });
+    if (current === "needsModel") setPhase({ kind: "idle" });
+    const recording = recordingRef.current;
+    if (!recording || recording.cancelled) return;
+    recording.cancelled = true;
+    if (current === "starting") return;
+    setPhase({ kind: "cancelling" });
     try {
-      await dictation.cancel();
+      await dictation.cancel(recording.id);
     } catch (error) {
       toast.error(message(error));
     }
-  }, [setPhase]);
+    if (current === "recording") clear(recording);
+  }, [clear, setPhase]);
 
   const start = useCallback(async () => {
     if (phaseRef.current.kind !== "idle") return;
+    const recording: Recording = {
+      id: crypto.randomUUID?.() ?? Math.random().toString(36),
+      model: DEFAULT_DICTATION_MODEL,
+      finish: false,
+      send: false,
+      cancelled: false,
+    };
+    recordingRef.current = recording;
     setPhase({ kind: "starting" });
-    stopWhenStarted.current = false;
-    cancelWhenStarted.current = false;
     try {
       const { model, device } = useVoice.getState();
       const installed = pickInstalledModel(await dictation.models(), model);
-      if (!installed) {
-        setPhase({ kind: cancelWhenStarted.current ? "idle" : "needsModel" });
+      if (recording.cancelled) {
+        clear(recording);
         return;
       }
-      modelRef.current = installed;
-      await dictation.start(device);
+      if (!installed) {
+        recordingRef.current = null;
+        setPhase({ kind: "needsModel" });
+        return;
+      }
+      recording.model = installed;
+      await dictation.start(recording.id, device);
+      if (recording.cancelled) {
+        await dictation.cancel(recording.id);
+        clear(recording);
+        return;
+      }
+      setPhase({ kind: "recording", level: 0, elapsedMs: 0 });
+      if (recording.finish) await stop();
     } catch (error) {
-      toast.error(message(error));
-      setPhase({ kind: "idle" });
-      return;
+      if (!recording.cancelled) toast.error(message(error));
+      clear(recording);
     }
-    setPhase({ kind: "recording", level: 0, elapsedMs: 0 });
-    if (cancelWhenStarted.current) await cancel();
-    else if (stopWhenStarted.current) await stop();
-  }, [cancel, setPhase, stop]);
+  }, [clear, setPhase, stop]);
 
   const toggle = useCallback(() => {
     const current = phaseRef.current.kind;
@@ -129,20 +190,22 @@ export function useDictation(onTranscript: (text: string) => void): Dictation {
     }
   }, [setPhase]);
 
-  const recording = phase.kind === "recording";
+  const isRecording = phase.kind === "recording";
   const downloading = phase.kind === "downloading";
 
   useEffect(() => {
-    if (!recording) return;
+    if (!isRecording) return;
     let unlisten: (() => void)[] = [];
     let live = true;
     void Promise.all([
-      dictation.onLevel(({ level, elapsedMs }) => {
-        if (phaseRef.current.kind === "recording") {
+      dictation.onLevel(({ id, level, elapsedMs }) => {
+        if (recordingRef.current?.id === id && phaseRef.current.kind === "recording") {
           setPhase({ kind: "recording", level, elapsedMs });
         }
       }),
-      dictation.onLimit(() => void stop()),
+      dictation.onLimit((id) => {
+        if (recordingRef.current?.id === id) void stop();
+      }),
     ]).then((fns) => {
       if (live) unlisten = fns;
       else fns.forEach((fn) => fn());
@@ -151,7 +214,7 @@ export function useDictation(onTranscript: (text: string) => void): Dictation {
       live = false;
       unlisten.forEach((fn) => fn());
     };
-  }, [recording, setPhase, stop]);
+  }, [isRecording, setPhase, stop]);
 
   useEffect(() => {
     if (!downloading) return;
@@ -174,7 +237,10 @@ export function useDictation(onTranscript: (text: string) => void): Dictation {
   }, [downloading, setPhase]);
 
   const active =
-    phase.kind === "recording" || phase.kind === "starting" || phase.kind === "needsModel";
+    phase.kind === "recording" ||
+    phase.kind === "starting" ||
+    phase.kind === "transcribing" ||
+    phase.kind === "needsModel";
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
@@ -189,10 +255,15 @@ export function useDictation(onTranscript: (text: string) => void): Dictation {
 
   useEffect(
     () => () => {
-      if (phaseRef.current.kind === "recording") void dictation.cancel().catch(() => {});
+      const recording = recordingRef.current;
+      if (!recording) return;
+      recordingRef.current = null;
+      recording.cancelled = true;
+      if (dictationCanFinish(phaseRef.current)) latest.current.onPendingChange?.(false);
+      void dictation.cancel(recording.id).catch(() => {});
     },
     [],
   );
 
-  return { phase, toggle, start, stop, cancel, downloadDefault };
+  return { phase, toggle, start, stop, finishForSend, cancel, downloadDefault };
 }

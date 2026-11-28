@@ -80,11 +80,27 @@ export function DictationButton({
     );
   }
 
-  if (phase.kind === "transcribing" || phase.kind === "starting") {
+  if (phase.kind === "transcribing" || phase.kind === "starting" || phase.kind === "cancelling") {
     return (
       <span role="status" className="flex items-center gap-1">
         <Loader2 className="size-3 animate-spin" aria-hidden />
-        {phase.kind === "transcribing" ? "Transcribing…" : null}
+        {phase.kind === "transcribing" && (
+          <>
+            Transcribing…
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-5 [&_svg]:size-3"
+              title="Cancel transcription (Esc)"
+              aria-label="Cancel dictation"
+              onClick={() => void dictation.cancel()}
+            >
+              <X />
+            </Button>
+          </>
+        )}
+        {phase.kind === "cancelling" && "Cancelling…"}
       </span>
     );
   }

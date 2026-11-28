@@ -2,8 +2,6 @@
 "warpforge": minor
 ---
 
-Dictate to your agents instead of typing. Press ⌘⇧D, or click the microphone in the chat composer, and speak in Ukrainian, Russian, English or dozens of other languages — even mixed in one sentence. The text lands at your cursor for you to review before sending; hold ⌘⇧D for push-to-talk, and press Esc to discard. Transcription runs entirely on your Mac, so your voice never leaves it. Add custom words in Settings → Voice to keep names and technical terms spelled right.
+Dictate privately in task chats and New Task. Click the microphone or press ⌘⇧D, and hold the shortcut for push-to-talk. Speech stays on your Mac. Auto-detect listens for Ukrainian, Russian and English by default and can switch languages after a pause. In Settings → Voice, choose the languages you speak and add personal or project vocabulary with preferred spellings for technical terms.
 
-Settings → Voice also offers the full-size Large v3 model.
-
-Longer recordings use less memory while the microphone is on.
+Press Send or Start task while recording to transcribe and submit in one step. Press Esc during recording or transcription to discard the audio and keep your draft. Longer recordings use less memory. Settings → Voice also offers the full-size Large v3 model and shows when transcription is running on the CPU.
