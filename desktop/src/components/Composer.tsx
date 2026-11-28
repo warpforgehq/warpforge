@@ -158,7 +158,7 @@ export const Composer = forwardRef<
     const dictation = useDictation(
       (text, submit) => {
         if (!voiceEnabled || disabled) return;
-        const next = insertText(text);
+        const next = text.trim() ? insertText(text) : (textRef.current?.value ?? value);
         if (submit) sendActionRef.current(next);
       },
       voice,
@@ -170,8 +170,7 @@ export const Composer = forwardRef<
       if ((!voiceEnabled || disabled) && !sending) void cancelDictation();
     }, [cancelDictation, disabled, sending, voiceEnabled]);
     const dictationPending = dictationCanFinish(dictation.phase);
-    const dictationBusy =
-      dictation.phase.kind === "transcribing" || dictation.phase.kind === "cancelling";
+    const dictationBusy = dictation.phase.kind === "cancelling";
     useImperativeHandle(ref, () => ({
       attachDiff(file, formattedContent) {
         setDiffs((prev) => [...prev, diffAttachment(file, formattedContent)]);

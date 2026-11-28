@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { daemon } from "@/daemon";
@@ -125,5 +126,64 @@ describe("New Task dictation", () => {
     expect(
       vi.mocked(daemon.request).mock.calls.filter(([method]) => method === "task.create"),
     ).toHaveLength(1);
+  });
+
+  it("submits the typed draft when dictation hears no speech", async () => {
+    vi.spyOn(dictation, "stop").mockResolvedValue("");
+    const user = userEvent.setup();
+    renderDialog();
+    await user.type(screen.getByPlaceholderText("What should the agent do?"), "Typed prompt");
+    await user.click(screen.getByRole("button", { name: "Dictate" }));
+    await screen.findByRole("status", { name: "Recording" });
+    await user.click(screen.getByRole("button", { name: "Start task" }));
+
+    await waitFor(() =>
+      expect(daemon.request).toHaveBeenCalledWith(
+        "task.create",
+        expect.objectContaining({ prompt: "Typed prompt" }),
+      ),
+    );
+  });
+
+  it("preserves the draft and explains what happened when transcription fails", async () => {
+    const error = vi.spyOn(toast, "error");
+    vi.spyOn(dictation, "stop").mockRejectedValue(new Error("Model unavailable"));
+    const user = userEvent.setup();
+    renderDialog();
+    const prompt = screen.getByPlaceholderText("What should the agent do?");
+    await user.type(prompt, "Typed prompt");
+    await user.click(screen.getByRole("button", { name: "Dictate" }));
+    await screen.findByRole("status", { name: "Recording" });
+    await user.click(screen.getByRole("button", { name: "Start task" }));
+
+    await waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringContaining("Draft kept")));
+    expect(prompt).toHaveValue("Typed prompt");
+    expect(daemon.request).not.toHaveBeenCalledWith("task.create", expect.anything());
+  });
+
+  it("queues Start task during transcription even with an empty draft", async () => {
+    let finish = (_text: string) => {};
+    const reply = new Promise<string>((resolve) => {
+      finish = resolve;
+    });
+    const stop = vi.spyOn(dictation, "stop").mockReturnValue(reply);
+    const user = userEvent.setup();
+    renderDialog();
+    await user.click(screen.getByRole("button", { name: "Dictate" }));
+    await screen.findByRole("status", { name: "Recording" });
+    await user.click(screen.getByRole("button", { name: "Stop dictation" }));
+    await screen.findByText("Transcribing…");
+    const start = screen.getByRole("button", { name: "Start task" });
+    expect(start).toBeEnabled();
+    await user.click(start);
+    expect(stop).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish("Dictated prompt"));
+    await waitFor(() =>
+      expect(daemon.request).toHaveBeenCalledWith(
+        "task.create",
+        expect.objectContaining({ prompt: "Dictated prompt" }),
+      ),
+    );
   });
 });
