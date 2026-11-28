@@ -165,7 +165,9 @@ fn main() {
             dictation::commands::dictation_is_cpu,
             dictation::commands::dictation_show_recording,
             dictation::commands::dictation_download,
-            dictation::commands::dictation_delete_model
+            dictation::commands::dictation_delete_model,
+            dictation::commands::dictation_legacy_models,
+            dictation::commands::dictation_delete_legacy_models
         ])
         .plugin(tauri_plugin_dialog::init())
         .build(tauri::generate_context!())

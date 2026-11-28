@@ -7,6 +7,7 @@ use super::capture::{self, Event};
 use super::catalog::{self, ModelEntry, ModelStatus, Role};
 use super::diagnostics;
 use super::pipeline::{self, Recognition, Transcript};
+use super::legacy::{self, LegacyFile};
 use super::{download, ensure_microphone_allowed, Dictation};
 
 async fn blocking<T: Send + 'static>(
@@ -156,6 +157,19 @@ pub fn dictation_delete_model(state: State<'_, Dictation>, id: String) -> Result
     }
     state.models.unload(&entry.id);
     download::delete(&catalog::models_dir()?, entry)
+}
+
+/// Whisper files left in the models directory by earlier releases.
+/// @returns the files found, empty when there are none
+#[tauri::command]
+pub fn dictation_legacy_models() -> Result<Vec<LegacyFile>, String> {
+    Ok(legacy::list(&catalog::models_dir()?))
+}
+
+/// Delete the Whisper files of earlier releases; catalog models stay.
+#[tauri::command]
+pub fn dictation_delete_legacy_models() -> Result<(), String> {
+    legacy::delete(&catalog::models_dir()?)
 }
 
 #[tauri::command]
