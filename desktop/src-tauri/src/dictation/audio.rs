@@ -46,14 +46,27 @@ impl Resampler {
     }
 }
 
-pub fn loudest_channel(samples: impl Iterator<Item = f32>) -> f32 {
-    samples.fold(0.0_f32, |loudest, sample| {
-        if sample.abs() > loudest.abs() {
-            sample
-        } else {
-            loudest
+pub fn loudest_channel<T: Copy>(
+    interleaved: &[T],
+    channels: usize,
+    convert: impl Fn(T) -> f32,
+) -> usize {
+    let interleaved = &interleaved[..interleaved.len() / channels * channels];
+    let mut selected = 0;
+    let mut greatest_energy = 0.0;
+    for channel in 0..channels {
+        let energy: f64 = interleaved
+            .iter()
+            .skip(channel)
+            .step_by(channels)
+            .map(|&sample| f64::from(convert(sample)).powi(2))
+            .sum();
+        if energy > greatest_energy {
+            selected = channel;
+            greatest_energy = energy;
         }
-    })
+    }
+    selected
 }
 
 #[cfg(test)]
@@ -61,10 +74,9 @@ pub fn to_whisper_input(interleaved: &[f32], channels: u16, rate: u32) -> Vec<f3
     let mut output = Vec::new();
     let mut resampler = Resampler::new(rate);
     let channels = usize::from(channels);
+    let selected = loudest_channel(interleaved, channels, |sample| sample);
     for frame in interleaved.chunks_exact(channels) {
-        resampler.push(loudest_channel(frame.iter().copied()), |sample| {
-            output.push(sample)
-        });
+        resampler.push(frame[selected], |sample| output.push(sample));
     }
     if let Some(last) = resampler.previous {
         resampler.push(last, |sample| output.push(sample));
@@ -142,8 +154,19 @@ mod tests {
 
     #[test]
     fn an_empty_second_channel_does_not_attenuate_speech() {
-        let actual = to_whisper_input(&[0.25, 0.0, 0.0, -0.5], 2, WHISPER_RATE);
+        let actual = to_whisper_input(&[0.25, 0.0, -0.5, 0.0], 2, WHISPER_RATE);
         assert_eq!(actual, [0.25, -0.5]);
+    }
+
+    #[test]
+    fn selects_one_channel_by_block_rms_instead_of_sample_peaks() {
+        let block = [0.8, 0.2, 0.1, -0.7];
+        assert_eq!(loudest_channel(&block, 2, |sample| sample), 0);
+        assert_eq!(to_whisper_input(&block, 2, WHISPER_RATE), [0.8, 0.1]);
+
+        let spike = [0.9, 0.6, 0.0, 0.6, 0.0, 0.6];
+        assert_eq!(loudest_channel(&spike, 2, |sample| sample), 1);
+        assert_eq!(to_whisper_input(&spike, 2, WHISPER_RATE), [0.6; 3]);
     }
 
     #[test]

@@ -196,13 +196,13 @@ where
         .build_input_stream(
             config,
             move |data: &[T], _: &cpal::InputCallbackInfo| {
+                let selected = loudest_channel(data, channels, |sample| sample.to_sample::<f32>());
                 let mut loudest = 0.0f32;
                 for frame in data.chunks_exact(channels) {
                     if len >= SAMPLE_CAP {
                         break;
                     }
-                    let mono =
-                        loudest_channel(frame.iter().map(|sample| sample.to_sample::<f32>()));
+                    let mono = frame[selected].to_sample::<f32>();
                     loudest = loudest.max(mono.abs());
                     resampler.push(mono, |sample| {
                         if let Some(slot) = buffer.samples.get(len) {
