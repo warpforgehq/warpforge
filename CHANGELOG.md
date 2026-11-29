@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.0
+
+### Minor Changes
+
+- Move your whole setup to a new Mac in two clicks. Settings → Advanced → Export saves your preferences, agents and models, projects, spaces, automations, Smiths and rail pins to one file, with memory included if you tick the box. Import on the other Mac shows exactly what will be added or replaced first, lets you point projects at their new folders or skip them, and is safe to run twice. Sign-ins and account credentials never leave your Mac, so sign in to your agents again after importing. ([#78](https://github.com/warpforgehq/warpforge/pull/78))
+
+### Patch Changes
+
+- **Merging a task's pull request now closes its backlog item.** The item is marked done and gets a note naming the pull request, so the board reflects shipped work without anyone remembering to close it. This applies to every task linked to a local item, not only Factory runs, and a repeat check never closes the item or adds the note twice. ([#80](https://github.com/warpforgehq/warpforge/pull/80))
+
+  Items imported from GitHub or Linear keep their tracker's status; merging the pull request with its issue link is what closes them.
+
+- **What's new shows every release you skipped.** When you install an update, the What's new window now lists the notes for each version between the one you were running and the one you just installed, newest first, instead of only the latest release. Older versions sit under their own headings you can expand, and the whole history scrolls inside the window. If the release history cannot be downloaded, Warpforge still shows the notes that came with the update. ([#79](https://github.com/warpforgehq/warpforge/pull/79))
+
 ## 0.34.1
 
 ### Patch Changes
