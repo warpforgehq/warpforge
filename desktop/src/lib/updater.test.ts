@@ -76,7 +76,11 @@ describe("DesktopUpdater", () => {
     await updater.installAndRestart();
 
     expect(update.install).toHaveBeenCalledOnce();
-    expect(useUi.getState().pendingRelease).toEqual({ version: "0.2.0", notes: "Safer updates" });
+    expect(useUi.getState().pendingRelease).toEqual({
+      version: "0.2.0",
+      fromVersion: "0.1.0",
+      notes: "Safer updates",
+    });
   });
 
   describe("startAutoCheck", () => {
