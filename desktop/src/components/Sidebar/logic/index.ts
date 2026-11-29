@@ -15,6 +15,7 @@ export { buildSidebarRows, CHATS_GROUP, type SidebarRowsInput } from "./buildRow
 export { projectActivityAt, projectNames, sortProjectsByActivity } from "./projects";
 export {
   LANE_GLYPH_PX,
+  LANE_META_BARE_PX,
   LANE_META_PX,
   LANE_GAP_PX,
   LANE_TWISTY_PX,

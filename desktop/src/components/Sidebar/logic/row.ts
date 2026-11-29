@@ -24,6 +24,8 @@ export const LANE_GLYPH_PX = 16;
 /** Fits count (16) + agent logo (14) + elapsed (28) at the meta lane's 4px
  *  internal gaps, on the 4px grid: 66px of content in 68px. */
 export const LANE_META_PX = 68;
+/** The meta lane of a row without a subtask count: logo + elapsed. */
+export const LANE_META_BARE_PX = 44;
 
 export interface RailLane {
   level: number;
