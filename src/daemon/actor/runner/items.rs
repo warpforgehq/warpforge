@@ -55,11 +55,9 @@ impl Daemon {
         }
     }
 
-    /// Close a local item, once, because its task's pull request merged; an
-    /// item already noted for that pull request is left as the user has it, so
-    /// reopening sticks. The note names the pull request once, so a re-poll or
-    /// a restart changes nothing; an imported item keeps the status its tracker
-    /// owns.
+    /// Close a local item once when its task's pull request merges. An item
+    /// already noted for that pull request is left as the user has it, so a
+    /// reopen sticks; an imported item keeps the status its tracker owns.
     pub(super) fn runner_close_item_for_merge(&self, project: &str, item_id: &str, number: u64) {
         let result = self.runner_read_item(project, item_id).and_then(|item| {
             let Some(mut item) = item else {
