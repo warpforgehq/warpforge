@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -29,6 +30,8 @@ const accounts: AccountInfo[] = [
   { active: true, agentId: "claude", id: "claude:personal", label: "Personal" },
 ];
 
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
 function mockDaemon() {
   const state = {
     connection: "connected",
@@ -51,15 +54,17 @@ function renderHeader(openTask: TaskInfo | null, view: "start" | "project" | "in
     tasks: openTask ? [openTask] : [],
   };
   return render(
-    <AppHeader
-      view={view}
-      openTask={openTask}
-      snapshot={snapshot}
-      windowButtonsInset={false}
-      composing={false}
-      onOpenTask={() => {}}
-      onCloseTask={() => {}}
-    />,
+    <QueryClientProvider client={queryClient}>
+      <AppHeader
+        view={view}
+        openTask={openTask}
+        snapshot={snapshot}
+        windowButtonsInset={false}
+        composing={false}
+        onOpenTask={() => {}}
+        onCloseTask={() => {}}
+      />
+    </QueryClientProvider>,
   );
 }
 
