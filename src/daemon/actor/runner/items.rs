@@ -55,9 +55,11 @@ impl Daemon {
         }
     }
 
-    /// Close a local item because its task's pull request merged. The note
-    /// names the pull request once, so a re-poll or a restart changes nothing;
-    /// an imported item keeps the status its tracker owns.
+    /// Close a local item, once, because its task's pull request merged; an
+    /// item already noted for that pull request is left as the user has it, so
+    /// reopening sticks. The note names the pull request once, so a re-poll or
+    /// a restart changes nothing; an imported item keeps the status its tracker
+    /// owns.
     pub(super) fn runner_close_item_for_merge(&self, project: &str, item_id: &str, number: u64) {
         let result = self.runner_read_item(project, item_id).and_then(|item| {
             let Some(mut item) = item else {
@@ -67,15 +69,13 @@ impl Daemon {
                 return Ok(());
             }
             let note = format!("Closed: merged in #{number}");
-            if item.status == "done" && item.body.contains(&note) {
+            if item.body.contains(&note) {
                 return Ok(());
             }
-            if !item.body.contains(&note) {
-                if !item.body.is_empty() {
-                    item.body.push_str("\n\n");
-                }
-                item.body.push_str(&note);
+            if !item.body.is_empty() {
+                item.body.push_str("\n\n");
             }
+            item.body.push_str(&note);
             item.status = "done".to_string();
             item.updated_at = crate::daemon::task::now_secs();
             self.runner_store_item(project, &item)
