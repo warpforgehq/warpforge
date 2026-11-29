@@ -1,67 +1,33 @@
-import {
-  AlarmClockOff,
-  Archive,
-  Check,
-  Clock,
-  MoreHorizontal,
-  Pin,
-  Trash2,
-  Undo2,
-} from "lucide-react";
+import { AlarmClockOff, Check, Clock, Undo2 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { ArchiveMergedTaskDialog } from "@/components/pullRequest/ArchiveMergedTaskDialog";
-import { useTaskActions } from "@/components/TaskActionDialogs";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuPortal,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { daemon } from "@/daemon";
-import { useTaskPullRequest } from "@/hooks/useTaskPullRequest";
 import { buildSnoozePresets } from "@/lib/snooze";
 import { taskLabel } from "@/lib/taskLabel";
 import { cn } from "@/lib/utils";
 import type { TaskInfo } from "@/protocol";
 
-import { FactoryMenuItems } from "./FactoryMenuItems";
 import type { SidebarTaskState } from "./logic";
 
 const ACTION_BUTTON =
   "grid size-[22px] shrink-0 place-items-center rounded text-muted-foreground/70 transition-[color,background-color,transform] duration-100 ease-[var(--ease-out)] active:scale-[0.97] hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
 
 /**
- * A sidebar row's hover actions and its More menu. A Factory task's menu
- * also offers what its queue or its last run allows.
+ * A sidebar row's hover actions: snooze, mark handled, or undo either.
  * @param props.task The row's task.
  * @param props.state What the row shows the task as.
- * @param props.pinned Whether it is pinned to the rail.
- * @param props.factory Whether it is a Factory task.
- * @param props.onPin Toggles the pin.
  */
-export function RowActions({
-  task,
-  state,
-  pinned,
-  factory,
-  onPin,
-}: {
-  task: TaskInfo;
-  state: SidebarTaskState;
-  pinned: boolean;
-  factory: boolean;
-  onPin: (id: string) => void;
-}) {
+export function RowActions({ task, state }: { task: TaskInfo; state: SidebarTaskState }) {
   const [busy, setBusy] = useState(false);
   const [snoozeOpen, setSnoozeOpen] = useState(false);
-  const actions = useTaskActions(task);
-  const [confirmingArchive, setConfirmingArchive] = useState(false);
-  const pr = useTaskPullRequest(task.id);
-  const mergedWorktree = pr?.state === "merged" && task.worktree ? pr : null;
   const label = taskLabel(task);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reopening must recompute "1 hour from now"
   const presets = useMemo(() => buildSnoozePresets(Date.now()), [snoozeOpen]);
@@ -158,57 +124,6 @@ export function RowActions({
           )}
         </>
       )}
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            aria-label={`Task actions: ${label}`}
-            title="More"
-            className={ACTION_BUTTON}
-          >
-            <MoreHorizontal className="size-3.5" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuPortal>
-          <DropdownMenuContent align="end" className="w-52">
-            {factory && <FactoryMenuItems task={task} />}
-            <DropdownMenuItem onSelect={() => onPin(task.id)}>
-              <Pin className="size-3.5 opacity-70" />
-              {pinned ? "Unpin from rail" : "Pin to rail"}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled={actions.busy} onSelect={actions.archiveTask}>
-              <Archive className="size-3.5 opacity-70" />
-              Archive task
-            </DropdownMenuItem>
-            {mergedWorktree && (
-              <DropdownMenuItem onSelect={() => setConfirmingArchive(true)}>
-                <Archive className="size-3.5 opacity-70" />
-                Archive and remove worktree
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
-              disabled={actions.busy}
-              onSelect={actions.deleteTask}
-            >
-              <Trash2 className="size-3.5 opacity-70" />
-              Delete task
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenuPortal>
-      </DropdownMenu>
-
-      {mergedWorktree && (
-        <ArchiveMergedTaskDialog
-          task={task}
-          pr={mergedWorktree}
-          open={confirmingArchive}
-          onOpenChange={setConfirmingArchive}
-        />
-      )}
-      {actions.dialogs}
     </div>
   );
 }

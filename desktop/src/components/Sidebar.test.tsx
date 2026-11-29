@@ -825,9 +825,12 @@ describe("Sidebar workspace tree", () => {
     expect(taskRows("lead")[0]).toHaveStyle({ paddingLeft: "26px" });
     expect(taskRows("child")[0]).toHaveStyle({ paddingLeft: "38px" });
 
-    // The meta lane fits count + logo + elapsed at 68px (was 72px).
+    // The meta lane fits count + logo + elapsed at 68px, and drops the count's
+    // room on a row without subtasks.
+    const lead = taskRows("lead")[0].querySelector<HTMLElement>('[data-lane="meta"]')!;
+    expect(lead).toHaveStyle({ width: "68px" });
     const meta = taskRows("child")[0].querySelector<HTMLElement>('[data-lane="meta"]')!;
-    expect(meta).toHaveStyle({ width: "68px" });
+    expect(meta).toHaveStyle({ width: "44px" });
   });
 
   it("runs one chevron column and one mark column through every row kind", () => {
@@ -1050,7 +1053,8 @@ describe("Sidebar row actions", () => {
   it("pins an individual task from the row menu", () => {
     renderSidebar(makeState([task("a", { prompt: "Pin me" })]));
 
-    fireEvent.click(screen.getAllByText("Pin to rail")[0]);
+    fireEvent.contextMenu(screen.getAllByText("Pin me")[0]);
+    fireEvent.click(screen.getByText("Pin to rail"));
     expect(usePins.getState().pins).toEqual([{ id: "a", kind: "task" }]);
   });
 

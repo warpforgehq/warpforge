@@ -54,11 +54,9 @@ function renderRow(task: TaskInfo, childCount = 0) {
           active={false}
           childCount={childCount}
           expanded={false}
-          pinned={false}
           nowSec={0}
           onOpen={vi.fn<(id: string) => void>()}
           onToggle={vi.fn<(id: string) => void>()}
-          onPin={vi.fn<(id: string) => void>()}
         />
       </TooltipProvider>
     </QueryClientProvider>,
@@ -135,11 +133,9 @@ describe("SidebarTaskRow pull requests", () => {
             active={false}
             childCount={0}
             expanded={false}
-            pinned={false}
             nowSec={0}
             onOpen={onOpen}
             onToggle={vi.fn<(id: string) => void>()}
-            onPin={vi.fn<(id: string) => void>()}
           />
         </TooltipProvider>
       </QueryClientProvider>,
@@ -277,5 +273,10 @@ describe("SidebarTaskRow context menu", () => {
     );
     expect(labels).toEqual(["Pin to rail", "Rename", "Regenerate title", "Archive", "Delete"]);
     expect(screen.queryByRole("menuitem", { name: "Reveal in sidebar" })).not.toBeInTheDocument();
+  });
+
+  it("has no separate actions button beside the right-click menu", () => {
+    renderRow(base);
+    expect(screen.queryByRole("button", { name: /Task actions/ })).not.toBeInTheDocument();
   });
 });

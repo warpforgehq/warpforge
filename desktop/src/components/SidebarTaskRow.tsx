@@ -15,6 +15,7 @@ import type { TaskInfo } from "@/protocol";
 import { FactoryStageChip, useFactoryChipShown } from "./Sidebar/FactoryStageChip";
 import {
   LANE_GLYPH_PX,
+  LANE_META_BARE_PX,
   LANE_META_PX,
   LANE_TWISTY_PX,
   sidebarContentLeft,
@@ -67,11 +68,9 @@ export interface SidebarTaskRowProps {
   active: boolean;
   childCount: number;
   expanded: boolean;
-  pinned: boolean;
   nowSec: number;
   onOpen: (id: string) => void;
   onToggle: (id: string) => void;
-  onPin: (id: string) => void;
 }
 
 export const SidebarTaskRow = memo(function SidebarTaskRow({
@@ -85,11 +84,9 @@ export const SidebarTaskRow = memo(function SidebarTaskRow({
   active,
   childCount,
   expanded,
-  pinned,
   nowSec,
   onOpen,
   onToggle,
-  onPin,
 }: SidebarTaskRowProps) {
   const label = taskLabel(task);
   const meta = SIDEBAR_STATE_META[state];
@@ -102,7 +99,10 @@ export const SidebarTaskRow = memo(function SidebarTaskRow({
 
   return (
     <TaskContextMenu task={task} hideReveal>
-      <div className="group/row relative flex h-full items-center" data-rail-depth={depth}>
+      <div
+        className="group/row relative flex h-full select-none items-center"
+        data-rail-depth={depth}
+      >
         <RowGutter
           depth={depth}
           ancestorLines={ancestorLines}
@@ -186,7 +186,7 @@ export const SidebarTaskRow = memo(function SidebarTaskRow({
               ) : null}
               <span
                 data-lane="meta"
-                style={{ width: LANE_META_PX }}
+                style={{ width: childCount > 0 ? LANE_META_PX : LANE_META_BARE_PX }}
                 className="relative ml-auto flex h-6 shrink-0 items-center justify-end gap-1 transition-opacity group-hover/row:opacity-0 group-focus-within/row:opacity-0"
               >
                 {childCount > 0 && (
@@ -240,7 +240,7 @@ export const SidebarTaskRow = memo(function SidebarTaskRow({
           </button>
         )}
 
-        <RowActions task={task} state={state} pinned={pinned} factory={factory} onPin={onPin} />
+        <RowActions task={task} state={state} />
       </div>
     </TaskContextMenu>
   );

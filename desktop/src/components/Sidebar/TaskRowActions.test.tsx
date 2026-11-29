@@ -7,8 +7,6 @@ import type { TaskInfo } from "@/protocol";
 
 vi.mock("@/daemon", () => ({
   daemon: {
-    archiveTask: vi.fn<(id: string) => Promise<void>>(),
-    deleteTask: vi.fn<(id: string) => Promise<void>>(),
     getState: () => ({ taskPullRequests: {} }),
     request: vi.fn<(method: string, params: Record<string, unknown>) => Promise<unknown>>(),
     subscribe: () => () => {},
@@ -34,31 +32,9 @@ function task(overrides: Partial<TaskInfo> = {}): TaskInfo {
 }
 
 describe("TaskRowActions", () => {
-  it("keeps the action lane displayed while its menu is open", async () => {
-    const user = userEvent.setup();
-    render(
-      <RowActions task={task()} state="idle" pinned={false} factory={false} onPin={() => {}} />,
-    );
-
-    const trigger = screen.getByRole("button", { name: /Task actions/ });
-    const container = trigger.parentElement!;
-
-    // Resting: the lane is out of the box but armed to stay while a menu opens.
-    expect(container.className).toContain("hidden");
-    expect(container.className).toContain("has-[[data-state=open]]:flex");
-    expect(container.className).toContain("has-[[data-state=open]]:pointer-events-auto");
-
-    await user.click(trigger);
-
-    expect(trigger).toHaveAttribute("data-state", "open");
-    expect(container.className).toContain("has-[[data-state=open]]:flex");
-  });
-
   it("keeps the snooze lane displayed while the snooze menu is open", async () => {
     const user = userEvent.setup();
-    render(
-      <RowActions task={task()} state="idle" pinned={false} factory={false} onPin={() => {}} />,
-    );
+    render(<RowActions task={task()} state="idle" />);
 
     const trigger = screen.getByRole("button", { name: /Remind later/ });
     const container = trigger.parentElement!;
