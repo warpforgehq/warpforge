@@ -85,6 +85,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential \
             libappindicator3-dev \
+            libasound2-dev \
             librsvg2-dev \
             libssl-dev \
             libwayland-dev \
