@@ -11,6 +11,8 @@ export interface TabsState {
   closed: string[];
   /** Task ids whose tabs stay put through bulk closes. */
   pinned: string[];
+  /** Tab waiting to enter its inline rename, consumed by that tab. */
+  renaming: string | null;
   /**
    * Add a tab for `id` unless it has one.
    * @param id task to show
@@ -45,6 +47,11 @@ export interface TabsState {
    */
   unpin: (id: string) => void;
   /**
+   * Ask a tab to start renaming itself; the tab clears it once it does.
+   * @param id task whose tab should rename, or null to clear
+   */
+  requestRename: (id: string | null) => void;
+  /**
    * Reopen the most recently closed tab that still has a task.
    * @param exists whether a task id is still on the board
    * @returns the reopened id, or null
@@ -63,6 +70,7 @@ export const useTabs = create<TabsState>()(
       open: [],
       closed: [],
       pinned: [],
+      renaming: null,
       ensure: (id, after) => {
         const { open, pinned } = get();
         if (open.includes(id)) return;
@@ -127,6 +135,7 @@ export const useTabs = create<TabsState>()(
         rest.splice(pinnedCount - 1, 0, id);
         set({ open: rest, pinned: pinned.filter((tab) => tab !== id) });
       },
+      requestRename: (id) => set({ renaming: id }),
       reopen: (exists) => {
         const { open, closed } = get();
         const id = closed.find((tab) => exists(tab) && !open.includes(tab)) ?? null;
@@ -150,6 +159,7 @@ export const useTabs = create<TabsState>()(
     }),
     {
       name: "wf-tabs",
+      partialize: (state) => ({ open: state.open, closed: state.closed, pinned: state.pinned }),
       version: 2,
       migrate: (persisted, version) => {
         const state = persisted as { open?: string[]; closed?: string[]; pinned?: string[] };

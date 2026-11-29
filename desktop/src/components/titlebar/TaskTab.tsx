@@ -1,10 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
-import { FolderOpen, GitBranch, PanelLeft, Pencil, Pin, PinOff, X } from "lucide-react";
-import { useRef, useState, type DragEvent, type MouseEvent } from "react";
+import { Pin, PinOff, X } from "lucide-react";
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { toast } from "sonner";
 
 import { SIDEBAR_STATE_META, type SidebarTaskState } from "@/components/Sidebar/logic";
-import { useTaskMenuItems } from "@/components/taskMenuItems";
+import { useTaskActions } from "@/components/TaskActionDialogs";
+import { TaskMenuSection, type TaskMenuPrimitives } from "@/components/TaskMenuSection";
 import { TaskAgentMark } from "@/components/TaskSmith";
 import {
   ContextMenu,
@@ -16,15 +16,17 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { daemon } from "@/daemon";
-import { copyText } from "@/lib/clipboard";
-import { isDesktopShell } from "@/lib/dictation";
 import { taskLabel } from "@/lib/taskLabel";
 import { MAX_TITLE_LENGTH } from "@/lib/taskTitle";
 import { cn } from "@/lib/utils";
-import type { GitBranchList, TaskInfo } from "@/protocol";
-import { daemonQuery } from "@/query";
+import type { TaskInfo } from "@/protocol";
 import { usePins } from "@/store/pins";
-import { useUi } from "@/store/ui";
+import { useTabs } from "@/store/tabs";
+
+const primitives: TaskMenuPrimitives = {
+  Item: ContextMenuItem,
+  Separator: ContextMenuSeparator,
+};
 
 export const TAB_DRAG_MIME = "application/x-warpforge-tab";
 
@@ -79,20 +81,18 @@ export function TaskTab({
   const meta = SIDEBAR_STATE_META[state];
   const quiet = state === "idle" || state === "settled" || state === "snoozed";
   const [editing, setEditing] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const renameRequested = useRef(false);
-  const branch = useQuery({
-    enabled: menuOpen && isDesktopShell() && !!task.project,
-    queryFn: daemonQuery<GitBranchList>("git.branches", { task_id: task.id }),
-    queryKey: ["branches", task.id],
-  }).data?.current;
+  const actions = useTaskActions(task, onClose);
+  const requestRename = useTabs((s) => s.requestRename);
+  const renaming = useTabs((s) => s.renaming === task.id);
   const railPinned = usePins((s) => s.has({ kind: "task", id: task.id }));
   const toggleRailPin = usePins((s) => s.toggle);
-  const items = useTaskMenuItems(task, {
-    onComplete: onClose,
-    pinned: railPinned,
-    onToggleRailPin: () => toggleRailPin({ kind: "task", id: task.id }),
-  });
+
+  useEffect(() => {
+    if (!renaming) return;
+    setEditing(true);
+    requestRename(null);
+  }, [renaming, requestRename]);
 
   const rename = async (title: string) => {
     try {
@@ -102,12 +102,6 @@ export function TaskTab({
         description: error instanceof Error ? error.message : String(error),
       });
     }
-  };
-
-  const revealWorktree = async () => {
-    if (!task.worktree || !("__TAURI_INTERNALS__" in window)) return;
-    const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
-    await revealItemInDir(task.worktree);
   };
 
   const onAuxClick = (event: MouseEvent) => {
@@ -120,7 +114,7 @@ export function TaskTab({
 
   return (
     <>
-      <ContextMenu onOpenChange={setMenuOpen}>
+      <ContextMenu>
         <ContextMenuTrigger asChild>
           <div
             role="tab"
@@ -233,23 +227,27 @@ export function TaskTab({
               }
             }}
           >
-            <ContextMenuItem onSelect={onClose}>
+            <ContextMenuItem inset onSelect={onClose}>
               Close
               <ContextMenuShortcut>⌘W</ContextMenuShortcut>
             </ContextMenuItem>
-            <ContextMenuItem disabled={!menu.canCloseOthers} onSelect={menu.onCloseOthers}>
+            <ContextMenuItem inset disabled={!menu.canCloseOthers} onSelect={menu.onCloseOthers}>
               Close other tabs
             </ContextMenuItem>
-            <ContextMenuItem disabled={!menu.canCloseLeft} onSelect={menu.onCloseLeft}>
+            <ContextMenuItem inset disabled={!menu.canCloseLeft} onSelect={menu.onCloseLeft}>
               Close tabs to the left
             </ContextMenuItem>
-            <ContextMenuItem disabled={!menu.canCloseRight} onSelect={menu.onCloseRight}>
+            <ContextMenuItem inset disabled={!menu.canCloseRight} onSelect={menu.onCloseRight}>
               Close tabs to the right
             </ContextMenuItem>
-            <ContextMenuItem disabled={!menu.canCloseAll} onSelect={menu.onCloseAll}>
+            <ContextMenuItem inset disabled={!menu.canCloseAll} onSelect={menu.onCloseAll}>
               Close all
             </ContextMenuItem>
-            <ContextMenuItem disabled={!menu.canCloseFinished} onSelect={menu.onCloseFinished}>
+            <ContextMenuItem
+              inset
+              disabled={!menu.canCloseFinished}
+              onSelect={menu.onCloseFinished}
+            >
               Close finished
             </ContextMenuItem>
             <ContextMenuSeparator />
@@ -257,49 +255,21 @@ export function TaskTab({
               {pinned ? <PinOff /> : <Pin />}
               {pinned ? "Unpin tab" : "Pin tab"}
             </ContextMenuItem>
-            <ContextMenuItem onSelect={items.railPin.onSelect}>
-              {items.railPin.icon}
-              {items.railPin.label}
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-            <ContextMenuItem
-              onSelect={() => {
+            <TaskMenuSection
+              task={task}
+              actions={actions}
+              pinned={railPinned}
+              onToggleRailPin={() => toggleRailPin({ kind: "task", id: task.id })}
+              onRename={() => {
                 renameRequested.current = true;
-                setEditing(true);
+                requestRename(task.id);
               }}
-            >
-              <Pencil />
-              Rename
-            </ContextMenuItem>
-            <ContextMenuItem onSelect={items.regenerate.onSelect}>
-              {items.regenerate.icon}
-              {items.regenerate.label}
-            </ContextMenuItem>
-            <ContextMenuItem onSelect={() => useUi.getState().revealTask(task.id)}>
-              <PanelLeft />
-              Reveal in sidebar
-            </ContextMenuItem>
-            {branch && (
-              <ContextMenuItem onSelect={() => void copyText(branch, "branch name")}>
-                <GitBranch />
-                Copy branch name
-              </ContextMenuItem>
-            )}
-            {task.worktree && (
-              <ContextMenuItem onSelect={() => void revealWorktree()}>
-                <FolderOpen />
-                Open worktree in Finder
-              </ContextMenuItem>
-            )}
-            <ContextMenuSeparator />
-            <ContextMenuItem disabled={items.archive.disabled} onSelect={items.archive.onSelect}>
-              {items.archive.icon}
-              Archive
-            </ContextMenuItem>
+              primitives={primitives}
+            />
           </ContextMenuContent>
         </ContextMenuPortal>
       </ContextMenu>
-      {items.dialogs}
+      {actions.dialogs}
     </>
   );
 }

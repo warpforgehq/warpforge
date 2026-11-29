@@ -1,6 +1,8 @@
 import { MoreHorizontal, MoreVertical } from "lucide-react";
+import { useRef } from "react";
 
-import { useTaskMenuItems } from "@/components/taskMenuItems";
+import { useTaskActions } from "@/components/TaskActionDialogs";
+import { TaskMenuSection, type TaskMenuPrimitives } from "@/components/TaskMenuSection";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -9,8 +11,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useTabs } from "@/store/tabs";
 
 import type { TaskInfo } from "../protocol";
+
+const primitives: TaskMenuPrimitives = {
+  Item: DropdownMenuItem,
+  Separator: DropdownMenuSeparator,
+};
 
 export function TaskMenu({
   onClose,
@@ -26,11 +34,17 @@ export function TaskMenu({
   /** Where the menu opens; below its trigger by default. */
   side?: "left" | "bottom";
 }) {
-  const items = useTaskMenuItems(task, {
-    onComplete: onClose,
-    pinned,
-    onToggleRailPin: onTogglePin,
-  });
+  const actions = useTaskActions(task, onClose);
+  const ensure = useTabs((state) => state.ensure);
+  const requestRename = useTabs((state) => state.requestRename);
+  const renameRequested = useRef(false);
+
+  const rename = () => {
+    renameRequested.current = true;
+    ensure(task.id);
+    requestRename(task.id);
+  };
+
   return (
     <>
       <DropdownMenu>
@@ -51,32 +65,30 @@ export function TaskMenu({
             )}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent side={side} align="end" className="w-48">
-          <DropdownMenuItem onSelect={items.regenerate.onSelect}>
-            {items.regenerate.icon}
-            {items.regenerate.label}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={items.railPin.onSelect}>
-            {items.railPin.icon}
-            {items.railPin.label}
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={items.archive.disabled} onSelect={items.archive.onSelect}>
-            {items.archive.icon}
-            {items.archive.label}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className="text-destructive focus:text-destructive"
-            disabled={items.delete.disabled}
-            onSelect={items.delete.onSelect}
-          >
-            {items.delete.icon}
-            {items.delete.label}
-          </DropdownMenuItem>
+        <DropdownMenuContent
+          side={side}
+          align="end"
+          className="w-56"
+          onCloseAutoFocus={(event) => {
+            if (!renameRequested.current) return;
+            event.preventDefault();
+            renameRequested.current = false;
+            ensure(task.id);
+            requestRename(task.id);
+          }}
+        >
+          <TaskMenuSection
+            task={task}
+            actions={actions}
+            pinned={pinned}
+            onToggleRailPin={onTogglePin}
+            onRename={rename}
+            primitives={primitives}
+          />
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {items.dialogs}
+      {actions.dialogs}
     </>
   );
 }

@@ -8,6 +8,7 @@ import type { Snapshot, TaskInfo } from "@/protocol";
 import { usePins } from "@/store/pins";
 import { useTabs } from "@/store/tabs";
 
+import { TaskMenu } from "../TaskMenu";
 import { TaskTabs } from "./TaskTabs";
 
 function task(id: string, title: string, overrides: Partial<TaskInfo> = {}): TaskInfo {
@@ -56,9 +57,13 @@ function openTabMenu(name: RegExp) {
 }
 
 beforeEach(() => {
-  useTabs.setState({ open: [], closed: [], pinned: [] });
+  useTabs.setState({ open: [], closed: [], pinned: [], renaming: null });
   usePins.setState({ pins: [] });
 });
+
+function menuLabels(): string[] {
+  return screen.getAllByRole("menuitem").map((item) => item.textContent?.trim() ?? "");
+}
 
 describe("title bar tabs", () => {
   it("gives the task on screen a tab and keeps the others", () => {
@@ -214,5 +219,55 @@ describe("title bar tabs", () => {
     expect(
       screen.queryByRole("menuitem", { name: "Open worktree in Finder" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("renders the same task actions in the tab menu and the task actions menu", async () => {
+    useTabs.setState({ open: ["a"] });
+    const bar = renderBar("a");
+    openTabMenu(/Alpha/);
+    const contextLabels = menuLabels();
+    const start = contextLabels.indexOf("Pin to rail");
+    expect(start).toBeGreaterThan(-1);
+    const contextSection = contextLabels.slice(start);
+    bar.unmount();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TaskMenu
+          task={task("a", "Alpha")}
+          pinned={false}
+          onTogglePin={() => {}}
+          onClose={() => {}}
+        />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Task actions" }));
+    expect(await screen.findAllByRole("menuitem")).not.toHaveLength(0);
+    expect(menuLabels()).toEqual(contextSection);
+  });
+
+  it("renames a task tab from the task actions menu", async () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TaskMenu
+          task={task("a", "Alpha")}
+          pinned={false}
+          onTogglePin={() => {}}
+          onClose={() => {}}
+        />
+        <TaskTabs
+          snapshot={snapshot}
+          openTaskId={null}
+          onOpenTask={() => {}}
+          onCloseActive={() => {}}
+        />
+      </QueryClientProvider>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Task actions" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+    const input = await screen.findByRole("textbox", { name: "Task title" });
+    expect(useTabs.getState().open).toEqual(["a"]);
+    expect(input).toHaveFocus();
   });
 });
