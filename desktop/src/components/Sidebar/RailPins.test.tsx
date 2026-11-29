@@ -79,6 +79,9 @@ describe("RailPins", () => {
     expect(document.querySelector('[data-pin="project:warpforge"]')?.className).toContain(
       "ring-primary",
     );
+    expect(screen.getByRole("button", { name: "warpforge" }).className).not.toContain(
+      "bg-accent/60",
+    );
   });
 
   it("stays lit through the project's mode, open tasks included, and goes dark on exit", () => {
@@ -118,14 +121,15 @@ describe("RailPins", () => {
     };
     render(pins(withSpace));
     const pin = () => document.querySelector('[data-pin="space:s-1"]');
+    const lit = () => Boolean(pin()?.querySelector(".ring-primary"));
 
     expect(pin()?.textContent).toContain("2");
     fireEvent.click(screen.getByRole("button", { name: "Payments" }));
     expect(useUi.getState().panelScope).toEqual({ kind: "space", id: "s-1" });
-    expect(pin()?.className).toContain("ring-primary");
+    expect(lit()).toBe(true);
 
     act(() => useUi.getState().setTaskListView("tasks"));
-    expect(pin()?.className).not.toContain("ring-primary");
+    expect(lit()).toBe(false);
   });
 
   it("opens a pinned space, shows its member count and lights while in it", () => {
@@ -148,7 +152,7 @@ describe("RailPins", () => {
     usePins.setState({ pins: [{ kind: "space", id: "s1" }] });
     render(pins(spaced));
     const lit = () =>
-      document.querySelector('[data-pin="space:s1"]')?.className.includes("ring-primary");
+      Boolean(document.querySelector('[data-pin="space:s1"]')?.querySelector(".ring-primary"));
 
     const button = screen.getByRole("button", { name: "Payments" });
     expect(within(button).getByText("2")).toBeInTheDocument();
