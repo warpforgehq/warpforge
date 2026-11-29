@@ -1,6 +1,5 @@
 import { usePanelLayout } from "@/store/panelLayout";
 import { type Pin, pinKey, usePins } from "@/store/pins";
-import { useTabs } from "@/store/tabs";
 import { useUi } from "@/store/ui";
 import { useVoice } from "@/store/voice";
 
@@ -54,7 +53,6 @@ export interface DesktopPrefs {
   voice?: Record<string, unknown>;
   panels?: Record<string, unknown>;
   pins?: Pin[];
-  tabs?: { open?: string[]; pinned?: string[] };
 }
 
 /** How ids from the exporting machine map onto this one; `null` drops a reference. */
@@ -74,13 +72,11 @@ function pick(state: object, keys: readonly string[]): Record<string, unknown> {
  * @returns the desktop half of a settings bundle
  */
 export function collectDesktopPrefs(): DesktopPrefs {
-  const tabs = useTabs.getState();
   return {
     ui: pick(useUi.getState(), UI_PREFERENCE_KEYS),
     voice: pick(useVoice.getState(), VOICE_PREFERENCE_KEYS),
     panels: pick(usePanelLayout.getState(), PANEL_PREFERENCE_KEYS),
-    pins: usePins.getState().pins,
-    tabs: { open: tabs.open, pinned: tabs.pinned },
+    pins: usePins.getState().pins.filter((pin) => pin.kind !== "task"),
   };
 }
 
@@ -117,6 +113,7 @@ export function acceptedFields(
 
 /**
  * Pins from the bundle, re-pointed at this machine's ids, without duplicates.
+ * Task pins are dropped: tasks are not exported, so their ids point at nothing here.
  * @param local pins already on the rail
  * @param incoming the bundle's pins
  * @param remap id translation
@@ -126,7 +123,9 @@ export function mergePins(local: Pin[], incoming: Pin[] | undefined, remap: IdRe
   const merged = [...local];
   const seen = new Set(local.map(pinKey));
   for (const pin of Array.isArray(incoming) ? incoming : []) {
-    if (typeof pin?.id !== "string" || typeof pin.kind !== "string") continue;
+    if (typeof pin?.id !== "string" || typeof pin.kind !== "string" || pin.kind === "task") {
+      continue;
+    }
     const id =
       pin.kind === "project"
         ? remap.project(pin.id)
@@ -142,24 +141,6 @@ export function mergePins(local: Pin[], incoming: Pin[] | undefined, remap: IdRe
     merged.push(next);
   }
   return merged;
-}
-
-function union(...lists: (string[] | undefined)[]): string[] {
-  return [...new Set(lists.flatMap((list) => (Array.isArray(list) ? list : [])))];
-}
-
-/**
- * Merge the bundle's tab strip into this one; pinned tabs stay first.
- * @param local the current tabs
- * @param incoming the bundle's tabs
- * @returns the merged strip
- */
-export function mergeTabs(
-  local: { open: string[]; pinned: string[] },
-  incoming: DesktopPrefs["tabs"],
-): { open: string[]; pinned: string[] } {
-  const pinned = union(local.pinned, incoming?.pinned);
-  return { pinned, open: union(pinned, local.open, incoming?.open) };
 }
 
 /**
@@ -181,5 +162,4 @@ export function applyDesktopPrefs(prefs: DesktopPrefs, remap: IdRemap): void {
     acceptedFields(usePanelLayout.getState(), prefs.panels, PANEL_PREFERENCE_KEYS),
   );
   usePins.setState({ pins: mergePins(usePins.getState().pins, prefs.pins, remap) });
-  useTabs.setState(mergeTabs(useTabs.getState(), prefs.tabs));
 }

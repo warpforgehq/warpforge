@@ -97,7 +97,10 @@ export function buildBundle(sources: ExportSources): SettingsBundle {
     kind: SETTINGS_BUNDLE_KIND,
     schemaVersion: SETTINGS_BUNDLE_SCHEMA_VERSION,
     exportedAt: (sources.now ?? new Date()).toISOString(),
-    desktop: sources.desktop,
+    desktop: {
+      ...sources.desktop,
+      pins: sources.desktop.pins?.filter((pin) => pin.kind !== "task"),
+    },
     agents: sources.agents.map((agent) => ({
       id: agent.id,
       displayName: agent.displayName,

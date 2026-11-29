@@ -45,6 +45,8 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+// The local command is kept: the exported one has lost its inline env and may
+// name a path that exists only on the exporting machine.
 function mergedAgents(bundle: SettingsBundle, local: AgentConfig[]): AgentConfig[] {
   const merged = local.map((agent) => {
     const incoming = bundle.agents.find((entry) => entry.id === agent.id);
@@ -52,7 +54,6 @@ function mergedAgents(bundle: SettingsBundle, local: AgentConfig[]): AgentConfig
     return {
       ...agent,
       displayName: incoming.displayName || agent.displayName,
-      acpCommand: incoming.acpCommand || agent.acpCommand,
       enabled: incoming.enabled,
       models: incoming.models?.length ? incoming.models : agent.models,
       ...(incoming.lastModel ? { lastModel: incoming.lastModel } : {}),
