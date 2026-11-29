@@ -42,6 +42,7 @@ export type TaskActions = ReturnType<typeof useTaskActions>;
  * @param pinned whether the task is pinned to the rail
  * @param onToggleRailPin toggles the rail pin
  * @param onRename starts renaming the task's tab
+ * @param showReveal whether to offer Reveal in sidebar
  * @param primitives the menu's own item and separator components
  */
 export function TaskMenuSection({
@@ -50,6 +51,7 @@ export function TaskMenuSection({
   pinned,
   onToggleRailPin,
   onRename,
+  showReveal = true,
   primitives,
 }: {
   task: TaskInfo;
@@ -57,6 +59,7 @@ export function TaskMenuSection({
   pinned: boolean;
   onToggleRailPin: () => void;
   onRename: () => void;
+  showReveal?: boolean;
   primitives: TaskMenuPrimitives;
 }) {
   const { Item, Separator } = primitives;
@@ -87,10 +90,12 @@ export function TaskMenuSection({
         <WandSparkles />
         Regenerate title
       </Item>
-      <Item onSelect={() => useUi.getState().revealTask(task.id)}>
-        <PanelLeft />
-        Reveal in sidebar
-      </Item>
+      {showReveal && (
+        <Item onSelect={() => useUi.getState().revealTask(task.id)}>
+          <PanelLeft />
+          Reveal in sidebar
+        </Item>
+      )}
       {branch && (
         <Item onSelect={() => void copyText(branch, "branch name")}>
           <GitBranch />

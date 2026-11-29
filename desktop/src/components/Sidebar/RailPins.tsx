@@ -3,6 +3,7 @@ import { useEffect, useMemo, type DragEvent, type MouseEvent } from "react";
 
 import { SmithAvatar } from "@/components/SmithAvatar";
 import { useProjectContextMenu } from "@/components/spaces/projectMenu";
+import { TaskContextMenu } from "@/components/TaskContextMenu";
 import { TaskAgentMark } from "@/components/TaskSmith";
 import { useContextMenu } from "@/hooks/useContextMenu";
 import { defaultSmithColor, smithColor } from "@/lib/smithColors";
@@ -163,7 +164,7 @@ function PinButton({
     }
   };
 
-  return (
+  const button = (
     <RailButton
       label={label}
       tooltip={
@@ -186,18 +187,22 @@ function PinButton({
         const dragged = event.dataTransfer.getData(PIN_DRAG_MIME);
         if (dragged && dragged !== key) usePins.getState().move(dragged, index);
       }}
-      onContextMenu={(event) => {
-        if (pin.kind === "project") {
-          projectMenu(event, pin.id);
-          return;
-        }
-        event.preventDefault();
-        openContextMenu({
-          at: { x: event.clientX, y: event.clientY },
-          items: [{ type: "item", id: "unpin", label: "Unpin from rail" }],
-          handlers: new Map([["unpin", () => usePins.getState().toggle(pin)]]),
-        });
-      }}
+      onContextMenu={
+        pin.kind === "task"
+          ? undefined
+          : (event) => {
+              if (pin.kind === "project") {
+                projectMenu(event, pin.id);
+                return;
+              }
+              event.preventDefault();
+              openContextMenu({
+                at: { x: event.clientX, y: event.clientY },
+                items: [{ type: "item", id: "unpin", label: "Unpin from rail" }],
+                handlers: new Map([["unpin", () => usePins.getState().toggle(pin)]]),
+              });
+            }
+      }
       className={cn("shrink-0", active && "bg-accent/60")}
       {...roving(`pin:${key}`)}
     >
@@ -236,6 +241,12 @@ function PinButton({
         )}
       </span>
     </RailButton>
+  );
+
+  return pin.kind === "task" && task ? (
+    <TaskContextMenu task={task}>{button}</TaskContextMenu>
+  ) : (
+    button
   );
 }
 

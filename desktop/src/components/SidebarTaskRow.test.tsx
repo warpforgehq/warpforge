@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -15,6 +15,7 @@ import {
   type TerminalInfo,
 } from "@/protocol";
 import { useSmithsStore } from "@/store/smiths";
+import { useTabs } from "@/store/tabs";
 import { smithFixture } from "@/test/smiths";
 
 import { SidebarTaskRow } from "./SidebarTaskRow";
@@ -262,4 +263,19 @@ it("places the PR control outside the task row button", () => {
   const prButton = screen.getByRole("button", { name: /PR #52/ });
   expect(taskButton).not.toContainElement(prButton);
   expect(prButton.tagName).toBe("BUTTON");
+});
+
+describe("SidebarTaskRow context menu", () => {
+  it("shows the shared task actions on right-click", async () => {
+    useTabs.setState({ open: [], closed: [], pinned: [], renaming: null });
+    renderRow(base);
+
+    fireEvent.contextMenu(screen.getByText("Do the thing"), { clientX: 10, clientY: 10 });
+
+    const labels = (await screen.findAllByRole("menuitem")).map(
+      (item) => item.textContent?.trim() ?? "",
+    );
+    expect(labels).toEqual(["Pin to rail", "Rename", "Regenerate title", "Archive", "Delete"]);
+    expect(screen.queryByRole("menuitem", { name: "Reveal in sidebar" })).not.toBeInTheDocument();
+  });
 });
