@@ -296,3 +296,162 @@ async fn a_task_without_a_pull_request_leaves_the_change_uncommitted() {
 async fn status_of_entries(daemon: &DaemonHandle) -> Vec<wire::RunnerEntry> {
     status(daemon).await.entries
 }
+
+/// A task that carries a backlog link without a session, for the merged
+/// transition on tasks the Factory did not schedule.
+async fn linked_task(daemon: &DaemonHandle, item_id: &str) -> String {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    daemon
+        .send(Command::CreateTask {
+            project: "demo".into(),
+            kind: Default::default(),
+            prompt: "work".into(),
+            agent: "cat".into(),
+            tags: Vec::new(),
+            include_runtime_context: false,
+            worktree: false,
+            worktree_base: Default::default(),
+            parent_task_id: None,
+            attachments: Vec::new(),
+            default_model: None,
+            config_overrides: Default::default(),
+            backlog_item_id: Some(item_id.to_string()),
+            origin: None,
+            start: false,
+            advisor: None,
+            smith_id: None,
+            reply: tx,
+        })
+        .await;
+    rx.await.unwrap()
+}
+
+async fn item_from_source(daemon: &DaemonHandle, title: &str, source: &str) -> wire::BacklogItem {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    daemon
+        .send(Command::BacklogCreate {
+            item: crate::daemon::backlog::NewItem {
+                project: "demo".into(),
+                title: title.into(),
+                body: format!("Do {title}."),
+                source: source.into(),
+                ..Default::default()
+            },
+            reply: tx,
+        })
+        .await;
+    rx.await.unwrap().expect("item created")
+}
+
+async fn item_snapshot(daemon: &DaemonHandle, id: &str) -> wire::BacklogItem {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    daemon
+        .send(Command::BacklogList {
+            project: "demo".into(),
+            query: crate::daemon::backlog::Query {
+                page_size: 100,
+                sort_by: "number".into(),
+                ..Default::default()
+            },
+            reply: tx,
+        })
+        .await;
+    let page = rx.await.unwrap().unwrap();
+    page.items
+        .into_iter()
+        .find(|item| item.id == id)
+        .expect("item exists")
+}
+
+async fn wait_item_done(daemon: &DaemonHandle, id: &str) -> wire::BacklogItem {
+    timeout(Duration::from_secs(10), async {
+        loop {
+            let item = item_snapshot(daemon, id).await;
+            if item.status == "done" {
+                break item;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the item is marked done")
+}
+
+async fn settle(daemon: &DaemonHandle, task_id: &str, number: u64) {
+    daemon
+        .event_tx
+        .send(settled(task_id, wire::TaskPullState::Merged, number))
+        .ok()
+        .expect("the bridge listens");
+}
+
+/// A merge closes the local item linked through the task, with a note naming
+/// the pull request, even when the Factory did not schedule the task.
+#[tokio::test]
+async fn a_merge_closes_a_linked_local_item() {
+    let repo = factory_repo("name: placeholder\n").await;
+    let daemon = Daemon::spawn(
+        repo.projects.clone(),
+        Store::open_at(std::path::Path::new(":memory:")).ok(),
+    );
+    let item = create_item(&daemon, "ship it", "high").await;
+    let task_id = linked_task(&daemon, &item.id).await;
+
+    settle(&daemon, &task_id, 77).await;
+
+    let closed = wait_item_done(&daemon, &item.id).await;
+    assert!(
+        closed.body.ends_with("Closed: merged in #77"),
+        "{}",
+        closed.body
+    );
+    daemon.shutdown().await;
+}
+
+/// An imported item keeps the status its tracker owns.
+#[tokio::test]
+async fn a_merge_leaves_an_imported_item_alone() {
+    let repo = factory_repo("name: placeholder\n").await;
+    let daemon = Daemon::spawn(
+        repo.projects.clone(),
+        Store::open_at(std::path::Path::new(":memory:")).ok(),
+    );
+    let imported = item_from_source(&daemon, "from the tracker", "github").await;
+    let imported_task = linked_task(&daemon, &imported.id).await;
+    let local = create_item(&daemon, "local", "low").await;
+    let local_task = linked_task(&daemon, &local.id).await;
+
+    settle(&daemon, &imported_task, 78).await;
+    settle(&daemon, &local_task, 79).await;
+    wait_item_done(&daemon, &local.id).await;
+
+    let untouched = item_snapshot(&daemon, &imported.id).await;
+    assert_eq!(untouched.status, "todo");
+    assert_eq!(untouched.body, "Do from the tracker.");
+    daemon.shutdown().await;
+}
+
+/// A second merged transition for the same pull request appends nothing.
+#[tokio::test]
+async fn closing_a_merged_item_is_idempotent() {
+    let repo = factory_repo("name: placeholder\n").await;
+    let daemon = Daemon::spawn(
+        repo.projects.clone(),
+        Store::open_at(std::path::Path::new(":memory:")).ok(),
+    );
+    let item = create_item(&daemon, "ship it", "high").await;
+    let task_id = linked_task(&daemon, &item.id).await;
+    let other = create_item(&daemon, "another", "low").await;
+    let other_task = linked_task(&daemon, &other.id).await;
+
+    settle(&daemon, &task_id, 77).await;
+    wait_item_done(&daemon, &item.id).await;
+    settle(&daemon, &task_id, 77).await;
+    settle(&daemon, &other_task, 78).await;
+    wait_item_done(&daemon, &other.id).await;
+
+    let closed = item_snapshot(&daemon, &item.id).await;
+    assert_eq!(closed.status, "done");
+    assert_eq!(closed.body.matches("Closed: merged in #77").count(), 1);
+    daemon.shutdown().await;
+}

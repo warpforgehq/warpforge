@@ -20,8 +20,10 @@ send findings back, commit, open the PR, close the item.
 The data shows the loop is manual and leaves nothing behind. The local store
 holds 4 workflow runs against 68 orchestrator sub-agent tasks, and exactly one
 task that ever ran in a worktree. Only 3 tasks are linked to a backlog item.
-Items that have shipped (#78, #81, #87, #97–#101, #109) still say `todo`,
-because nothing closes an item when its work lands.
+Items that have shipped (#78, #81, #87, #97–#101, #109) used to still say
+`todo`, because nothing closed an item when its work landed. The merged
+transition now closes the linked local item for every task, not only Factory
+tasks (see the *Merge closes the linked item* amendment).
 
 What exists and what each piece of the loop is missing:
 
@@ -648,6 +650,29 @@ invisible where people look for work.
     checkout inspection still refuse.
 25. **One Factory task per backlog item at a time.** Enqueue, the dialog and
     Run again skip or refuse an item with an entry, and say so.
+26. **A merged pull request closes the linked local item, once.** The note
+    names the pull request, a repeated poll or restart changes nothing, and an
+    imported item keeps the status its tracker owns.
+
+## Amendment — Merge closes the linked item (2026-11-29)
+
+The Factory already marked its own item `done` when `PullWatch` saw the pull
+request merge. That behaviour now applies to every task: on the merged
+transition the daemon reads the task's `backlog_item_id` and closes that local
+item. It is the same `PullWatch` event and the same handler, not a second path.
+
+- **Only local items close.** An imported GitHub or Linear item keeps its
+  status; merging the PR with `Closes #N` is what the tracker reacts to, and
+  the next sync agrees.
+- **The note names the PR.** Closing appends `Closed: merged in #<number>` to
+  the item's body, after a blank line, and sets `done`.
+- **Idempotent.** An item already `done` with that note is left untouched, so
+  the 180 s re-poll and a restart that re-reads the merged PR neither re-close
+  nor duplicate the note. A `done` item without the note gets it once.
+- **A closed-without-merge PR** still only returns a Factory item to `todo`;
+  it does not close anything.
+- **Factory behaviour is unchanged** except that the close now goes through
+  the shared path and writes the note.
 
 ## Phased plan
 
