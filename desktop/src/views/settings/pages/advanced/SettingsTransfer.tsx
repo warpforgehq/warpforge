@@ -50,18 +50,24 @@ export function SettingsTransfer() {
         description="Save your preferences, agents, projects, spaces, automations and Smiths to one file."
         hint="Sign-ins, tokens and account credentials are never included; sign in again on the new Mac."
         control={
-          <>
-            <span className="text-[0.75rem] text-muted-foreground">Include memory</span>
-            <Toggle
-              id="settings-export-memory"
-              label="Include memory"
-              checked={includeMemory}
-              onChange={setIncludeMemory}
-            />
-            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={runExport}>
-              Export…
-            </Button>
-          </>
+          <div className="flex flex-col items-end gap-1.5">
+            <div className="flex items-center gap-2">
+              <span className="text-[0.75rem] text-muted-foreground">Include memory</span>
+              <Toggle
+                id="settings-export-memory"
+                label="Include memory"
+                checked={includeMemory}
+                onChange={setIncludeMemory}
+              />
+              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={runExport}>
+                Export…
+              </Button>
+            </div>
+            <p className="max-w-[40ch] text-right text-[0.6875rem] text-muted-foreground">
+              Prompts, Smith instructions and memory are saved as written — check them for anything
+              private before sharing the file.
+            </p>
+          </div>
         }
       />
       <SettingsRow

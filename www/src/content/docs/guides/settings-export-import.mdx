@@ -15,7 +15,7 @@ Warpforge can save your whole setup to one file and load it on another Mac. Open
 | Theme, text size, window glass and panel widths | Sign-ins, tokens and account credentials |
 | Notification, confirmation and picker preferences | Tasks, their conversations and worktrees |
 | Voice settings (except the microphone, which differs per Mac) | Backlog items and pull requests |
-| Project sections, rail pins and tabs | Caches, recent searches and open panels |
+| Project sections and rail pins (except pinned tasks) | Caches, recent searches, open panels and tabs |
 | Agents and the models you chose for them | |
 | Projects and their folders | |
 | Spaces | |
@@ -26,6 +26,8 @@ Warpforge can save your whole setup to one file and load it on another Mac. Open
 Credentials never go into the file. After importing, sign in to your agents again from **Settings → Agents & accounts**. A Smith that used a specific account uses the agent's active account until you pick one again.
 
 Memory can hold anything your agents wrote down, so it is off by default. Turn it on only when you want the new Mac to remember what this one learned.
+
+Prompts, Smith instructions and memory are saved as written — check them for anything private before sharing the file.
 
 ## Export
 
@@ -44,4 +46,4 @@ If a step fails, for example because a project already belongs to another space,
 
 ## Importing again
 
-Import is safe to repeat. Projects, spaces, Smiths and automations are matched by name, pins and tabs by what they point at, and memory by its text, so nothing is added twice. A project that is already registered keeps this Mac's folder. A space that already exists gains only the members it is missing. An agent, automation or Smith that already exists is replaced by the file's version, and your preferences take the file's values.
+Import is safe to repeat. Projects, spaces, Smiths and automations are matched by name, pins by what they point at, and memory by its text, so nothing is added twice. A project that is already registered keeps this Mac's folder. A space that already exists gains only the members it is missing. An agent that already exists keeps this Mac's launch command and takes the file's name, models and on/off state. An automation or Smith that already exists is replaced by the file's version, and your preferences take the file's values.

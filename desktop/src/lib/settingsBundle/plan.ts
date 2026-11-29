@@ -12,7 +12,6 @@ import {
   acceptedFields,
   type DesktopPrefs,
   mergePins,
-  mergeTabs,
   PANEL_PREFERENCE_KEYS,
   UI_PREFERENCE_KEYS,
   VOICE_PREFERENCE_KEYS,
@@ -194,9 +193,8 @@ function planSpaces(
 }
 
 function planDaemonSections(bundle: SettingsBundle, local: LocalState, plan: ImportPlan) {
-  const agentFields = (
-    agent: Pick<AgentConfig, "displayName" | "acpCommand" | "enabled" | "lastModel">,
-  ) => canonical([agent.displayName, agent.acpCommand, agent.enabled, agent.lastModel ?? null]);
+  const agentFields = (agent: Pick<AgentConfig, "displayName" | "enabled" | "lastModel">) =>
+    canonical([agent.displayName, agent.enabled, agent.lastModel ?? null]);
   for (const agent of bundle.agents) {
     const existing = local.agents.find((entry) => entry.id === agent.id);
     const action = !existing
@@ -325,17 +323,6 @@ function planPreferences(bundle: SettingsBundle, local: LocalState, plan: Import
     label: "Rail pins",
     action: pins ? "merge" : "unchanged",
     detail: pins ? `${pins} new` : undefined,
-  });
-  const localTabs = {
-    open: local.desktop.tabs?.open ?? [],
-    pinned: local.desktop.tabs?.pinned ?? [],
-  };
-  const tabs = mergeTabs(localTabs, bundle.desktop.tabs).open.length - localTabs.open.length;
-  plan.items.push({
-    section: "preferences",
-    label: "Tabs",
-    action: tabs ? "merge" : "unchanged",
-    detail: tabs ? `${tabs} new` : undefined,
   });
 }
 

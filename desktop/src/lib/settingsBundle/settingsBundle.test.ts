@@ -187,8 +187,8 @@ function sourceMachine(): SettingsBundle {
         { kind: "project", id: "api" },
         { kind: "space", id: "space-old" },
         { kind: "smith", id: "smith-old" },
+        { kind: "task", id: "task-1" },
       ],
-      tabs: { open: ["task-1"], pinned: [] },
     },
     agents: [
       {
@@ -261,6 +261,46 @@ describe("settings bundle", () => {
     });
     expect(keys.filter(isSecretKey)).toEqual([]);
     expect(bundle.agents[0].acpCommand).toBe("claude-agent-acp");
+  });
+
+  it("leaves task pins and tabs out of the bundle", () => {
+    const bundle = sourceMachine();
+    expect(bundle.desktop.pins?.map((pin) => pin.kind)).toEqual(["project", "space", "smith"]);
+    expect(bundle.desktop).not.toHaveProperty("tabs");
+  });
+
+  it("ignores task pins and tabs from an older bundle", () => {
+    const older = sourceMachine();
+    const raw = JSON.stringify({
+      ...older,
+      desktop: {
+        ...older.desktop,
+        pins: [{ kind: "task", id: "task-9" }],
+        tabs: { open: ["task-9"], pinned: [] },
+      },
+    });
+    const bundle = parseBundle(raw);
+    expect(bundle.desktop).not.toHaveProperty("tabs");
+    const noop = { project: () => null, space: () => null, smith: () => null };
+    applyDesktopPrefs(bundle.desktop, noop);
+    expect(usePins.getState().pins).toEqual([]);
+  });
+
+  it("keeps the command of an agent that already exists here", async () => {
+    const bundle = sourceMachine();
+    const target = new FakeDaemon();
+    const command = "ANTHROPIC_API_KEY=local-key /opt/bin/claude-agent-acp";
+    target.agents = [
+      { id: "claude", displayName: "Claude", acpCommand: command, enabled: false, models: [] },
+    ];
+    const plan = planImport(bundle, target.local(), everywhere);
+    await applyImport(bundle, plan, target.local(), target);
+    expect(target.agents).toHaveLength(1);
+    expect(target.agents[0]).toMatchObject({
+      acpCommand: command,
+      enabled: true,
+      lastModel: "opus",
+    });
   });
 
   it("round-trips into a clean machine", async () => {

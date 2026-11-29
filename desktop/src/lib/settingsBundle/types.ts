@@ -112,7 +112,6 @@ export function parseBundle(text: string): SettingsBundle {
       voice: section("voice"),
       panels: section("panels"),
       pins: Array.isArray(desktop.pins) ? (desktop.pins as DesktopPrefs["pins"]) : undefined,
-      tabs: section("tabs") as DesktopPrefs["tabs"],
     },
     agents: list<BundleAgent>("agents").filter((agent) => typeof agent?.id === "string"),
     projects: list<BundleProject>("projects").filter(

@@ -42,9 +42,10 @@ the file through a file input.
 
 **Desktop preferences are an allowlist** (`lib/settingsBundle/desktopPrefs.ts`):
 appearance, zoom, notifications, confirmations, pickers, project sections,
-panel sizes, voice (not the input device), pins and tabs. Navigation state,
-filters, selections, caches and ids from one machine (the New Task Smith) stay
-out. A value is applied only when its type matches what the store holds now;
+panel sizes, voice (not the input device) and pins other than task pins.
+Navigation state, filters, selections, caches, tabs, task pins and ids from one
+machine (the New Task Smith) stay out: tasks are not exported, so a task id
+from another machine points at nothing. A value is applied only when its type matches what the store holds now;
 clamped values go back through the store's setters. The app reloads after an
 import.
 
@@ -56,13 +57,18 @@ import.
   project) and its memory with it, and drops out of spaces and pins.
 - *Spaces* by name, case-insensitive. An existing space only gains members it
   lacks; loose folders that don't exist here are dropped.
-- *Agents* by id; *automations* by project and name; *Smiths* by name. An
-  existing entry is replaced by the bundle's version, and left alone when it
-  is already equal.
+- *Agents* by id. An existing agent keeps this machine's `acpCommand` and
+  takes only `displayName`, `enabled`, `models` (when non-empty) and
+  `lastModel` from the bundle: the exported command has lost its inline env
+  and may name a path that exists only on the source machine. A missing agent
+  is added with the bundle's command.
+- *Automations* by project and name; *Smiths* by name. An existing entry is
+  replaced by the bundle's version, and left alone when it is already equal.
 - *Memory* by scope and text; only new entries are stored. Smith journals are
   never exported.
-- *Pins and tabs* are a union keyed by what they point at. Space and Smith pins
-  are re-pointed at this machine's ids; pins to skipped items are dropped.
+- *Pins* are a union keyed by what they point at. Space and Smith pins are
+  re-pointed at this machine's ids; pins to skipped items are dropped. Task
+  pins and tabs are never exported, and are ignored in older bundles.
 - *Preferences* take the bundle's values.
 
 ## Invariants
