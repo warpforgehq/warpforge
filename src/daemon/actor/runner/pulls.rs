@@ -58,41 +58,51 @@ impl Daemon {
     }
 
     pub(super) async fn runner_pull_settled(&mut self, task_id: &str, pull: wire::TaskPullRequest) {
-        let Some(entry) = self.runner.entries.get(task_id).cloned() else {
-            return;
-        };
-        if entry.state != wire::RunnerEntryState::Delivered {
-            return;
-        }
-        let project = entry.project.clone();
         let merged = pull.state == wire::TaskPullState::Merged;
-        let run = entry
-            .run_id
-            .as_ref()
-            .and_then(|id| self.runner.runs.get(id).cloned());
-        if let Some(mut run) = run {
-            let now = now_secs();
-            if merged {
-                run.outcome = wire::ItemRunOutcome::Merged;
-                run.merged_at = Some(now);
-            } else {
-                run.outcome = wire::ItemRunOutcome::Rejected;
-                run.closed_at = Some(now);
-                run.detail = Some("the pull request was closed without merging".to_string());
+        let entry = self.runner.entries.get(task_id).cloned();
+        if let Some(entry) = entry.clone() {
+            if entry.state == wire::RunnerEntryState::Delivered {
+                let project = entry.project.clone();
+                let run = entry
+                    .run_id
+                    .as_ref()
+                    .and_then(|id| self.runner.runs.get(id).cloned());
+                if let Some(mut run) = run {
+                    let now = now_secs();
+                    if merged {
+                        run.outcome = wire::ItemRunOutcome::Merged;
+                        run.merged_at = Some(now);
+                    } else {
+                        run.outcome = wire::ItemRunOutcome::Rejected;
+                        run.closed_at = Some(now);
+                        run.detail =
+                            Some("the pull request was closed without merging".to_string());
+                    }
+                    run.pr_url.get_or_insert(pull.url.clone());
+                    run.pr_number.get_or_insert(pull.number);
+                    self.runner_put_run(run, false);
+                }
+                if merged {
+                    self.runner_drop_entry(task_id);
+                } else {
+                    self.runner_end_entry(task_id);
+                }
+                self.runner_emit(&project);
+                self.runner_dispatch(&project).await;
             }
-            run.pr_url.get_or_insert(pull.url.clone());
-            run.pr_number.get_or_insert(pull.number);
-            self.runner_put_run(run, false);
         }
-        if merged {
-            self.runner_drop_entry(task_id);
-            if let Some(item_id) = entry.item_id.as_deref() {
-                self.runner_write_item(&project, item_id, "done", None);
-            }
-        } else {
-            self.runner_end_entry(task_id);
+        if !merged {
+            return;
         }
-        self.runner_emit(&project);
-        self.runner_dispatch(&project).await;
+        let task = self.tasks.get(task_id);
+        let project = task
+            .map(|task| task.project.clone())
+            .or_else(|| entry.as_ref().map(|entry| entry.project.clone()));
+        let item_id = task
+            .and_then(|task| task.backlog_item_id.clone())
+            .or_else(|| entry.and_then(|entry| entry.item_id));
+        if let (Some(project), Some(item_id)) = (project, item_id) {
+            self.runner_close_item_for_merge(&project, &item_id, pull.number);
+        }
     }
 }
