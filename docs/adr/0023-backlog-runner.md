@@ -666,9 +666,9 @@ item. It is the same `PullWatch` event and the same handler, not a second path.
   the next sync agrees.
 - **The note names the PR.** Closing appends `Closed: merged in #<number>` to
   the item's body, after a blank line, and sets `done`.
-- **Idempotent.** An item already `done` with that note is left untouched, so
-  the 180 s re-poll and a restart that re-reads the merged PR neither re-close
-  nor duplicate the note. A `done` item without the note gets it once.
+- **Idempotent.** An item that already carries the note is left untouched
+  whatever its status, so a re-poll or restart neither re-closes a reopened
+  item nor duplicates the note.
 - **A closed-without-merge PR** still only returns a Factory item to `todo`;
   it does not close anything.
 - **Factory behaviour is unchanged** except that the close now goes through

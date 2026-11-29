@@ -377,6 +377,22 @@ async fn wait_item_done(daemon: &DaemonHandle, id: &str) -> wire::BacklogItem {
     .expect("the item is marked done")
 }
 
+async fn reopen(daemon: &DaemonHandle, id: &str) {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    daemon
+        .send(Command::BacklogUpdate {
+            patch: crate::daemon::backlog::ItemPatch {
+                item_id: id.to_string(),
+                project: "demo".into(),
+                status: Some("todo".into()),
+                ..Default::default()
+            },
+            reply: tx,
+        })
+        .await;
+    rx.await.unwrap().expect("item reopened");
+}
+
 async fn settle(daemon: &DaemonHandle, task_id: &str, number: u64) {
     daemon
         .event_tx
@@ -453,5 +469,34 @@ async fn closing_a_merged_item_is_idempotent() {
     let closed = item_snapshot(&daemon, &item.id).await;
     assert_eq!(closed.status, "done");
     assert_eq!(closed.body.matches("Closed: merged in #77").count(), 1);
+    daemon.shutdown().await;
+}
+
+/// Reopening a closed item sticks: the note is still there, so a later
+/// merged transition for the same pull request leaves the item as the user
+/// set it.
+#[tokio::test]
+async fn a_reopened_item_stays_open() {
+    let repo = factory_repo("name: placeholder\n").await;
+    let daemon = Daemon::spawn(
+        repo.projects.clone(),
+        Store::open_at(std::path::Path::new(":memory:")).ok(),
+    );
+    let item = create_item(&daemon, "ship it", "high").await;
+    let task_id = linked_task(&daemon, &item.id).await;
+
+    settle(&daemon, &task_id, 77).await;
+    wait_item_done(&daemon, &item.id).await;
+    reopen(&daemon, &item.id).await;
+
+    let barrier = create_item(&daemon, "another", "low").await;
+    let barrier_task = linked_task(&daemon, &barrier.id).await;
+    settle(&daemon, &task_id, 77).await;
+    settle(&daemon, &barrier_task, 78).await;
+    wait_item_done(&daemon, &barrier.id).await;
+
+    let reopened = item_snapshot(&daemon, &item.id).await;
+    assert_eq!(reopened.status, "todo");
+    assert_eq!(reopened.body.matches("Closed: merged in #77").count(), 1);
     daemon.shutdown().await;
 }
