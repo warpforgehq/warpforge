@@ -159,8 +159,9 @@ export function TaskTabs({
     >
       {tabs.map((task, index) => {
         const isPinned = pinned.includes(task.id);
-        const left = open.slice(0, index).filter((id) => !pinned.includes(id));
-        const right = open.slice(index + 1).filter((id) => !pinned.includes(id));
+        const at = open.indexOf(task.id);
+        const left = open.slice(0, at).filter((id) => !pinned.includes(id));
+        const right = open.slice(at + 1).filter((id) => !pinned.includes(id));
         const others = open.filter((id) => id !== task.id && !pinned.includes(id));
         const all = open.filter((id) => !pinned.includes(id));
         return (

@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { FolderOpen, GitBranch, PanelLeft, Pencil, Pin, PinOff, X } from "lucide-react";
 import { useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { toast } from "sonner";
@@ -16,10 +17,12 @@ import {
 } from "@/components/ui/context-menu";
 import { daemon } from "@/daemon";
 import { copyText } from "@/lib/clipboard";
+import { isDesktopShell } from "@/lib/dictation";
 import { taskLabel } from "@/lib/taskLabel";
 import { MAX_TITLE_LENGTH } from "@/lib/taskTitle";
 import { cn } from "@/lib/utils";
-import type { TaskInfo } from "@/protocol";
+import type { GitBranchList, TaskInfo } from "@/protocol";
+import { daemonQuery } from "@/query";
 import { usePins } from "@/store/pins";
 import { useUi } from "@/store/ui";
 
@@ -76,8 +79,13 @@ export function TaskTab({
   const meta = SIDEBAR_STATE_META[state];
   const quiet = state === "idle" || state === "settled" || state === "snoozed";
   const [editing, setEditing] = useState(false);
-  const [branch, setBranch] = useState<string | null>(null);
-  const branchLoaded = useRef(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const renameRequested = useRef(false);
+  const branch = useQuery({
+    enabled: menuOpen && isDesktopShell() && !!task.project,
+    queryFn: daemonQuery<GitBranchList>("git.branches", { task_id: task.id }),
+    queryKey: ["branches", task.id],
+  }).data?.current;
   const railPinned = usePins((s) => s.has({ kind: "task", id: task.id }));
   const toggleRailPin = usePins((s) => s.toggle);
   const items = useTaskMenuItems(task, {
@@ -96,17 +104,6 @@ export function TaskTab({
     }
   };
 
-  const loadBranch = () => {
-    if (!task.worktree || branchLoaded.current) return;
-    branchLoaded.current = true;
-    void daemon
-      .request("git.branches", { task_id: task.id })
-      .then((result) => {
-        setBranch((result as { current?: string | null }).current ?? null);
-      })
-      .catch(() => setBranch(null));
-  };
-
   const revealWorktree = async () => {
     if (!task.worktree || !("__TAURI_INTERNALS__" in window)) return;
     const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
@@ -123,11 +120,7 @@ export function TaskTab({
 
   return (
     <>
-      <ContextMenu
-        onOpenChange={(open) => {
-          if (open) loadBranch();
-        }}
-      >
+      <ContextMenu onOpenChange={setMenuOpen}>
         <ContextMenuTrigger asChild>
           <div
             role="tab"
@@ -171,7 +164,10 @@ export function TaskTab({
             <TaskAgentMark task={task} className="size-3.5 shrink-0" />
             {editing ? (
               <input
-                ref={(input) => input?.select()}
+                ref={(input) => {
+                  input?.focus();
+                  input?.select();
+                }}
                 aria-label="Task title"
                 defaultValue={label}
                 maxLength={MAX_TITLE_LENGTH}
@@ -227,7 +223,16 @@ export function TaskTab({
           </div>
         </ContextMenuTrigger>
         <ContextMenuPortal>
-          <ContextMenuContent className="w-56">
+          <ContextMenuContent
+            className="w-56"
+            onCloseAutoFocus={(event) => {
+              if (renameRequested.current) {
+                event.preventDefault();
+                renameRequested.current = false;
+                setEditing(true);
+              }
+            }}
+          >
             <ContextMenuItem onSelect={onClose}>
               Close
               <ContextMenuShortcut>⌘W</ContextMenuShortcut>
@@ -257,7 +262,12 @@ export function TaskTab({
               {items.railPin.label}
             </ContextMenuItem>
             <ContextMenuSeparator />
-            <ContextMenuItem onSelect={() => setEditing(true)}>
+            <ContextMenuItem
+              onSelect={() => {
+                renameRequested.current = true;
+                setEditing(true);
+              }}
+            >
               <Pencil />
               Rename
             </ContextMenuItem>

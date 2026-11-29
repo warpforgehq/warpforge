@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,6 +28,8 @@ const snapshot = {
   tasks: [task("a", "Alpha"), task("b", "Beta"), task("c", "Gamma")],
 } as unknown as Snapshot;
 
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
 function renderBar(
   openTaskId: string | null,
   handlers = {
@@ -36,12 +39,14 @@ function renderBar(
   board: Snapshot = snapshot,
 ) {
   const view = render(
-    <TaskTabs
-      snapshot={board}
-      openTaskId={openTaskId}
-      onOpenTask={handlers.open}
-      onCloseActive={handlers.closeActive}
-    />,
+    <QueryClientProvider client={queryClient}>
+      <TaskTabs
+        snapshot={board}
+        openTaskId={openTaskId}
+        onOpenTask={handlers.open}
+        onCloseActive={handlers.closeActive}
+      />
+    </QueryClientProvider>,
   );
   return { ...view, handlers };
 }
@@ -93,6 +98,20 @@ describe("title bar tabs", () => {
     renderBar("a");
     fireEvent.doubleClick(screen.getByRole("tab", { name: /Alpha/ }));
     const input = screen.getByRole("textbox", { name: "Task title" });
+    fireEvent.change(input, { target: { value: "Renamed" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.blur(input);
+    expect(setTitle).toHaveBeenCalledWith("a", "Renamed");
+  });
+
+  it("keeps the inline rename focused after the context menu closes", async () => {
+    const setTitle = vi.spyOn(daemon, "setTaskTitle").mockResolvedValue(undefined as never);
+    useTabs.setState({ open: ["a"] });
+    renderBar("a");
+    openTabMenu(/Alpha/);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+    const input = await screen.findByRole("textbox", { name: "Task title" });
+    expect(input).toHaveFocus();
     fireEvent.change(input, { target: { value: "Renamed" } });
     fireEvent.keyDown(input, { key: "Enter" });
     fireEvent.blur(input);
