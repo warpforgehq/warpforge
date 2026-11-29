@@ -97,6 +97,8 @@ const index = {
   ],
   memory: [["embedding-mode", "Embedding mode", "memory search keywords fts hybrid fastembed"]],
   advanced: [
+    ["settings-export", "Export settings", "backup move new mac transfer bundle json memory"],
+    ["settings-import", "Import settings", "restore move new mac transfer bundle json"],
     ["backlog-storage", "Backlog storage", "sqlite yaml files"],
     ["dream-now", "Dream now", "memory dreaming compaction project dry run"],
   ],

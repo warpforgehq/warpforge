@@ -17,6 +17,7 @@ mod html_render;
 #[cfg(target_os = "macos")]
 mod macos;
 mod notifications;
+mod settings_bundle;
 mod sidecar_log;
 mod window;
 
@@ -167,7 +168,9 @@ fn main() {
             dictation::commands::dictation_download,
             dictation::commands::dictation_delete_model,
             dictation::commands::dictation_legacy_models,
-            dictation::commands::dictation_delete_legacy_models
+            dictation::commands::dictation_delete_legacy_models,
+            settings_bundle::save_settings_bundle,
+            settings_bundle::directories_exist
         ])
         .plugin(tauri_plugin_dialog::init())
         .build(tauri::generate_context!())

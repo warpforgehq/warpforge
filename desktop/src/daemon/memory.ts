@@ -12,6 +12,23 @@ export function MemoryMethods<TBase extends Constructor<CoreClient>>(Base: TBase
       return (await this.request("memory.setEmbedding", { mode })) as MemoryStats;
     }
 
+    /** A `projectId` stores into that project's scope; without one the entry is global. */
+    async storeMemory(params: {
+      content: string;
+      kind?: string;
+      tags?: string[];
+      projectId?: string;
+    }): Promise<Memory> {
+      return (await this.request("memory.store", {
+        content: params.content,
+        scope: params.projectId ? null : "global",
+        kind: params.kind ?? null,
+        tags: params.tags ?? null,
+        project_id: params.projectId ?? null,
+        created_by: null,
+      })) as Memory;
+    }
+
     async memoryDream(dryRun: boolean, projectId?: string | null): Promise<unknown> {
       return this.request("memory.dream", { dry_run: dryRun, project_id: projectId ?? null });
     }

@@ -13,6 +13,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "../primitives";
+import { SettingsTransfer } from "./advanced/SettingsTransfer";
 
 export default function AdvancedPage() {
   const queryClient = useQueryClient();
@@ -32,6 +33,7 @@ export default function AdvancedPage() {
 
   return (
     <SettingsPage page="advanced">
+      <SettingsTransfer />
       <SettingsSection title="Backlog">
         <SettingsRow
           id="backlog-storage"
