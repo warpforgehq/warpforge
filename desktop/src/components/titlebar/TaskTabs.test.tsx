@@ -1,13 +1,15 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { daemon } from "@/daemon";
 import type { Snapshot, TaskInfo } from "@/protocol";
+import { usePins } from "@/store/pins";
 import { useTabs } from "@/store/tabs";
 
 import { TaskTabs } from "./TaskTabs";
 
-function task(id: string, title: string): TaskInfo {
+function task(id: string, title: string, overrides: Partial<TaskInfo> = {}): TaskInfo {
   return {
     id,
     title,
@@ -17,6 +19,7 @@ function task(id: string, title: string): TaskInfo {
     status: "waiting",
     createdAt: 0,
     updatedAt: 0,
+    ...overrides,
   } as unknown as TaskInfo;
 }
 
@@ -30,10 +33,11 @@ function renderBar(
     open: vi.fn<(id: string) => void>(),
     closeActive: vi.fn<(id: string | null) => void>(),
   },
+  board: Snapshot = snapshot,
 ) {
   const view = render(
     <TaskTabs
-      snapshot={snapshot}
+      snapshot={board}
       openTaskId={openTaskId}
       onOpenTask={handlers.open}
       onCloseActive={handlers.closeActive}
@@ -42,8 +46,13 @@ function renderBar(
   return { ...view, handlers };
 }
 
+function openTabMenu(name: RegExp) {
+  fireEvent.contextMenu(screen.getByRole("tab", { name }), { clientX: 10, clientY: 10 });
+}
+
 beforeEach(() => {
-  useTabs.setState({ open: [], closed: [] });
+  useTabs.setState({ open: [], closed: [], pinned: [] });
+  usePins.setState({ pins: [] });
 });
 
 describe("title bar tabs", () => {
@@ -94,5 +103,97 @@ describe("title bar tabs", () => {
     useTabs.setState({ open: ["a", "gone"] });
     renderBar(null);
     expect(useTabs.getState().open).toEqual(["a"]);
+  });
+
+  it("closes other tabs", async () => {
+    useTabs.setState({ open: ["a", "b", "c"] });
+    renderBar("b");
+    openTabMenu(/Beta/);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Close other tabs" }));
+    expect(useTabs.getState().open).toEqual(["b"]);
+    expect(useTabs.getState().closed).toEqual(["a", "c"]);
+  });
+
+  it("closes tabs to the left", async () => {
+    useTabs.setState({ open: ["a", "b", "c"] });
+    renderBar("c");
+    openTabMenu(/Gamma/);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Close tabs to the left" }));
+    expect(useTabs.getState().open).toEqual(["c"]);
+  });
+
+  it("closes tabs to the right", async () => {
+    useTabs.setState({ open: ["a", "b", "c"] });
+    renderBar("a");
+    openTabMenu(/Alpha/);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Close tabs to the right" }));
+    expect(useTabs.getState().open).toEqual(["a"]);
+  });
+
+  it("closes all tabs and leaves the last one's task", async () => {
+    useTabs.setState({ open: ["a", "b", "c"] });
+    const { handlers } = renderBar("b");
+    openTabMenu(/Beta/);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Close all" }));
+    expect(useTabs.getState().open).toEqual([]);
+    expect(handlers.closeActive).toHaveBeenCalledWith(null);
+  });
+
+  it("closes finished tabs and keeps the working one", async () => {
+    const board = {
+      tasks: [
+        task("a", "Alpha"),
+        task("b", "Beta", { status: "running" }),
+        task("c", "Gamma", { settledOverride: true }),
+      ],
+    } as unknown as Snapshot;
+    useTabs.setState({ open: ["a", "b", "c"] });
+    renderBar("b", undefined, board);
+    openTabMenu(/Beta/);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Close finished" }));
+    expect(useTabs.getState().open).toEqual(["b"]);
+    expect(useTabs.getState().closed).toEqual(["a", "c"]);
+  });
+
+  it("keeps pinned tabs through bulk closes", async () => {
+    useTabs.setState({ open: ["a", "b", "c"], pinned: ["a"] });
+    renderBar("b");
+    openTabMenu(/Beta/);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Close other tabs" }));
+    expect(useTabs.getState().open).toEqual(["a", "b"]);
+    openTabMenu(/Beta/);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Close all" }));
+    expect(useTabs.getState().open).toEqual(["a"]);
+  });
+
+  it("pins a tab from its menu and renders it compact", async () => {
+    useTabs.setState({ open: ["a", "b"] });
+    renderBar("b");
+    openTabMenu(/Beta/);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Pin tab" }));
+    expect(useTabs.getState().pinned).toEqual(["b"]);
+    expect(useTabs.getState().open).toEqual(["b", "a"]);
+    expect(screen.getByRole("tab", { selected: true })).not.toHaveTextContent("Beta");
+  });
+
+  it("reopens a bulk-closed tab with ⌘⇧T", async () => {
+    useTabs.setState({ open: ["a", "b", "c"] });
+    const { handlers } = renderBar("b");
+    openTabMenu(/Beta/);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Close other tabs" }));
+    fireEvent.keyDown(window, { key: "t", metaKey: true, shiftKey: true });
+    expect(useTabs.getState().open).toEqual(["b", "a"]);
+    expect(handlers.open).toHaveBeenCalledWith("a");
+  });
+
+  it("hides branch and worktree items when the task has neither", async () => {
+    useTabs.setState({ open: ["a"] });
+    renderBar("a");
+    openTabMenu(/Alpha/);
+    expect(await screen.findByRole("menuitem", { name: "Reveal in sidebar" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Copy branch name" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", { name: "Open worktree in Finder" }),
+    ).not.toBeInTheDocument();
   });
 });

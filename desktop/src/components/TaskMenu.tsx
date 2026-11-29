@@ -1,14 +1,6 @@
-import {
-  Archive,
-  MoreHorizontal,
-  MoreVertical,
-  Pin,
-  PinOff,
-  Trash2,
-  WandSparkles,
-} from "lucide-react";
+import { MoreHorizontal, MoreVertical } from "lucide-react";
 
-import { useTaskActions } from "@/components/TaskActionDialogs";
+import { useTaskMenuItems } from "@/components/taskMenuItems";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -17,7 +9,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { regenerateTaskTitle } from "@/lib/taskTitle";
 
 import type { TaskInfo } from "../protocol";
 
@@ -35,7 +26,11 @@ export function TaskMenu({
   /** Where the menu opens; below its trigger by default. */
   side?: "left" | "bottom";
 }) {
-  const actions = useTaskActions(task, onClose);
+  const items = useTaskMenuItems(task, {
+    onComplete: onClose,
+    pinned,
+    onToggleRailPin: onTogglePin,
+  });
   return (
     <>
       <DropdownMenu>
@@ -57,31 +52,31 @@ export function TaskMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent side={side} align="end" className="w-48">
-          <DropdownMenuItem onSelect={() => void regenerateTaskTitle(task)}>
-            <WandSparkles />
-            Regenerate title
+          <DropdownMenuItem onSelect={items.regenerate.onSelect}>
+            {items.regenerate.icon}
+            {items.regenerate.label}
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onTogglePin}>
-            {pinned ? <PinOff /> : <Pin />}
-            {pinned ? "Unpin from rail" : "Pin to rail"}
+          <DropdownMenuItem onSelect={items.railPin.onSelect}>
+            {items.railPin.icon}
+            {items.railPin.label}
           </DropdownMenuItem>
-          <DropdownMenuItem disabled={actions.busy} onSelect={actions.archiveTask}>
-            <Archive />
-            Archive task
+          <DropdownMenuItem disabled={items.archive.disabled} onSelect={items.archive.onSelect}>
+            {items.archive.icon}
+            {items.archive.label}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             className="text-destructive focus:text-destructive"
-            disabled={actions.busy}
-            onSelect={actions.deleteTask}
+            disabled={items.delete.disabled}
+            onSelect={items.delete.onSelect}
           >
-            <Trash2 />
-            Delete task
+            {items.delete.icon}
+            {items.delete.label}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {actions.dialogs}
+      {items.dialogs}
     </>
   );
 }
