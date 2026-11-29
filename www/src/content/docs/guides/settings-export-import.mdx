@@ -1,0 +1,47 @@
+---
+title: Move your setup to a new Mac
+description: Export your Warpforge settings to one file and import them on another Mac, with a preview of every change first.
+sidebar:
+  order: 15
+  label: Export and import settings
+---
+
+Warpforge can save your whole setup to one file and load it on another Mac. Open **Settings → Advanced → Export / Import**.
+
+## What the file contains
+
+| Included | Not included |
+| --- | --- |
+| Theme, text size, window glass and panel widths | Sign-ins, tokens and account credentials |
+| Notification, confirmation and picker preferences | Tasks, their conversations and worktrees |
+| Voice settings (except the microphone, which differs per Mac) | Backlog items and pull requests |
+| Project sections, rail pins and tabs | Caches, recent searches and open panels |
+| Agents and the models you chose for them | |
+| Projects and their folders | |
+| Spaces | |
+| Automations | |
+| Smiths, with their soul and charter | |
+| Memory, only if you turn on **Include memory** | |
+
+Credentials never go into the file. After importing, sign in to your agents again from **Settings → Agents & accounts**. A Smith that used a specific account uses the agent's active account until you pick one again.
+
+Memory can hold anything your agents wrote down, so it is off by default. Turn it on only when you want the new Mac to remember what this one learned.
+
+## Export
+
+1. Choose whether to **Include memory**.
+2. Click **Export…** and pick where to save. The file is named `warpforge-settings-<date>.json`.
+
+## Import
+
+1. On the new Mac, open **Settings → Advanced** and click **Import…**.
+2. Pick the exported file. Warpforge checks that it is a settings export it can read; a file from a newer version of Warpforge asks you to update first.
+3. Review the preview. Each item says whether it will be **added**, **replaced**, **merged** into what you already have, left unchanged, or skipped.
+4. Under **Folders not on this Mac**, each project whose folder doesn't exist here is listed. Click **Choose folder…** to point it at where the repository lives now, or leave it skipped. Automations, Smiths and memory that belong to a skipped project are skipped with it.
+5. Click **Import and reload**. Warpforge writes everything and reloads so every view starts from the imported settings.
+
+If a step fails, for example because a project already belongs to another space, the rest still imports and Warpforge lists what didn't.
+
+## Importing again
+
+Import is safe to repeat. Projects, spaces, Smiths and automations are matched by name, pins and tabs by what they point at, and memory by its text, so nothing is added twice. A project that is already registered keeps this Mac's folder. A space that already exists gains only the members it is missing. An agent, automation or Smith that already exists is replaced by the file's version, and your preferences take the file's values.

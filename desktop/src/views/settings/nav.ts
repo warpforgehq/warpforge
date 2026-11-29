@@ -91,7 +91,7 @@ export const SETTINGS_GROUPS: { label: string; pages: SectionLink[] }[] = [
       {
         id: "advanced",
         label: "Advanced",
-        description: "Storage and maintenance for power users.",
+        description: "Move your setup to another Mac, storage and maintenance.",
         icon: Wrench,
       },
     ],
