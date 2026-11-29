@@ -26,9 +26,13 @@ export function TaskTabs({
   onCloseActive: (next: string | null) => void;
 }) {
   const open = useTabs((s) => s.open);
+  const pinned = useTabs((s) => s.pinned);
   const ensure = useTabs((s) => s.ensure);
   const close = useTabs((s) => s.close);
+  const closeMany = useTabs((s) => s.closeMany);
   const move = useTabs((s) => s.move);
+  const pin = useTabs((s) => s.pin);
+  const unpin = useTabs((s) => s.unpin);
   const prune = useTabs((s) => s.prune);
   const reopen = useTabs((s) => s.reopen);
 
@@ -51,6 +55,31 @@ export function TaskTabs({
   const closeTab = (id: string) => {
     const next = close(id);
     if (id === openTaskId) onCloseActive(next);
+  };
+
+  const closeIds = (ids: string[]) => {
+    if (ids.length === 0) return;
+    const before = useTabs.getState().open;
+    const closes = new Set(ids);
+    closeMany(ids);
+    if (!openTaskId || !closes.has(openTaskId)) return;
+    const at = before.indexOf(openTaskId);
+    let next: string | null = null;
+    for (let i = at + 1; i < before.length; i += 1) {
+      if (!closes.has(before[i])) {
+        next = before[i];
+        break;
+      }
+    }
+    if (!next) {
+      for (let i = at - 1; i >= 0; i -= 1) {
+        if (!closes.has(before[i])) {
+          next = before[i];
+          break;
+        }
+      }
+    }
+    onCloseActive(next);
   };
 
   useEffect(() => {
@@ -107,6 +136,12 @@ export function TaskTabs({
     return task ? [task] : [];
   });
   const nowSec = Math.floor(Date.now() / 1000);
+  const finished = open.filter((id) => {
+    const task = byId.get(id);
+    if (!task || pinned.includes(id)) return false;
+    const state = resolveTaskState(task, { attention: false, nowSec });
+    return state === "idle" || state === "settled";
+  });
 
   return (
     <div
@@ -122,17 +157,38 @@ export function TaskTabs({
       style={fadeMask(edges)}
       className="flex min-w-0 flex-1 items-center gap-1 self-stretch overflow-x-auto [scrollbar-width:none]"
     >
-      {tabs.map((task, index) => (
-        <TaskTab
-          key={task.id}
-          task={task}
-          state={resolveTaskState(task, { attention: false, nowSec })}
-          active={task.id === openTaskId}
-          onSelect={() => onOpenTask(task.id)}
-          onClose={() => closeTab(task.id)}
-          onDropTab={(dragged) => move(dragged, index)}
-        />
-      ))}
+      {tabs.map((task, index) => {
+        const isPinned = pinned.includes(task.id);
+        const left = open.slice(0, index).filter((id) => !pinned.includes(id));
+        const right = open.slice(index + 1).filter((id) => !pinned.includes(id));
+        const others = open.filter((id) => id !== task.id && !pinned.includes(id));
+        const all = open.filter((id) => !pinned.includes(id));
+        return (
+          <TaskTab
+            key={task.id}
+            task={task}
+            state={resolveTaskState(task, { attention: false, nowSec })}
+            active={task.id === openTaskId}
+            pinned={isPinned}
+            onSelect={() => onOpenTask(task.id)}
+            onClose={() => closeTab(task.id)}
+            onTogglePinned={() => (isPinned ? unpin(task.id) : pin(task.id))}
+            onDropTab={(dragged) => move(dragged, index)}
+            menu={{
+              canCloseOthers: others.length > 0,
+              canCloseLeft: left.length > 0,
+              canCloseRight: right.length > 0,
+              canCloseAll: all.length > 0,
+              canCloseFinished: finished.length > 0,
+              onCloseOthers: () => closeIds(others),
+              onCloseLeft: () => closeIds(left),
+              onCloseRight: () => closeIds(right),
+              onCloseAll: () => closeIds(all),
+              onCloseFinished: () => closeIds(finished),
+            }}
+          />
+        );
+      })}
       <span data-tauri-drag-region className="h-full min-w-6 flex-1" />
     </div>
   );

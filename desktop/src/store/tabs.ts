@@ -5,10 +5,12 @@ import { persist } from "zustand/middleware";
 const CLOSED_LIMIT = 20;
 
 export interface TabsState {
-  /** Task ids, in strip order. */
+  /** Task ids, in strip order. Pinned tabs always come first. */
   open: string[];
   /** Most recently closed first. */
   closed: string[];
+  /** Task ids whose tabs stay put through bulk closes. */
+  pinned: string[];
   /**
    * Add a tab for `id` unless it has one.
    * @param id task to show
@@ -22,11 +24,26 @@ export interface TabsState {
    */
   close: (id: string) => string | null;
   /**
-   * Move a tab to another slot.
+   * Close several tabs at once, never touching pinned ones.
+   * @param ids tabs to close, most recently closed first
+   */
+  closeMany: (ids: string[]) => void;
+  /**
+   * Move a tab to another slot without crossing the pinned boundary.
    * @param id tab to move
    * @param index destination slot in the current order
    */
   move: (id: string, index: number) => void;
+  /**
+   * Pin a tab to the left of the strip.
+   * @param id tab to pin
+   */
+  pin: (id: string) => void;
+  /**
+   * Unpin a tab back into the scrollable strip.
+   * @param id tab to unpin
+   */
+  unpin: (id: string) => void;
   /**
    * Reopen the most recently closed tab that still has a task.
    * @param exists whether a task id is still on the board
@@ -45,32 +62,70 @@ export const useTabs = create<TabsState>()(
     (set, get) => ({
       open: [],
       closed: [],
+      pinned: [],
       ensure: (id, after) => {
-        const { open } = get();
+        const { open, pinned } = get();
         if (open.includes(id)) return;
-        const at = after ? open.indexOf(after) : -1;
         const next = [...open];
-        next.splice(at < 0 ? next.length : at + 1, 0, id);
+        const pinnedCount = next.filter((tab) => pinned.includes(tab)).length;
+        const at = after ? next.indexOf(after) : -1;
+        const index = at < 0 ? next.length : at + 1;
+        next.splice(Math.max(index, pinnedCount), 0, id);
         set({ open: next });
       },
       close: (id) => {
-        const { open, closed } = get();
+        const { open, closed, pinned } = get();
         const at = open.indexOf(id);
         if (at < 0) return null;
         const next = open.filter((tab) => tab !== id);
         set({
           open: next,
           closed: [id, ...closed.filter((tab) => tab !== id)].slice(0, CLOSED_LIMIT),
+          pinned: pinned.filter((tab) => tab !== id),
         });
         return next[at] ?? next[at - 1] ?? null;
       },
+      closeMany: (ids) => {
+        const { open, closed, pinned } = get();
+        const closedIds = ids.filter((id) => open.includes(id) && !pinned.includes(id));
+        if (closedIds.length === 0) return;
+        const closes = new Set(closedIds);
+        set({
+          open: open.filter((tab) => !closes.has(tab)),
+          closed: [...closedIds, ...closed.filter((tab) => !closes.has(tab))].slice(
+            0,
+            CLOSED_LIMIT,
+          ),
+        });
+      },
       move: (id, index) => {
-        const { open } = get();
+        const { open, pinned } = get();
         const from = open.indexOf(id);
         if (from < 0) return;
-        const next = open.filter((tab) => tab !== id);
-        next.splice(Math.max(0, Math.min(index, next.length)), 0, id);
-        set({ open: next });
+        const isPinned = pinned.includes(id);
+        const pinnedCount = open.filter((tab) => pinned.includes(tab)).length;
+        const rest = open.filter((tab) => tab !== id);
+        const pinnedNow = isPinned ? pinnedCount - 1 : pinnedCount;
+        const low = isPinned ? 0 : pinnedNow;
+        const high = isPinned ? pinnedNow : rest.length;
+        rest.splice(Math.max(low, Math.min(index, high)), 0, id);
+        set({ open: rest });
+      },
+      pin: (id) => {
+        const { open, pinned } = get();
+        if (!open.includes(id) || pinned.includes(id)) return;
+        const pinnedCount = open.filter((tab) => pinned.includes(tab)).length;
+        const rest = open.filter((tab) => tab !== id);
+        rest.splice(pinnedCount, 0, id);
+        set({ open: rest, pinned: [...pinned, id] });
+      },
+      unpin: (id) => {
+        const { open, pinned } = get();
+        if (!pinned.includes(id)) return;
+        const pinnedCount = open.filter((tab) => pinned.includes(tab)).length;
+        const rest = open.filter((tab) => tab !== id);
+        rest.splice(pinnedCount - 1, 0, id);
+        set({ open: rest, pinned: pinned.filter((tab) => tab !== id) });
       },
       reopen: (exists) => {
         const { open, closed } = get();
@@ -80,14 +135,29 @@ export const useTabs = create<TabsState>()(
         return id;
       },
       prune: (exists) => {
-        const { open, closed } = get();
+        const { open, closed, pinned } = get();
         const keptOpen = open.filter(exists);
         const keptClosed = closed.filter(exists);
-        if (keptOpen.length !== open.length || keptClosed.length !== closed.length) {
-          set({ open: keptOpen, closed: keptClosed });
+        const keptPinned = pinned.filter(exists);
+        if (
+          keptOpen.length !== open.length ||
+          keptClosed.length !== closed.length ||
+          keptPinned.length !== pinned.length
+        ) {
+          set({ open: keptOpen, closed: keptClosed, pinned: keptPinned });
         }
       },
     }),
-    { name: "wf-tabs", version: 1 },
+    {
+      name: "wf-tabs",
+      version: 2,
+      migrate: (persisted, version) => {
+        const state = persisted as { open?: string[]; closed?: string[]; pinned?: string[] };
+        if (version < 2) {
+          return { open: state.open ?? [], closed: state.closed ?? [], pinned: [] };
+        }
+        return state;
+      },
+    },
   ),
 );
