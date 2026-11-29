@@ -3,6 +3,8 @@ import type { UiSlice } from "./types";
 /** An update about to be installed, kept so its notes can be shown offline after the restart. */
 export interface PendingRelease {
   version: string;
+  /** Version that was running when the update was installed. */
+  fromVersion?: string;
   notes: string;
 }
 

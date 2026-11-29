@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { updater } from "@/lib/updater";
+import { useReleaseHistory } from "@/lib/useReleaseHistory";
 import { useUi } from "@/store/ui";
 import { useWhatsNew } from "@/store/whatsNew";
 
@@ -32,13 +33,23 @@ export function WhatsNewDialog() {
     if (pendingRelease?.version !== currentVersion || lastSeenReleaseVersion === currentVersion) {
       return;
     }
-    show({ version: currentVersion, notes: pendingRelease.notes, afterUpdate: true });
+    show({
+      version: currentVersion,
+      fromVersion: pendingRelease.fromVersion ?? lastSeenReleaseVersion ?? undefined,
+      notes: pendingRelease.notes,
+      afterUpdate: true,
+    });
   }, [currentVersion, status, show]);
 
   const dismiss = () => {
     if (release?.afterUpdate) markReleaseSeen(release.version);
     close();
   };
+
+  const fromVersion = release
+    ? (release.fromVersion ?? (release.afterUpdate ? undefined : currentVersion))
+    : undefined;
+  const history = useReleaseHistory(fromVersion, release?.version ?? "", release?.notes);
 
   return (
     <Dialog open={release !== null} onOpenChange={(open) => !open && dismiss()}>
@@ -54,7 +65,7 @@ export function WhatsNewDialog() {
               </DialogDescription>
             </DialogHeader>
             <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-5">
-              <ReleaseNotes version={release.version} notes={release.notes} />
+              <ReleaseNotes version={release.version} notes={release.notes} history={history} />
             </div>
             <DialogFooter className="border-t px-6 py-4">
               <Button onClick={dismiss}>{release.afterUpdate ? "Got it" : "Close"}</Button>

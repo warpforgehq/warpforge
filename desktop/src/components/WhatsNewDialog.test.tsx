@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UpdaterState } from "@/lib/updater";
 import { useUi } from "@/store/ui";
@@ -24,11 +24,35 @@ vi.mock("@/lib/externalLinks", async (importOriginal) => ({
 
 const NOTES = "## 0.34.0\n\n### Minor Changes\n\n- abc1234: **Faster tabs.** Switch instantly.";
 
+const CHANGELOG = `## 0.34.1
+
+### Patch Changes
+
+- Fixed tab focus.
+
+## 0.34.0
+
+### Minor Changes
+
+- Faster tabs.
+
+## 0.33.0
+
+### Patch Changes
+
+- Older release.
+`;
+
 beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
   openExternalLink.mockClear();
   state = { currentVersion: "0.34.0", status: "idle" };
   useWhatsNew.setState({ release: null });
   useUi.setState({ lastSeenReleaseVersion: null, pendingRelease: null });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("WhatsNewDialog", () => {
@@ -67,6 +91,16 @@ describe("WhatsNewDialog", () => {
     useUi.setState({ pendingRelease: { version: "0.35.0", notes: NOTES } });
     render(<WhatsNewDialog />);
     expect(screen.queryByText(/What's new in/)).not.toBeInTheDocument();
+  });
+
+  it("shows every release between the running version and the target", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, text: async () => CHANGELOG }));
+    render(<WhatsNewDialog />);
+    act(() => useWhatsNew.getState().show({ version: "0.34.1", fromVersion: "0.33.0", notes: "" }));
+
+    expect(await screen.findByText("Version 0.34.0")).toBeInTheDocument();
+    expect(screen.getByText("Version 0.34.1")).toBeInTheDocument();
+    expect(screen.queryByText("Version 0.33.0")).not.toBeInTheDocument();
   });
 
   it("links to the release page when there are no notes", () => {

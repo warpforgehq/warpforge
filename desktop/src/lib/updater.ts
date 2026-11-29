@@ -162,9 +162,11 @@ export class DesktopUpdater {
         return;
       }
       handoffAccepted = true;
-      useUi
-        .getState()
-        .setPendingRelease({ version: this.update.version, notes: this.state.notes ?? "" });
+      useUi.getState().setPendingRelease({
+        version: this.update.version,
+        fromVersion: this.state.currentVersion,
+        notes: this.state.notes ?? "",
+      });
       await daemon.waitForDisconnect();
       await this.update.install();
       const { relaunch } = await import("@tauri-apps/plugin-process");

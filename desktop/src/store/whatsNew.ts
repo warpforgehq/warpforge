@@ -3,6 +3,8 @@ import { create } from "zustand";
 /** Release shown in the "What's new" view. */
 export interface WhatsNewRelease {
   version: string;
+  /** Version the user ran before this one, so the whole range can be shown. */
+  fromVersion?: string;
   notes?: string;
   /** Shown after restarting into this version; dismissing marks it seen. */
   afterUpdate?: boolean;
