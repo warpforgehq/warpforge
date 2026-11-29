@@ -52,18 +52,20 @@ function ProjectTile({ name }: { name: string }) {
 }
 
 /** A space's tile: stacked cards behind its letter, with the member count. */
-function SpaceTile({ space }: { space: Space | undefined }) {
+function SpaceTile({ space, active }: { space: Space | undefined; active: boolean }) {
   const name = space?.name ?? "?";
   const index = defaultSmithColor(name);
   return (
     <span aria-hidden className="relative grid size-6 place-items-center">
-      <span
-        className="absolute inset-0 -translate-y-[3px] translate-x-[3px] rounded-md border border-border bg-muted"
-        data-space-stack
-      />
+      <span className="absolute right-0 top-0 size-5 rounded-md bg-muted" data-space-stack />
       <span
         style={{ backgroundColor: smithColor(index, 0.18), color: smithColor(index) }}
-        className="relative grid size-6 place-items-center rounded-md bg-chrome text-[0.75rem] font-bold uppercase leading-none ring-1 ring-chrome"
+        className={cn(
+          "relative grid size-5 place-items-center rounded-md bg-chrome text-[0.75rem] font-bold uppercase leading-none",
+          active
+            ? "ring-[1.5px] ring-primary ring-offset-2 ring-offset-chrome"
+            : "ring-1 ring-chrome",
+        )}
       >
         {name.slice(0, 1)}
       </span>
@@ -203,21 +205,23 @@ function PinButton({
               });
             }
       }
-      className={cn("shrink-0", active && "bg-accent/60")}
+      className="shrink-0"
       {...roving(`pin:${key}`)}
     >
       <span
         data-pin={key}
         className={cn(
           "relative grid place-items-center rounded-md",
-          active && "ring-[1.5px] ring-primary ring-offset-2 ring-offset-chrome",
+          active &&
+            pin.kind !== "space" &&
+            "ring-[1.5px] ring-primary ring-offset-2 ring-offset-chrome",
           pin.kind === "smith" && "rounded-full",
         )}
       >
         {pin.kind === "project" ? (
           <ProjectTile name={pin.id} />
         ) : pin.kind === "space" ? (
-          <SpaceTile space={space} />
+          <SpaceTile space={space} active={active} />
         ) : pin.kind === "smith" ? (
           <SmithAvatar smith={{ id: pin.id, name: smith?.name ?? "?" }} />
         ) : task && status ? (
