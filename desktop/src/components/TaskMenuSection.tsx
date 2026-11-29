@@ -12,9 +12,11 @@ import {
 } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 
+import { FactoryMenuItems } from "@/components/Sidebar/FactoryMenuItems";
 import type { useTaskActions } from "@/components/TaskActionDialogs";
 import { copyText } from "@/lib/clipboard";
 import { isDesktopShell } from "@/lib/dictation";
+import { isFactoryTask } from "@/lib/factory";
 import { regenerateTaskTitle } from "@/lib/taskTitle";
 import type { GitBranchList, TaskInfo } from "@/protocol";
 import { daemonQuery } from "@/query";
@@ -43,6 +45,7 @@ export type TaskActions = ReturnType<typeof useTaskActions>;
  * @param onToggleRailPin toggles the rail pin
  * @param onRename starts renaming the task's tab
  * @param showReveal whether to offer Reveal in sidebar
+ * @param onArchiveMerged archives the task and removes its merged worktree, when offered
  * @param primitives the menu's own item and separator components
  */
 export function TaskMenuSection({
@@ -52,6 +55,7 @@ export function TaskMenuSection({
   onToggleRailPin,
   onRename,
   showReveal = true,
+  onArchiveMerged,
   primitives,
 }: {
   task: TaskInfo;
@@ -60,6 +64,7 @@ export function TaskMenuSection({
   onToggleRailPin: () => void;
   onRename: () => void;
   showReveal?: boolean;
+  onArchiveMerged?: () => void;
   primitives: TaskMenuPrimitives;
 }) {
   const { Item, Separator } = primitives;
@@ -77,6 +82,7 @@ export function TaskMenuSection({
 
   return (
     <>
+      {isFactoryTask(task) && <FactoryMenuItems task={task} primitives={primitives} />}
       <Item onSelect={onToggleRailPin}>
         {pinned ? <PinOff /> : <Pin />}
         {pinned ? "Unpin from rail" : "Pin to rail"}
@@ -113,6 +119,12 @@ export function TaskMenuSection({
         <Archive />
         Archive
       </Item>
+      {onArchiveMerged && (
+        <Item onSelect={onArchiveMerged}>
+          <Archive />
+          Archive and remove worktree
+        </Item>
+      )}
       <Item
         className="text-destructive focus:text-destructive"
         disabled={actions.busy}

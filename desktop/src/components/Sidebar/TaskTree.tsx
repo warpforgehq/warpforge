@@ -1,6 +1,5 @@
 import { SidebarTaskRow } from "@/components/SidebarTaskRow";
 import { cn } from "@/lib/utils";
-import { usePins } from "@/store/pins";
 
 import { SIDEBAR_BODY_ID } from "./modes";
 import { EmptyRow, ProjectRow, ShelfRow } from "./rows";
@@ -40,9 +39,6 @@ export function TaskTree({
     toggleTask,
     virtualItems,
   } = tree;
-
-  const pins = usePins((state) => state.pins);
-  const togglePin = usePins((state) => state.toggle);
 
   return (
     <div
@@ -102,11 +98,9 @@ export function TaskTree({
                     active={openTaskId === row.task.id}
                     childCount={row.childCount}
                     expanded={row.expanded}
-                    pinned={pins.some((pin) => pin.kind === "task" && pin.id === row.task.id)}
                     nowSec={nowSec}
                     onOpen={onOpenTask}
                     onToggle={toggleTask}
-                    onPin={(id) => togglePin({ id, kind: "task" })}
                   />
                 </div>
               )}

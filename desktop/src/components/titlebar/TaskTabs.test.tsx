@@ -19,6 +19,7 @@ function task(id: string, title: string, overrides: Partial<TaskInfo> = {}): Tas
     project: "warpforge",
     agent: "claude",
     status: "waiting",
+    tags: [],
     createdAt: 0,
     updatedAt: 0,
     ...overrides,
