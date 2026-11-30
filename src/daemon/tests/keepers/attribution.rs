@@ -254,3 +254,126 @@ async fn a_commit_nobody_made_sends_no_fix() {
     assert!(fix_prompts(&setup).is_empty(), "no fix into any session");
     setup.daemon.shutdown().await;
 }
+
+fn failed_call(id: &str) -> AcpUpdate {
+    AcpUpdate::ToolCall {
+        id: id.into(),
+        title: id.into(),
+        status: "failed".into(),
+        kind: "execute".into(),
+        content: None,
+    }
+}
+
+/// A commit call that failed is no evidence: the owner keeps the branch.
+#[tokio::test]
+async fn a_failed_commit_call_is_no_evidence() {
+    let mut setup = setup(&[("review", REVIEW)], |_| {
+        vec![task("t_a", None), task("t_b", None)]
+    })
+    .await;
+    owned_by_a(&mut setup).await;
+
+    running(&setup, "t_b").await;
+    inject(&setup, "t_b", commit_call("call-1")).await;
+    inject(&setup, "t_b", failed_call("call-1")).await;
+    move_checkout_head(&setup, "sha2").await;
+    until_head(&setup, "t_a", "sha2").await;
+    assert_eq!(switches(&setup.daemon, "t_b").await.branch, None);
+    assert_eq!(
+        switches(&setup.daemon, "t_a").await.branch.as_deref(),
+        Some("feat/x")
+    );
+    setup.daemon.shutdown().await;
+}
+
+/// A commit call outranks a written path the commit changes, even one
+/// written after it.
+#[tokio::test]
+async fn a_commit_call_outranks_a_later_written_path() {
+    let mut setup = setup(&[("review", REVIEW)], |_| {
+        vec![task("t_a", None), task("t_b", None), task("t_c", None)]
+    })
+    .await;
+    owned_by_a(&mut setup).await;
+    let root = setup.projects[0].path.clone();
+    setup
+        .script
+        .lock()
+        .unwrap()
+        .committed_paths
+        .insert(root.clone(), vec!["src/lib.rs".into()]);
+
+    running(&setup, "t_b").await;
+    running(&setup, "t_c").await;
+    inject(&setup, "t_c", commit_call("call-c")).await;
+    inject(&setup, "t_b", wrote(format!("{root}/src/lib.rs"))).await;
+    move_checkout_head(&setup, "sha2").await;
+    poll(&setup).await;
+    until_branch(&setup, "t_c", Some("feat/x")).await;
+    assert_eq!(switches(&setup.daemon, "t_b").await.branch, None);
+    setup.daemon.shutdown().await;
+}
+
+/// A HEAD that does not descend from the last one, a switch or a reset, gives
+/// written paths no weight: it becomes the baseline for the next commit.
+#[tokio::test]
+async fn a_head_that_does_not_descend_ignores_written_paths() {
+    let mut setup = setup(&[("review", REVIEW)], |_| {
+        vec![task("t_a", None), task("t_b", None)]
+    })
+    .await;
+    owned_by_a(&mut setup).await;
+    let root = setup.projects[0].path.clone();
+    {
+        let mut script = setup.script.lock().unwrap();
+        script.diverged.insert(root.clone());
+        script
+            .committed_paths
+            .insert(root.clone(), vec!["src/lib.rs".into()]);
+    }
+
+    running(&setup, "t_b").await;
+    inject(&setup, "t_b", wrote(format!("{root}/src/lib.rs"))).await;
+    move_checkout_head(&setup, "sha2").await;
+    until_head(&setup, "t_a", "sha2").await;
+    assert_eq!(switches(&setup.daemon, "t_b").await.branch, None);
+    assert_eq!(
+        switches(&setup.daemon, "t_a").await.branch.as_deref(),
+        Some("feat/x")
+    );
+
+    setup.script.lock().unwrap().diverged.remove(&root);
+    move_checkout_head(&setup, "sha3").await;
+    poll(&setup).await;
+    until_branch(&setup, "t_b", Some("feat/x")).await;
+    setup.daemon.shutdown().await;
+}
+
+/// An amend does not descend from the HEAD it replaces, but the session that
+/// ran it is still the committer.
+#[tokio::test]
+async fn an_amend_is_attributed_to_its_commit_call() {
+    let mut setup = setup(&[("review", REVIEW)], |_| {
+        vec![task("t_a", None), task("t_b", None)]
+    })
+    .await;
+    owned_by_a(&mut setup).await;
+    let root = setup.projects[0].path.clone();
+    setup.script.lock().unwrap().diverged.insert(root);
+
+    running(&setup, "t_b").await;
+    let amend = AcpUpdate::ToolCall {
+        id: "call-1".into(),
+        title: "git commit --amend --no-edit".into(),
+        status: "in_progress".into(),
+        kind: "execute".into(),
+        content: None,
+    };
+    inject(&setup, "t_b", amend).await;
+    move_checkout_head(&setup, "sha2").await;
+    poll(&setup).await;
+    until_branch(&setup, "t_b", Some("feat/x")).await;
+    until_branch(&setup, "t_a", None).await;
+    setup.daemon.shutdown().await;
+}

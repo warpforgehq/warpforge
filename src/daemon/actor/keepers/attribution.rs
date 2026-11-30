@@ -28,7 +28,7 @@ impl Daemon {
     /// @param results one entry per eligible task, as the poll read them
     pub(super) fn keepers_attribute_poll(&mut self, results: &[Polled]) {
         let mut members: HashMap<String, Vec<String>> = HashMap::new();
-        let mut checkout: HashMap<String, (String, String, Vec<String>)> = HashMap::new();
+        let mut checkout: HashMap<String, (String, String, Option<Vec<String>>)> = HashMap::new();
         for result in results.iter().filter(|result| result.folder) {
             let Some(task) = self.tasks.get(&result.task_id) else {
                 continue;
@@ -53,13 +53,18 @@ impl Daemon {
             if seen.is_none_or(|seen| seen == head) {
                 continue;
             }
+            let changed = changed.as_deref();
             let tasks = members.remove(&project).unwrap_or_default();
             let ranked: Vec<((bool, u64), String)> = tasks
                 .into_iter()
-                .filter_map(|id| Some((self.keepers_evidence_rank(&id, &head, &changed)?, id)))
+                .filter_map(|id| Some((self.keepers_evidence_rank(&id, &head, changed)?, id)))
                 .collect();
             let Some((_, committer)) = ranked.iter().max().cloned() else {
-                self.keepers.unattributed.insert(project, head);
+                // Without a commit call, a HEAD that does not descend from the
+                // last one is a switch or a reset: the new baseline, nobody's.
+                if changed.is_some() {
+                    self.keepers.unattributed.insert(project, head);
+                }
                 continue;
             };
             for (_, id) in &ranked {
@@ -72,12 +77,13 @@ impl Daemon {
 
     /// How strongly the task's turn claims `head`: a commit call ranks above
     /// a written path the new commits change, and a later one above an
-    /// earlier one. A turn that began on `head` did not make it.
+    /// earlier one. A turn that began on `head` did not make it, and paths
+    /// count only when `head` descends from the last attributed HEAD.
     fn keepers_evidence_rank(
         &self,
         task_id: &str,
         head: &str,
-        changed: &[String],
+        changed: Option<&[String]>,
     ) -> Option<(bool, u64)> {
         if matches!(self.keepers.turn_heads.get(task_id), Some(Some(start)) if start == head) {
             return None;
@@ -86,7 +92,7 @@ impl Daemon {
         if let Some((order, _)) = &evidence.commit {
             return Some((true, *order));
         }
-        changed
+        changed?
             .iter()
             .filter_map(|path| evidence.written.get(path))
             .max()
@@ -146,7 +152,13 @@ impl Daemon {
             }
             return;
         }
-        if known || !is_commit_command(title) {
+        if known {
+            return;
+        }
+        let Some(cwd) = self.task_repo_path(task_id) else {
+            return;
+        };
+        if !is_commit_command(title, Path::new(&cwd)) {
             return;
         }
         let order = self.keepers_next_order();

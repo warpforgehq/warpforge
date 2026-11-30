@@ -119,8 +119,18 @@ the sub-agent whose commit it is.
 a poll sees the checkout's HEAD move, a folder task of the project is the
 committer only if, in the turn during which HEAD moved, it either ran a
 committing `git` shell call (`commit`, `merge`, `cherry-pick`, `revert`,
-`am`, `rebase`, `pull`), or Warpforge committed for it, or wrote a file that
-the new commits change (`git log --name-only <last attributed>..HEAD`). A
+`am`, `rebase`, `pull`) on this checkout, or Warpforge committed for it, or
+wrote a file that the new commits change (`git log --name-only <last
+attributed>..HEAD`). A call redirected by `-C`, `--git-dir`, `--work-tree`,
+`GIT_DIR`/`GIT_WORK_TREE` or a preceding `cd` counts only when its target,
+canonicalized, has the checkout's git toplevel; a target that cannot be
+resolved does not count. Written paths count only when the new HEAD
+descends from the last attributed one (`git merge-base --is-ancestor`):
+otherwise the range covers another branch's commits. A commit call or a
+Warpforge commit still counts on such a HEAD, so an amend or a rebase stays
+with its session. A non-descending HEAD nobody qualifies for — a branch
+switch or a reset — becomes the new baseline, attributed to nobody, and the
+branch's owner keeps receiving fixes on it as before. A
 commit call outranks a written path, and among equals the latest one wins,
 so two sessions with evidence resolve the same way every time. The committer
 claims the branch at once, and its own turn holds the check until it ends,
@@ -675,8 +685,10 @@ daemon reads only HEAD, not the log between.
     worktree keep independent ownership. Unrelated folder tasks still
     transfer ownership normally.
 23. **No committer without positive evidence.** A session claims a new HEAD
-    only for a committing `git` call or a Warpforge commit in the turn during
-    which HEAD moved, or for a written path the new commits change; being
+    only for a committing `git` call on this checkout or a Warpforge commit
+    in the turn during which HEAD moved, or for a written path the new
+    commits change when the new HEAD descends from the last attributed one;
+    a non-descending HEAD nobody qualifies for is the new baseline. Being
     mid-turn on the same branch or checkout never counts, and a turn that
     moved no HEAD claims nothing. Several candidates resolve by rank: a commit
     call over a path, then the latest. A HEAD nobody qualifies for is the
