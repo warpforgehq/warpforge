@@ -141,7 +141,7 @@ bun run tauri dev    # Full Tauri dev (Rust + frontend)
 bun run lint         # oxlint
 bun run lint:fix     # oxlint --fix
 bun run format       # oxfmt
-bun run typecheck    # tsc --noEmit
+bun run typecheck    # bun check
 bun run test         # vitest
 ```
 

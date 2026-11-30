@@ -23,7 +23,7 @@ jobs:
           fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.3.14
+          bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       # Advisory: a pull request without a changeset ships no release note and
       # no version bump. That is legitimate for chores, so this never blocks.
@@ -73,7 +73,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.3.14
+          bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bun run typecheck
@@ -90,7 +90,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.3.14
+          bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       # The landing page compiles the desktop app's components, and points
       # Tailwind at the app's config — which loads its plugins from the app's
@@ -118,7 +118,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.3.14
+          bun-version: 1.4.5
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: desktop/src-tauri -> target
