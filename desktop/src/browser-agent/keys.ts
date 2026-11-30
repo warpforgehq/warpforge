@@ -103,11 +103,7 @@ export function press(
     if (focused) note = `focus moved to [${refFor(focused)}]`;
   } else if (proceed && name === "Enter") {
     submit(target);
-  } else if (
-    proceed &&
-    name === "Space" &&
-    (target.tagName === "BUTTON" || isCheckable(target))
-  ) {
+  } else if (proceed && name === "Space" && (target.tagName === "BUTTON" || isCheckable(target))) {
     target.click();
   }
   return { note, changes: pageChanges(before) };

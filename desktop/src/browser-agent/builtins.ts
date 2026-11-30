@@ -10,9 +10,7 @@ export const textareaValue = textareaProto?.set as (
 ) => void;
 export const dispatch = EventTarget.prototype.dispatchEvent;
 export const Pointer: typeof MouseEvent =
-  typeof PointerEvent === "function"
-    ? (PointerEvent as unknown as typeof MouseEvent)
-    : MouseEvent;
+  typeof PointerEvent === "function" ? (PointerEvent as unknown as typeof MouseEvent) : MouseEvent;
 export const loc = window.location;
 // `window.__wfConsole` is installed just before this script by `browser_console.js`.
 export const consoleMessages: (() => ConsoleMessage[]) | null =

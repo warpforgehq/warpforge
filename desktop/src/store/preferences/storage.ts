@@ -3,12 +3,7 @@ import { createJSONStorage, type PersistStorage, type StorageValue } from "zusta
 import type { DesktopPrefs } from "@/lib/settingsBundle/desktopPrefs";
 import type { Pin } from "@/store/pins";
 
-import {
-  PANEL_PREFERENCE_KEYS,
-  pick,
-  UI_PREFERENCE_KEYS,
-  VOICE_PREFERENCE_KEYS,
-} from "./fields";
+import { PANEL_PREFERENCE_KEYS, pick, UI_PREFERENCE_KEYS, VOICE_PREFERENCE_KEYS } from "./fields";
 
 const OUTBOX_KEY = "wf-settings-outbox";
 const CACHE_KEYS = { ui: "wf-ui", voice: "wf-voice", panels: "wf-panels", pins: "wf-pins" };

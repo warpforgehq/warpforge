@@ -96,8 +96,7 @@ export function type(
     const wanted = text.trim().toLowerCase();
     const option = Array.from(select.options).find(
       (o) =>
-        o.value.toLowerCase() === wanted ||
-        (o.label || o.text).trim().toLowerCase() === wanted,
+        o.value.toLowerCase() === wanted || (o.label || o.text).trim().toLowerCase() === wanted,
     );
     if (!option) {
       return {

@@ -146,7 +146,12 @@ function resolveScope(scope: string): Element | { error: string } {
   const wanted = scope.trim().toLowerCase();
   const heads = Array.from(document.querySelectorAll("h1,h2,h3,h4,h5,h6"))
     .filter(rendered)
-    .map((h) => ({ h, name: nameOf(h as HTMLElement).trim().toLowerCase() }));
+    .map((h) => ({
+      h,
+      name: nameOf(h as HTMLElement)
+        .trim()
+        .toLowerCase(),
+    }));
   const exact = heads.find((head) => head.name === wanted);
   if (exact) return exact.h;
   const prefix = heads.find((head) => wanted && head.name.startsWith(wanted));
@@ -260,7 +265,14 @@ export function snapshot(options: SnapshotOptions = {}): SnapshotResult | { erro
       inner = depth + 1;
     }
     const block = group || BLOCK.test(styleOf(el).display);
-    if (!interactive && !textless && block && !group && !el.shadowRoot && !el.querySelector(STRUCTURE)) {
+    if (
+      !interactive &&
+      !textless &&
+      block &&
+      !group &&
+      !el.shadowRoot &&
+      !el.querySelector(STRUCTURE)
+    ) {
       if (tag === "TR") {
         flush(depth);
         pending = rowText(el);

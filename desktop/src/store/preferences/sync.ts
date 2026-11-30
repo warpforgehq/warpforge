@@ -9,12 +9,7 @@ import { usePins } from "@/store/pins";
 import { useUi } from "@/store/ui";
 import { useVoice } from "@/store/voice";
 
-import {
-  PANEL_PREFERENCE_KEYS,
-  pick,
-  UI_PREFERENCE_KEYS,
-  VOICE_PREFERENCE_KEYS,
-} from "./fields";
+import { PANEL_PREFERENCE_KEYS, pick, UI_PREFERENCE_KEYS, VOICE_PREFERENCE_KEYS } from "./fields";
 import {
   acknowledgePreferences,
   legacyPreferences,

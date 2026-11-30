@@ -21,14 +21,15 @@ function styleOverflow(el: Element): string {
 }
 
 function scrollable(el: Element): boolean {
-  return (
-    el.scrollHeight > el.clientHeight &&
-    /(auto|scroll|overlay)/.test(styleOverflow(el))
-  );
+  return el.scrollHeight > el.clientHeight && /(auto|scroll|overlay)/.test(styleOverflow(el));
 }
 
 function scrollerFor(el: Element | null): Element {
-  for (let node = el?.parentElement ?? null; node && node !== document.body; node = node.parentElement) {
+  for (
+    let node = el?.parentElement ?? null;
+    node && node !== document.body;
+    node = node.parentElement
+  ) {
     if (scrollable(node)) return node;
   }
   return document.scrollingElement ?? document.documentElement;

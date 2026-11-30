@@ -52,10 +52,7 @@ export function renderTranscriptItem({ item }: { item: TranscriptListRow }) {
     <div
       key={item.id}
       data-row-id={item.id}
-      className={cn(
-        "w-full min-w-0 overflow-x-clip pb-3",
-        isUser ? "flex justify-end" : "mx-auto",
-      )}
+      className={cn("w-full min-w-0 overflow-x-clip pb-3", isUser ? "flex justify-end" : "mx-auto")}
     >
       {isUser ? (
         <div className="min-w-0 max-w-[90%]">

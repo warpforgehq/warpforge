@@ -471,7 +471,12 @@ describe("NewTaskDialog", () => {
     };
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <NewTaskDialog defaultProject={null} onOpenChange={vi.fn<() => void>()} open snapshot={spaced} />
+        <NewTaskDialog
+          defaultProject={null}
+          onOpenChange={vi.fn<() => void>()}
+          open
+          snapshot={spaced}
+        />
       </QueryClientProvider>,
     );
 

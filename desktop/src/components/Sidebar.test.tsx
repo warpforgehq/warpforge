@@ -92,8 +92,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { daemon } from "../daemon";
 import type { DaemonState } from "../daemon";
 import type { ProjectInfo, PullRequestSummary, TaskInfo } from "../protocol";
-import { useUi } from "../store/ui";
 import { usePins } from "../store/pins";
+import { useUi } from "../store/ui";
 import type { SidebarMode } from "../store/ui";
 import Sidebar from "./Sidebar";
 import {
