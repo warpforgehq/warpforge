@@ -44,7 +44,7 @@ fn initial_path(inherited: &OsStr, capture_login: bool) -> RuntimePath {
     if !capture_login {
         return resolved(fallback, None);
     }
-    match capture::login_path(inherited, &fallback) {
+    match capture::login_path(inherited) {
         Ok(path) => resolved(merge(&path, &fallback), None),
         Err(reason) => resolved(fallback, Some(reason)),
     }
@@ -125,7 +125,7 @@ pub(crate) fn refresh() -> tokio::task::JoinHandle<()> {
 #[cfg(unix)]
 fn recapture(inherited: &OsStr) -> RuntimePath {
     let fallback = fallback::path(inherited);
-    match capture::login_path(inherited, &fallback) {
+    match capture::login_path(inherited) {
         Ok(path) => {
             eprintln!("refreshed login-shell PATH after a missing command");
             resolved(merge(&path, &fallback), None)

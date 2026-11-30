@@ -172,6 +172,9 @@ normal daemon shutdown path, including stopping ACP process groups and
 flushing persistence. CLI-owned daemons have no parent watch.
 
 The packaged daemon captures the login-shell PATH before starting its runtime.
+It runs `$SHELL -ilc` and `$SHELL -lc` concurrently, each with one retry, and
+merges them with interactive entries first: a login shell alone can skip the
+version managers that rc files load. Only both failing marks the PATH degraded.
 Recovery can replace the PATH used for future service and agent launches
 without changing the daemon's process-wide environment after startup. Shell
 startup and recovery stay outside the actor loop.

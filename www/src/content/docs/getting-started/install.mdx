@@ -61,8 +61,8 @@ See [Bring your own agents](/concepts/agents/) for the full list of supported ag
 
 If you see **PATH degraded**, Warpforge could not load the PATH from your login
 shell. The warning shows the reason. Warpforge still checks common install
-locations, including Homebrew and user directories for Bun, Cargo, pnpm, npm
-and nvm.
+locations, including Homebrew, user directories for Bun, Cargo, pnpm and npm,
+and the Node version your nvm default points to, such as `20` or `lts/*`.
 
 Open your usual terminal and check that the missing command is available there
 with `command -v pnpm` or the name of your agent executable. If opening a new

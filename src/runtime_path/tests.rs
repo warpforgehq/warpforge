@@ -76,6 +76,13 @@ fi
         run_case("healthy");
     }
 
+    fn attempts(home: &Path) -> Vec<String> {
+        let text = std::fs::read_to_string(home.join("attempts")).unwrap();
+        let mut lines: Vec<_> = text.lines().map(str::to_string).collect();
+        lines.sort();
+        lines
+    }
+
     #[tokio::test]
     async fn child() {
         let Ok(mode) = std::env::var(MODE) else {
@@ -93,16 +100,13 @@ fi
             assert!(path.borrow().degraded.is_none());
             assert_eq!(current(), initial);
             assert_eq!(
-                std::fs::read_to_string(home.join("attempts")).unwrap(),
-                "-lc\n-lc\n"
+                attempts(&home),
+                ["-ilc", "-ilc", "-ilc", "-ilc", "-lc", "-lc"]
             );
             return;
         }
         assert!(path.borrow().degraded.is_some());
-        assert_eq!(
-            std::fs::read_to_string(home.join("attempts")).unwrap(),
-            "-lc\n-ilc\n-ilc\n"
-        );
+        assert_eq!(attempts(&home), ["-ilc", "-ilc", "-lc", "-lc"]);
 
         std::fs::write(home.join("login-ready"), "").unwrap();
         let cwd = home.to_str().unwrap();
@@ -155,8 +159,8 @@ fi
         assert!(agents::which(TOOL).await.is_some());
         let _ = refresh().await;
         assert_eq!(
-            std::fs::read_to_string(home.join("attempts")).unwrap(),
-            "-lc\n-ilc\n-ilc\n-lc\n"
+            attempts(&home),
+            ["-ilc", "-ilc", "-ilc", "-ilc", "-lc", "-lc", "-lc"]
         );
     }
 }
