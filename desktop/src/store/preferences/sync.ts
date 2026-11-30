@@ -5,12 +5,11 @@ import {
   type DesktopPrefs,
 } from "@/lib/settingsBundle/desktopPrefs";
 import { clampPanelSize, type PanelKey, usePanelLayout } from "@/store/panelLayout";
-import { type Pin, pinKey, usePins } from "@/store/pins";
+import { usePins } from "@/store/pins";
 import { useUi } from "@/store/ui";
 import { useVoice } from "@/store/voice";
 
 import {
-  isSharedPin,
   PANEL_PREFERENCE_KEYS,
   pick,
   UI_PREFERENCE_KEYS,
@@ -35,14 +34,6 @@ type SettingsClient = Pick<
   | "subscribeDesktopSettings"
   | "usesDemoSettings"
 >;
-
-function overlayPins(local: Pin[], shared: Pin[]): Pin[] {
-  const byKey = new Map(shared.filter(isSharedPin).map((pin) => [pinKey(pin), pin]));
-  const ordered = [...byKey.values()];
-  // Keep machine-local pins in their slots while updating the shared pin order.
-  const merged = local.flatMap((pin) => (isSharedPin(pin) ? ordered.splice(0, 1) : [pin]));
-  return [...merged, ...ordered];
-}
 
 function applySnapshot(snapshot: DesktopPrefs) {
   receivePreferences(() => {
@@ -86,9 +77,8 @@ function applySnapshot(snapshot: DesktopPrefs) {
       usePanelLayout.setState(layout);
     }
 
-    const local = usePins.getState().pins;
-    const pins = overlayPins(local, snapshot.pins ?? []);
-    if (!sameValue(pins, local)) usePins.setState({ pins });
+    const pins = snapshot.pins ?? [];
+    if (!sameValue(pins, usePins.getState().pins)) usePins.setState({ pins });
   });
 }
 
@@ -156,7 +146,7 @@ export function prepareDesktopPreferences(): (client: SettingsClient) => void {
   };
 
   watchPreferenceWrites(
-    collectDesktopPrefs(),
+    { ...collectDesktopPrefs(), pins: usePins.getState().pins },
     () => schedule(),
     () => !client?.usesDemoSettings,
   );

@@ -77,7 +77,13 @@ it("reconciles cached preferences and retries only new portable changes after re
 
     expect(client.patchDesktopSettings).toHaveBeenCalledTimes(2);
     expect(client.patchDesktopSettings.mock.calls[0]?.[0].ui?.fontSize).toBe(17);
-    expect(client.patchDesktopSettings.mock.calls[0]?.[0].pins).toEqual([general]);
+    expect(client.patchDesktopSettings.mock.calls[0]?.[0].pins).toEqual([
+      task,
+      space,
+      smith,
+      namedChannel,
+      general,
+    ]);
     expect(client.patchDesktopSettings).toHaveBeenLastCalledWith({ panels: { chatOnRight: true } });
     expect(useUi.getState()).toMatchObject({
       fontSize: 19,
@@ -86,13 +92,13 @@ it("reconciles cached preferences and retries only new portable changes after re
       newTaskSmith: "local smith",
     });
     expect(useVoice.getState().device).toBe("local microphone");
-    expect(usePins.getState().pins).toEqual([task, space, smith, namedChannel, project, general]);
+    expect(usePins.getState().pins).toEqual(desktop.pins);
 
-    // This Mac has no matching project, space or Smith in its registry.
+    // This Mac has no matching project, space or Smith; project pins are only hidden.
     usePins.getState().prune((pin) => !["project", "space", "smith"].includes(pin.kind));
-    expect(usePins.getState().pins).toEqual([task, namedChannel, project, general]);
+    expect(usePins.getState().pins).toEqual([project, general]);
     await flushDesktopPreferences();
-    expect(client.patchDesktopSettings).toHaveBeenCalledTimes(2);
+    expect(client.patchDesktopSettings).toHaveBeenLastCalledWith({ pins: [project, general] });
 
     usePins.getState().toggle(general);
     await flushDesktopPreferences();
@@ -116,9 +122,48 @@ it("reconciles cached preferences and retries only new portable changes after re
     desktop = { ...desktop, pins: [] };
     eventReceived({ event: "settings.changed", data: {} });
     await vi.runOnlyPendingTimersAsync();
-    expect(usePins.getState().pins).toEqual([task, namedChannel]);
+    expect(usePins.getState().pins).toEqual([]);
     expect(localStorage.getItem("wf-settings-outbox")).toBeNull();
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("restores every rail pin from the daemon after the WebView storage is cleared", async () => {
+  const pins = [
+    { kind: "task", id: "t_1" },
+    { kind: "space", id: "sp_1" },
+    { kind: "project", id: "repo" },
+    { kind: "smith", id: "sm_1" },
+    { kind: "channel", id: channelKey("repo", "ch_1"), name: "dev" },
+  ] as const;
+  let desktop: DesktopPrefs = {};
+  const client = {
+    usesDemoSettings: false,
+    getState: () => ({ connection: "connected", snapshot: EMPTY_SNAPSHOT }) as DaemonState,
+    subscribe: () => () => {},
+    subscribeEvents: () => () => {},
+    getDesktopSettings: async () => desktop,
+    subscribeDesktopSettings: async () => {},
+    patchDesktopSettings: async (patch: DesktopPrefs) => {
+      desktop = { ...desktop, ...patch };
+    },
+  };
+  const launch = async () => {
+    vi.resetModules();
+    const { usePins: pinStore } = await import("@/store/pins");
+    const sync = await import("./sync");
+    sync.prepareDesktopPreferences()(client);
+    await sync.flushDesktopPreferences();
+    return { pinStore, flush: sync.flushDesktopPreferences };
+  };
+
+  const first = await launch();
+  for (const pin of pins) first.pinStore.getState().toggle(pin);
+  await first.flush();
+  expect(desktop.pins).toEqual(pins);
+
+  localStorage.clear();
+  const second = await launch();
+  expect(second.pinStore.getState().pins).toEqual(pins);
 });

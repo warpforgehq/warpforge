@@ -4,7 +4,6 @@ import type { DesktopPrefs } from "@/lib/settingsBundle/desktopPrefs";
 import type { Pin } from "@/store/pins";
 
 import {
-  isSharedPin,
   PANEL_PREFERENCE_KEYS,
   pick,
   UI_PREFERENCE_KEYS,
@@ -50,17 +49,12 @@ export function sameValue(left: unknown, right: unknown): boolean {
 function project(section: Section, state: object): DesktopPrefs {
   if (section === "pins") {
     const { pins } = state as { pins?: Pin[] };
-    return Array.isArray(pins) ? { pins: pins.filter(isSharedPin) } : {};
+    return Array.isArray(pins) ? { pins } : {};
   }
   return { [section]: pick(state, FIELD_KEYS[section]) };
 }
 
 let pending: DesktopPrefs = readCache(OUTBOX_KEY)?.state ?? {};
-if (Array.isArray(pending.pins) && pending.pins.length) {
-  const sharedPins = pending.pins.filter(isSharedPin);
-  if (sharedPins.length) pending.pins = sharedPins;
-  else delete pending.pins;
-}
 let receiving = false;
 const resetBaselines: Array<(prefs: DesktopPrefs) => void> = [];
 let onPending: (() => void) | undefined;

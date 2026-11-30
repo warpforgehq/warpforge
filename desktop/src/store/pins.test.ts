@@ -15,7 +15,7 @@ describe("rail pins", () => {
     expect(pins().pins.map(pinKey)).toEqual(["smith:warpforge"]);
   });
 
-  it("reorders pins and drops local pins whose target is gone", () => {
+  it("reorders pins and drops pins whose target is gone, except projects", () => {
     pins().toggle({ kind: "space", id: "a" });
     pins().toggle({ kind: "project", id: "b" });
     pins().toggle({ kind: "channel", id: "c", name: "c" });

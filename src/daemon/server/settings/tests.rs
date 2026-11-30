@@ -42,6 +42,10 @@ async fn migration_fills_missing_fields_once_and_keeps_only_portable_values() {
             "voice": { "keepRecording": true },
             "panels": { "panelSizes": { "files": 300 } },
             "pins": [
+                { "kind": "task", "id": "local" },
+                { "kind": "space", "id": "local space" },
+                { "kind": "smith", "id": "local smith" },
+                { "kind": "channel", "id": "repo::ch::ch_local", "name": "dev" },
                 { "kind": "project", "id": "repo" },
                 { "kind": "channel", "id": "repo::team", "name": "general" }
             ]
@@ -60,7 +64,7 @@ async fn migration_fills_missing_fields_once_and_keeps_only_portable_values() {
     assert_eq!(
         reopened
             .patch(
-                json!({ "pins": [{ "kind": "space", "id": "foreign" }] }),
+                json!({ "pins": [{ "kind": "tab", "id": "unknown" }] }),
                 false
             )
             .await
@@ -71,6 +75,89 @@ async fn migration_fills_missing_fields_once_and_keeps_only_portable_values() {
         reopened.patch(json!({ "pins": [] }), false).await.unwrap()["pins"],
         json!([])
     );
+}
+
+#[test]
+fn pins_keep_every_rail_kind_in_order_and_drop_invalid_entries() {
+    let desktop: Desktop = serde_json::from_value(json!({
+        "pins": [
+            { "kind": "smith", "id": "s1", "name": "removed" },
+            { "kind": "task", "id": "t1" },
+            { "kind": "channel", "id": "repo::ch::c1", "name": "dev", "extra": 1 },
+            { "kind": "space", "id": "sp1" },
+            { "kind": "project", "id": "repo" },
+            { "kind": "task", "id": "" },
+            { "kind": "space", "id": 7 },
+            { "kind": "channel", "id": "repo::team" },
+            { "kind": "tab", "id": "t2" },
+            "task"
+        ]
+    }))
+    .unwrap();
+    assert_eq!(
+        serde_json::to_value(desktop.sanitized()).unwrap(),
+        json!({
+            "pins": [
+                { "kind": "smith", "id": "s1" },
+                { "kind": "task", "id": "t1" },
+                { "kind": "channel", "id": "repo::ch::c1", "name": "dev" },
+                { "kind": "space", "id": "sp1" },
+                { "kind": "project", "id": "repo" }
+            ]
+        })
+    );
+}
+
+#[test]
+fn accepted_keys_match_the_desktop_allowlist() {
+    let source = fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/desktop/src/store/preferences/fields.ts"
+    ))
+    .unwrap();
+    for (section, name, keys) in [
+        ("ui", "UI_PREFERENCE_KEYS", schema::UI_KEYS),
+        ("voice", "VOICE_PREFERENCE_KEYS", schema::VOICE_KEYS),
+        ("panels", "PANEL_PREFERENCE_KEYS", schema::PANEL_KEYS),
+    ] {
+        let start = source
+            .find(&format!("export const {name} = ["))
+            .unwrap_or_else(|| panic!("{name} not found in fields.ts"));
+        let list = &source[start..];
+        let list = &list[list.find('[').unwrap() + 1..list.find(']').unwrap()];
+        let mut desktop: Vec<&str> = list.split('"').skip(1).step_by(2).collect();
+        let mut daemon = keys.to_vec();
+        desktop.sort_unstable();
+        daemon.sort_unstable();
+        assert_eq!(
+            desktop, daemon,
+            "{name} differs from the daemon's {section} keys"
+        );
+
+        // Every listed key must also pass the value checks for some value shape.
+        for key in keys {
+            let accepted = [
+                json!("x"),
+                json!(1),
+                json!(true),
+                json!({}),
+                json!([]),
+                json!(null),
+            ]
+            .into_iter()
+            .any(|value| {
+                let desktop: Desktop =
+                    serde_json::from_value(json!({ section: { *key: value } })).unwrap();
+                serde_json::to_value(desktop.sanitized()).unwrap()[section]
+                    .get(*key)
+                    .is_some()
+            });
+            assert!(
+                accepted,
+                "the daemon rejects every value for {section}.{key}"
+            );
+        }
+    }
 }
 
 #[tokio::test]
