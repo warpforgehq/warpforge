@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import { isSharedPin } from "@/store/preferences/fields";
 import { preferenceStorage } from "@/store/preferences/storage";
 
 /** Something kept on the rail: a task, project, Smith, or team channel. */
@@ -39,7 +38,8 @@ export interface PinsState {
    */
   move: (key: string, index: number) => void;
   /**
-   * Drop machine-local pins whose target is gone.
+   * Drop pins whose target is gone. Project pins stay; the rail hides them
+   * until the project is registered on this Mac.
    * @param exists whether a pin still points at something
    */
   prune: (exists: (pin: Pin) => boolean) => void;
@@ -78,7 +78,7 @@ export const usePins = create<PinsState>()(
       },
       prune: (exists) => {
         const { pins } = get();
-        const kept = pins.filter((pin) => isSharedPin(pin) || exists(pin));
+        const kept = pins.filter((pin) => pin.kind === "project" || exists(pin));
         if (kept.length !== pins.length) set({ pins: kept });
       },
     }),

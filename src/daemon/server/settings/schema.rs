@@ -3,7 +3,46 @@ use serde_json::{Map, Value};
 
 type Fields = Map<String, Value>;
 
-/// The shared allowlist mirrors desktop/src/store/preferences/fields.ts.
+pub(super) const UI_KEYS: &[&str] = &[
+    "theme",
+    "fontSize",
+    "monoFontSize",
+    "prAssistantAgentId",
+    "prAssistantModelByAgent",
+    "textGenAgentId",
+    "textGenModel",
+    "autoNameTasks",
+    "newTaskWorktree",
+    "branchWorktree",
+    "newWorkItemExpanded",
+    "theoMod",
+    "projectSections",
+    "transparentWindow",
+    "sidebarOpacity",
+    "blurRadius",
+    "bodyGlass",
+    "lspEnabled",
+    "notifications",
+    "confirmations",
+    "pickers",
+    "sidebarWidth",
+    "sidebarCollapsed",
+    "filesPanelCollapsed",
+    "explorerShowIgnored",
+    "runtimeSidebarCollapsed",
+    "diffPanelCollapsed",
+];
+pub(super) const VOICE_KEYS: &[&str] = &[
+    "model",
+    "language",
+    "languages",
+    "projectWords",
+    "customWords",
+    "keepRecording",
+];
+pub(super) const PANEL_KEYS: &[&str] = &["panelSizes", "chatOnRight"];
+
+/// The key lists mirror desktop/src/store/preferences/fields.ts; a test compares them.
 /// Check each nested value too, so hand edits cannot put invalid shapes into stores.
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -20,6 +59,11 @@ pub(super) struct Desktop {
 
 impl Desktop {
     pub(super) fn sanitized(mut self) -> Self {
+        self.ui.retain(|key, _| UI_KEYS.contains(&key.as_str()));
+        self.voice
+            .retain(|key, _| VOICE_KEYS.contains(&key.as_str()));
+        self.panels
+            .retain(|key, _| PANEL_KEYS.contains(&key.as_str()));
         self.ui.retain(|key, value| match key.as_str() {
             "theme" => value.is_string(),
             "fontSize" | "monoFontSize" | "sidebarOpacity" | "blurRadius" | "sidebarWidth" => {
@@ -93,14 +137,13 @@ impl Desktop {
                 };
                 let kind = fields.get("kind").and_then(Value::as_str);
                 let channel = kind == Some("channel");
-                let Some(id) = fields.get("id").and_then(Value::as_str) else {
-                    return false;
-                };
-                let shared = (kind == Some("project") && !id.is_empty())
-                    || (channel
-                        && id.ends_with("::team")
-                        && fields.get("name").is_some_and(Value::is_string));
-                if !shared {
+                let known = matches!(kind, Some("task" | "project" | "space" | "smith")) || channel;
+                let has_id = fields
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .is_some_and(|id| !id.is_empty());
+                let named = fields.get("name").is_some_and(Value::is_string);
+                if !known || !has_id || (channel && !named) {
                     return false;
                 }
                 fields.retain(|key, _| {

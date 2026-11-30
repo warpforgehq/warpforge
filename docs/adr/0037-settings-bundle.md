@@ -39,16 +39,18 @@ save dialog and writes the file, so the web view never supplies a write path.
 `directories_exist` checks the bundle's folders for the preview. Import reads
 the file through a file input.
 
-**Shared desktop preferences use the portable fields from the bundle.**
-The daemon accepts appearance, zoom, notifications, confirmations,
-pickers, project sections, panel sizes, portable voice preferences,
-project pins and project `#general` pins. Task, space, Smith and named
-channel pins use machine-local IDs and stay in the desktop cache. Rail
-cleanup only removes machine-local pins. A shared project pin stays saved
-and appears on the rail when its project is registered on this Mac.
-Bundle import still remaps space and Smith pins to the destination's
-IDs. Navigation state, filters, selections, caches, tabs, the New Task
-Smith and the microphone selection also stay local. The app waits for the
+**Shared desktop preferences use the portable fields from the bundle, plus
+every rail pin.** The daemon accepts appearance, zoom, notifications,
+confirmations, pickers, project sections, panel sizes, portable voice
+preferences and all rail pins — task, project, space, Smith and channel —
+in rail order. `settings.json` lives on the same Mac as the tasks, spaces
+and Smiths those pins point at, so their IDs are valid there; only a move
+to another Mac needs translation, and the bundle does that: export leaves
+task pins out, import remaps space and Smith pins to the destination's IDs.
+Rail cleanup removes a pin whose task, space or Smith is gone. A project
+pin stays saved and appears on the rail when its project is registered on
+this Mac. Navigation state, filters, selections, caches, tabs, the New
+Task Smith and the microphone selection stay local. The app waits for the
 preference write to finish before reloading after an import.
 
 **The daemon owns `~/.warpforge/settings.json`.** The `desktop` object uses
@@ -66,8 +68,7 @@ reads the existing Zustand caches after their version migrations and asks
 the daemon to seed any missing fields in one write. The file records
 `localStorageMigrated` so an older cache cannot seed fields again. The
 WebView still uses localStorage for first paint, unacknowledged edits and
-machine-local data such as microphone choice, local pins, tabs and
-selections. On connection it sends pending edits, reads authoritative
+machine-local data such as microphone choice, tabs and selections. On connection it sends pending edits, reads authoritative
 preferences and refreshes the cache. Export and import preview wait for
 that reconciliation.
 
@@ -112,6 +113,10 @@ that reconciliation.
 5. **Import runs its steps in order, one at a time:** projects, spaces, agents,
    automations, Smiths, memory, then desktop preferences. Later steps refer to
    what earlier ones created.
+6. **The preference allowlist is declared twice and must match.** The desktop
+   lists keys in `store/preferences/fields.ts`; the daemon accepts the same keys
+   in `server/settings/schema.rs`. A Rust test reads the TypeScript lists and
+   fails when either side adds a key alone.
 
 ## Phases
 
