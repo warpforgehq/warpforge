@@ -391,6 +391,8 @@ export function SessionChat({
             // message and the composer share the same inset. With no frame around
             // the conversation, three different insets is what read as slop.
             className="px-3"
+            key={task.id}
+            draftKey={task.id}
             ref={composerRef}
             voice={active ? { project: task.project, branch } : undefined}
             commands={commands}

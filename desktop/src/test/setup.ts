@@ -1,7 +1,7 @@
 // Registers jest-dom matchers globally for every Vitest environment.
 // eslint-disable-next-line import/no-unassigned-import
 import "@testing-library/jest-dom/vitest";
-import { vi } from "vitest";
+import { afterEach, vi } from "vitest";
 
 // Node can expose a localStorage accessor that throws unless a backing file is
 // configured. Zustand persistence should behave like it does in the Tauri webview.
@@ -18,6 +18,10 @@ Object.defineProperty(globalThis, "localStorage", {
     removeItem: (key: string) => values.delete(key),
     setItem: (key: string, value: string) => values.set(key, value),
   },
+});
+// Composer drafts are keyed by task id, and test files reuse ids across cases.
+afterEach(() => {
+  for (const key of [...values.keys()]) if (key.startsWith("wf-draft:")) values.delete(key);
 });
 Object.defineProperty(URL, "createObjectURL", {
   value: vi.fn<(object: Blob | MediaSource) => string>(() => "blob:preview"),

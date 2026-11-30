@@ -39,6 +39,7 @@ import { SlashCommandMenu } from "./composer/SlashCommandMenu";
 import { useComposerAttachments } from "./composer/useComposerAttachments";
 import { useComposerDictation } from "./composer/useComposerDictation";
 import { useComposerDrop } from "./composer/useComposerDrop";
+import { useDraftState } from "./composer/useDraftState";
 
 export interface ComposerAttachment {
   id: string;
@@ -82,6 +83,8 @@ export const Composer = forwardRef<
     disabled?: boolean;
     toolbar?: React.ReactNode;
     initialValue?: string;
+    /** Persists unsent text under this key across unmount and reload. */
+    draftKey?: string;
     onDraftChange?: (text: string) => void;
     hideSendButton?: boolean;
     voice?: DictationContext;
@@ -103,6 +106,7 @@ export const Composer = forwardRef<
       disabled = false,
       toolbar,
       initialValue = "",
+      draftKey,
       onDraftChange,
       hideSendButton = false,
       voice,
@@ -113,7 +117,7 @@ export const Composer = forwardRef<
     },
     ref,
   ) => {
-    const [value, setValue] = useState(initialValue);
+    const [value, setValue] = useDraftState(draftKey, initialValue);
     const [caret, setCaret] = useState(0);
     const [menuIndex, setMenuIndex] = useState(0);
     const [diffs, setDiffs] = useState<ComposerAttachment[]>([]);
