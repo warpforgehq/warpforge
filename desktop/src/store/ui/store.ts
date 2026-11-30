@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 import { usePins } from "@/store/pins";
+import { preferenceStorage } from "@/store/preferences/storage";
 
 import { createDevicePreferences, devicePreferenceDefaults } from "./devicePreferences";
 import { createLayoutSlice } from "./layout";
@@ -23,6 +24,7 @@ export const useUi = create<UiState>()(
     }),
     {
       name: "wf-ui",
+      storage: preferenceStorage("ui"),
       version: 15,
       migrate: (persisted: unknown, version: number) => {
         let state = persisted as Record<string, unknown>;

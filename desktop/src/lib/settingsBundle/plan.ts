@@ -7,15 +7,13 @@ import type {
   Space,
   SpaceMember,
 } from "@/protocol";
-
 import {
-  acceptedFields,
-  type DesktopPrefs,
-  mergePins,
   PANEL_PREFERENCE_KEYS,
   UI_PREFERENCE_KEYS,
   VOICE_PREFERENCE_KEYS,
-} from "./desktopPrefs";
+} from "@/store/preferences/fields";
+
+import { acceptedFields, type DesktopPrefs, mergePins } from "./desktopPrefs";
 import { toBundleAutomation, toBundleSmith } from "./exportBundle";
 import type { BundleMemory, BundleSmith, SettingsBundle } from "./types";
 

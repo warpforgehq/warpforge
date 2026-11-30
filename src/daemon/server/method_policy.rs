@@ -111,6 +111,8 @@ pub(super) fn method_is_mutation(method: &wire::Method) -> bool {
         SystemHandshake { .. }
             | AppQuitCheck {}
             | StateSubscribe { .. }
+            | SettingsGet {}
+            | SettingsSubscribe {}
             | ServiceLogs { .. }
             | PortForwardLogs { .. }
             | RuntimeList { .. }

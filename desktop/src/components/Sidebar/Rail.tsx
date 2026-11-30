@@ -11,7 +11,7 @@ import { ConnectionDot } from "./ConnectionDot";
 import { SIDEBAR_BODY_ID, SIDEBAR_MODES, type RailSelection } from "./modes";
 import { RailButton, type RailBadge } from "./RailButton";
 import { RailPins } from "./RailPins";
-import type { SidebarRailState } from "./state";
+import { isProjectPinAvailable, type SidebarRailState } from "./state";
 import { WarpforgeMark } from "./WarpforgeMark";
 
 /** Rail width: a 36px target with 10px either side. */
@@ -76,7 +76,10 @@ export function Rail({
   const [tabbable, setTabbable] = useState("new-task");
   const pinnedTabStop = usePins(
     (store) =>
-      !tabbable.startsWith("pin:") || store.pins.some((pin) => `pin:${pinKey(pin)}` === tabbable),
+      !tabbable.startsWith("pin:") ||
+      store.pins.some(
+        (pin) => `pin:${pinKey(pin)}` === tabbable && isProjectPinAvailable(pin, state),
+      ),
   );
   const tabStop = pinnedTabStop ? tabbable : "new-task";
   const roving = useCallback(

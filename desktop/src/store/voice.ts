@@ -6,6 +6,7 @@ import {
   DEFAULT_DICTATION_MODEL,
   LEGACY_DICTATION_MODELS,
 } from "@/lib/dictation";
+import { preferenceStorage } from "@/store/preferences/storage";
 
 interface VoiceState {
   /** Catalog id of the speech model to transcribe with. */
@@ -56,7 +57,7 @@ export const useVoice = create<VoiceState>()(
       setDevice: (device) => set({ device }),
       setKeepRecording: (keepRecording) => set({ keepRecording }),
     }),
-    { name: "wf-voice", version: 3, migrate: migrateVoice },
+    { name: "wf-voice", storage: preferenceStorage("voice"), version: 3, migrate: migrateVoice },
   ),
 );
 

@@ -15,12 +15,12 @@ describe("rail pins", () => {
     expect(pins().pins.map(pinKey)).toEqual(["smith:warpforge"]);
   });
 
-  it("reorders and drops pins whose target is gone", () => {
-    pins().toggle({ kind: "project", id: "a" });
+  it("reorders pins and drops local pins whose target is gone", () => {
+    pins().toggle({ kind: "space", id: "a" });
     pins().toggle({ kind: "project", id: "b" });
     pins().toggle({ kind: "channel", id: "c", name: "c" });
     pins().move("channel:c", 0);
-    expect(pins().pins.map(pinKey)).toEqual(["channel:c", "project:a", "project:b"]);
+    expect(pins().pins.map(pinKey)).toEqual(["channel:c", "space:a", "project:b"]);
     pins().prune((pin) => pin.id !== "a");
     expect(pins().pins.map(pinKey)).toEqual(["channel:c", "project:b"]);
   });
