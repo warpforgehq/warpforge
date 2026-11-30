@@ -415,7 +415,7 @@ async fn poll(git: GitSource, candidates: Vec<Candidate>) -> Vec<Polled> {
                     (Some(head), Some(since)) if head != since => {
                         git.committed_paths(&candidate.cwd, since, head).await
                     }
-                    _ => Vec::new(),
+                    _ => Some(Vec::new()),
                 };
                 Polled {
                     head,

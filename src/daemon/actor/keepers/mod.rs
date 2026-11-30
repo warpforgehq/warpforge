@@ -180,8 +180,9 @@ pub struct Polled {
     pub folder: bool,
     /// For a `folder` task, the checkout's branch unless it is the base.
     pub branch: Option<String>,
-    /// For a `folder` task whose HEAD moved, the paths the new commits change.
-    pub changed: Vec<String>,
+    /// For a `folder` task whose HEAD moved, the paths the new commits change;
+    /// `None` when the new HEAD does not descend from the last attributed one.
+    pub changed: Option<Vec<String>>,
 }
 
 /// A run handed to a checker and not finished yet.

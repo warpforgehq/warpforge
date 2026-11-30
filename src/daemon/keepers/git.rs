@@ -50,6 +50,8 @@ pub struct Scripted {
     pub changed_files: std::collections::HashMap<String, Vec<String>>,
     /// Each checkout's paths changed by the commits a poll finds new.
     pub committed_paths: std::collections::HashMap<String, Vec<String>>,
+    /// Checkouts whose new HEAD does not descend from the last attributed one.
+    pub diverged: std::collections::HashSet<String>,
     /// Checkouts on a branch other than the base.
     pub branches: std::collections::HashMap<String, String>,
     /// Holds every change read until cleared.
@@ -140,28 +142,32 @@ impl GitSource {
     /// @param since the HEAD last attributed
     /// @param head the checkout's HEAD now
     /// @returns the paths the commits in `since..head` change, empty when
-    /// they cannot be read
-    pub async fn committed_paths(&self, cwd: &str, since: &str, head: &str) -> Vec<String> {
+    /// they cannot be read; `None` when `head` does not descend from `since`
+    pub async fn committed_paths(&self, cwd: &str, since: &str, head: &str) -> Option<Vec<String>> {
         #[cfg(test)]
         {
             let _ = (since, head);
             let Some(script) = self.scripted.as_ref() else {
-                return Vec::new();
+                return Some(Vec::new());
             };
             let script = script.lock().unwrap();
-            script.committed_paths.get(cwd).cloned().unwrap_or_default()
+            if script.diverged.contains(cwd) {
+                return None;
+            }
+            Some(script.committed_paths.get(cwd).cloned().unwrap_or_default())
         }
         #[cfg(not(test))]
         {
+            let ancestry = ["merge-base", "--is-ancestor", since, head];
+            if git(cwd, &ancestry).await.is_err() {
+                return None;
+            }
             let range = format!("{since}..{head}");
             let Ok(names) = git(cwd, &["log", "--format=", "--name-only", &range]).await else {
-                return Vec::new();
+                return Some(Vec::new());
             };
-            names
-                .lines()
-                .filter(|name| !name.is_empty())
-                .map(str::to_string)
-                .collect()
+            let names = names.lines().filter(|name| !name.is_empty());
+            Some(names.map(str::to_string).collect())
         }
     }
 
