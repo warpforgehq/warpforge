@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 import { daemon } from "@/daemon";
 import { IS_TAURI } from "@/lib/platform";
+import { flushDesktopPreferences } from "@/store/preferences/sync";
 
 import { applyImport } from "./apply";
 import { applyDesktopPrefs, collectDesktopPrefs } from "./desktopPrefs";
@@ -15,6 +16,7 @@ import { parseBundle, type SettingsBundle } from "./types";
  * @returns where it was saved, or null when the user cancelled
  */
 export async function exportSettings(includeMemory: boolean): Promise<string | null> {
+  await flushDesktopPreferences();
   const { snapshot } = daemon.getState();
   const bundle = await gatherBundle(daemon, snapshot, collectDesktopPrefs(), includeMemory);
   const contents = `${JSON.stringify(bundle, null, 2)}\n`;
@@ -46,6 +48,7 @@ export interface PendingImport {
  */
 export async function prepareImport(text: string): Promise<PendingImport> {
   const bundle = parseBundle(text);
+  await flushDesktopPreferences();
   const { snapshot } = daemon.getState();
   const paths = bundlePaths(bundle);
   const [automations, smiths, memory, found] = await Promise.all([
@@ -80,6 +83,14 @@ export async function prepareImport(text: string): Promise<PendingImport> {
  */
 export async function runImport(pending: PendingImport, plan: ImportPlan): Promise<string[]> {
   const result = await applyImport(pending.bundle, plan, pending.local, daemon);
-  applyDesktopPrefs(pending.bundle.desktop, result.remap);
+  try {
+    await flushDesktopPreferences();
+    applyDesktopPrefs(pending.bundle.desktop, result.remap);
+    await flushDesktopPreferences();
+  } catch (error) {
+    result.warnings.push(
+      `Desktop preferences: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
   return result.warnings;
 }

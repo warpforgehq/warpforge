@@ -210,4 +210,31 @@ describe("RailPins", () => {
     expect(usePins.getState().pins).toEqual([]);
     expect(screen.queryByRole("button", { name: "PR triage" })).not.toBeInTheDocument();
   });
+
+  it("hides a project pin until the project is registered locally", () => {
+    const pin = { kind: "project", id: "warpforge" } as const;
+    usePins.setState({ pins: [pin] });
+    const ready = { ...state, snapshotReady: true };
+    const { rerender } = render(pins(ready));
+    expect(screen.queryByRole("button", { name: pin.id })).not.toBeInTheDocument();
+    expect(usePins.getState().pins).toEqual([pin]);
+
+    rerender(
+      pins({
+        ...ready,
+        snapshot: {
+          ...EMPTY_SNAPSHOT,
+          projects: [
+            {
+              name: pin.id,
+              path: "/work/warpforge",
+              portRange: [4000, 4099],
+              declaredServices: [],
+            },
+          ],
+        },
+      }),
+    );
+    expect(screen.getByRole("button", { name: pin.id })).toBeInTheDocument();
+  });
 });

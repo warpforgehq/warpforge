@@ -2,6 +2,8 @@ import { useCallback, useLayoutEffect, useRef } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+import { preferenceStorage } from "@/store/preferences/storage";
+
 /**
  * Geometry for the drag-resizable rails. Each rail owns a key with its own
  * resting width and drag bounds, so [min, max] lives next to the default that
@@ -51,7 +53,7 @@ export const usePanelLayout = create<PanelLayoutState>()(
       chatOnRight: false,
       toggleChatOnRight: () => set((state) => ({ chatOnRight: !state.chatOnRight })),
     }),
-    { name: "wf-panels", version: 1 },
+    { name: "wf-panels", storage: preferenceStorage("panels"), version: 1 },
   ),
 );
 

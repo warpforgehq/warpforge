@@ -32,6 +32,7 @@ import type { SessionUpdate, TaskInfo } from "./tasks";
 
 export type DaemonEvent =
   | { event: "state.snapshot"; data: Snapshot }
+  | { event: "settings.changed"; data: Record<string, never> }
   | { event: "system.pathChanged"; data: { reason: string | null } }
   | { event: "project.added"; data: ProjectInfo }
   | { event: "project.removed"; data: { name: string } }

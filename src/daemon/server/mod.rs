@@ -20,7 +20,7 @@ use futures::{SinkExt, StreamExt};
 use serde_json::json;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::broadcast;
-use tokio::sync::{mpsc, Notify, RwLock, Semaphore};
+use tokio::sync::{mpsc, Semaphore};
 use tokio_tungstenite::tungstenite::Message;
 use uuid::Uuid;
 use warpforge_protocol as wire;
@@ -34,10 +34,12 @@ mod client_hub;
 mod dispatch;
 mod endpoint;
 mod fs_watch;
+mod lifecycle;
 mod method_policy;
 mod origin;
 #[cfg(unix)]
 mod parent;
+mod settings;
 #[cfg(unix)]
 pub(crate) use parent::current_parent;
 #[cfg(unix)]
@@ -53,6 +55,7 @@ use dispatch::dispatch;
 #[cfg(test)]
 pub(crate) use dispatch::dispatch_detached;
 use endpoint::{remove_endpoint, write_endpoint};
+use lifecycle::ServerLifecycle;
 use origin::OriginPolicy;
 
 /// Outgoing frames buffered per connection before the read loop slows down.
@@ -146,34 +149,6 @@ pub async fn serve(
     }
 }
 
-struct ServerLifecycle {
-    owner: wire::DaemonOwner,
-    quiescing: AtomicBool,
-    /// Serializes the safety snapshot against mutations arriving on other
-    /// WebSocket connections. Mutations hold a read guard until their daemon
-    /// command has been accepted; the update handoff takes the write guard
-    /// before it flips `quiescing` and asks the actor for blockers.
-    mutations: RwLock<()>,
-    shutdown: Notify,
-    origins: OriginPolicy,
-    clients: ClientHub,
-    browser_grants: crate::daemon::browser::Grants,
-}
-
-impl ServerLifecycle {
-    fn new(owner: wire::DaemonOwner) -> Self {
-        Self {
-            owner,
-            quiescing: AtomicBool::new(false),
-            mutations: RwLock::new(()),
-            shutdown: Notify::new(),
-            origins: OriginPolicy::new(false),
-            clients: ClientHub::default(),
-            browser_grants: Default::default(),
-        }
-    }
-}
-
 /// Accept loop, split out so tests can drive it against a pre-bound listener.
 pub async fn run(listener: TcpListener, handle: DaemonHandle, token: String) -> Result<()> {
     run_controlled(
@@ -191,6 +166,7 @@ async fn run_controlled(
     token: String,
     lifecycle: Arc<ServerLifecycle>,
 ) -> Result<()> {
+    let _settings_watch = lifecycle.settings.poll();
     loop {
         let (stream, _) = tokio::select! {
             accepted = listener.accept() => accepted?,
@@ -323,6 +299,7 @@ async fn handle_conn(
         })
     });
     let hub_connection = lifecycle.clients.connection();
+    let mut settings_subscription = None;
     let fs_watches = fs_watch::FsWatches::new();
     // Caps the work one client can have in flight at once.
     let request_slots = Arc::new(Semaphore::new(MAX_CONCURRENT_REQUESTS));
@@ -396,6 +373,12 @@ async fn handle_conn(
                 }
                 if let Some(reply) = fs_watches.intercept(&handle, id, &req.method).await {
                     send!(reply);
+                    continue;
+                }
+
+                if matches!(req.method, wire::Method::SettingsSubscribe {}) {
+                    settings_subscription.get_or_insert_with(|| lifecycle.settings.subscribe(event_tx.clone()));
+                    send!(wire::ServerMessage::Response { id, result: json!(null) });
                     continue;
                 }
 

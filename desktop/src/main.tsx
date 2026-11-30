@@ -7,6 +7,7 @@ import App from "./App";
 import { ContextMenuProvider } from "./hooks/useContextMenu";
 import { installControlCharGuard } from "./lib/controlCharInput";
 import { queryClient } from "./query";
+import { prepareDesktopPreferences } from "./store/preferences/sync";
 
 // CSS is loaded for its global side effect at the application boundary.
 // eslint-disable-next-line import/no-unassigned-import
@@ -44,8 +45,10 @@ function dismissBootSplash() {
 
 // Paint immediately; connect after the first frame so the daemon client's
 // heavy deps don't extend the white screen before React mounts.
+const attachDesktopPreferences = prepareDesktopPreferences();
 requestAnimationFrame(() => {
   void import("./daemon").then(({ daemon }) => {
+    attachDesktopPreferences(daemon);
     void daemon.connect().catch(() => {
       /* Reconnect loop takes over */
     });

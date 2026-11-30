@@ -52,6 +52,16 @@ fn default_page_size() -> u32 {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "method", content = "params", rename_all = "camelCase")]
 pub enum Method {
+    #[serde(rename = "settings.get")]
+    SettingsGet {},
+    #[serde(rename = "settings.patch")]
+    SettingsPatch {
+        desktop: serde_json::Value,
+        #[serde(default)]
+        migrate_local_storage: bool,
+    },
+    #[serde(rename = "settings.subscribe")]
+    SettingsSubscribe {},
     #[serde(rename = "space.list")]
     SpaceList {},
     #[serde(rename = "space.create")]

@@ -1,7 +1,9 @@
 import { shallow } from "zustand/shallow";
 
-import type { DaemonState } from "../../daemon";
 import type { SessionUpdate } from "@/protocol";
+import type { Pin } from "@/store/pins";
+
+import type { DaemonState } from "../../daemon";
 
 export type SidebarRailState = Pick<DaemonState, "connection" | "snapshot" | "snapshotReady">;
 export type SidebarTreeState = Pick<
@@ -9,6 +11,15 @@ export type SidebarTreeState = Pick<
   "sessionUpdates" | "snapshot" | "taskKeepers" | "taskPullRequests"
 >;
 export type SidebarState = SidebarRailState & SidebarTreeState;
+
+// Keep shared project pins available for sync even when their button is hidden locally.
+export function isProjectPinAvailable(pin: Pin, state: SidebarRailState): boolean {
+  return (
+    pin.kind !== "project" ||
+    !state.snapshotReady ||
+    state.snapshot.projects.some((project) => project.name === pin.id)
+  );
+}
 
 const permissionRows = new WeakMap<SessionUpdate[], SessionUpdate[]>();
 let lastTranscripts: DaemonState["sessionUpdates"] | undefined;

@@ -17,6 +17,8 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "event", content = "data", rename_all = "camelCase")]
 pub enum Event {
+    #[serde(rename = "settings.changed")]
+    SettingsChanged {},
     #[serde(rename = "system.pathChanged")]
     PathChanged { reason: Option<String> },
     /// Full state snapshot, sent as the reply-adjacent first event after

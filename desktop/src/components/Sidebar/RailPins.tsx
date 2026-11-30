@@ -17,7 +17,7 @@ import { useUi } from "@/store/ui";
 import { SIDEBAR_STATE_META } from "./logic/stateMeta";
 import { resolveTaskState } from "./logic/taskState";
 import { RailButton } from "./RailButton";
-import type { SidebarRailState } from "./state";
+import { isProjectPinAvailable, type SidebarRailState } from "./state";
 
 const PIN_DRAG_MIME = "application/x-warpforge-pin";
 
@@ -285,25 +285,23 @@ export function RailPins({
 
   useEffect(() => {
     if (connection !== "connected" || !snapshotReady) return;
-    const projects = new Set(snapshot.projects.map((project) => project.name));
     const spaceIds = snapshot.spaces ? new Set(snapshot.spaces.map((space) => space.id)) : null;
     prune((pin) =>
-      pin.kind === "project"
-        ? projects.has(pin.id)
-        : pin.kind === "space"
-          ? !spaceIds || spaceIds.has(pin.id)
-          : pin.kind === "smith"
-            ? Object.keys(smiths).length === 0 || pin.id in smiths
-            : pin.kind === "task"
-              ? tasks.has(pin.id)
-              : true,
+      pin.kind === "space"
+        ? !spaceIds || spaceIds.has(pin.id)
+        : pin.kind === "smith"
+          ? Object.keys(smiths).length === 0 || pin.id in smiths
+          : pin.kind === "task"
+            ? tasks.has(pin.id)
+            : true,
     );
-  }, [connection, snapshotReady, snapshot.projects, snapshot.spaces, smiths, tasks, pins, prune]);
+  }, [connection, snapshotReady, snapshot.spaces, smiths, tasks, pins, prune]);
 
   if (pins.length === 0) return null;
   return (
     <>
       {pins.map((pin, index) => {
+        if (!isProjectPinAvailable(pin, state)) return null;
         const task = pin.kind === "task" ? tasks.get(pin.id) : undefined;
         if (pin.kind === "task" && !task) return null;
         return (

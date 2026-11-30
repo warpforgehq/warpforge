@@ -23,6 +23,7 @@ import { PullMethods } from "./pulls";
 import { RunnerMethods } from "./runner";
 import { RuntimeMethods } from "./runtime";
 import { SessionMethods } from "./sessions";
+import { SettingsMethods } from "./settings";
 import { SmithMethods } from "./smiths";
 import { TaskMethods } from "./tasks";
 import { TerminalMethods } from "./terminals";
@@ -70,6 +71,6 @@ const ComposedClient = KeeperMethods(
   ),
 );
 
-export class DaemonClient extends ComposedClient {}
+export class DaemonClient extends SettingsMethods(ComposedClient) {}
 
 export const daemon = new DaemonClient();
