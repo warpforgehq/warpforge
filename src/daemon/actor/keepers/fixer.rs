@@ -162,6 +162,9 @@ impl Daemon {
                 None => return Planning::Nothing,
             },
         };
+        if self.keepers_unattributed(task, &head) {
+            return Planning::Nothing;
+        }
         let mut on = self.keepers.on.get(task_id).cloned().unwrap_or_default();
         if let Some(ready) = ready.filter(|ready| ready.head == head) {
             on.extend(ready.keepers.iter().cloned());

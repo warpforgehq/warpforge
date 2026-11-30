@@ -27,6 +27,8 @@ struct Candidate {
     /// The task has no worktree and shares the project's checkout.
     folder: bool,
     base_branch: Option<String>,
+    /// For a `folder` task, the checkout HEAD last attributed.
+    since: Option<String>,
     overrides: BTreeMap<String, bool>,
 }
 
@@ -101,6 +103,12 @@ impl Daemon {
                     cwd: self.task_repo_path(&task.id)?,
                     folder: task.worktree.is_none(),
                     base_branch: task.base_branch.clone(),
+                    since: self
+                        .keepers
+                        .attributed_heads
+                        .get(&task.project)
+                        .filter(|_| task.worktree.is_none())
+                        .cloned(),
                     overrides: task
                         .keepers
                         .as_ref()
@@ -134,6 +142,9 @@ impl Daemon {
         self.keepers
             .on
             .retain(|task_id, _| eligible.contains(task_id.as_str()));
+        self.keepers
+            .evidence
+            .retain(|task_id, _| eligible.contains(task_id.as_str()));
         let ready = &self.keepers.ready;
         self.keepers.fixes.retain(|task_id, fix| {
             eligible.contains(task_id.as_str())
@@ -152,7 +163,7 @@ impl Daemon {
                 .on
                 .insert(result.task_id.clone(), result.keepers.clone());
         }
-        let ambiguous_projects = self.keepers_attribute_poll(&results);
+        self.keepers_attribute_poll(&results);
         for result in results {
             let Some(head) = result.head else {
                 continue;
@@ -164,9 +175,8 @@ impl Daemon {
                 continue;
             }
             let mid_turn = task.status == TaskStatus::Running;
-            let project = task.project.clone();
-            let ambiguous = ambiguous_projects.contains(&project);
             if result.folder {
+                let project = task.project.clone();
                 self.keepers.folder_heads.insert(project, head.clone());
             }
             self.keepers_supersede(&result.task_id, &head);
@@ -176,7 +186,6 @@ impl Daemon {
                     result.branch.as_deref(),
                     &head,
                     mid_turn,
-                    ambiguous,
                 )
             {
                 if let Some(watch) = self.keepers.watches.get_mut(&result.task_id) {
@@ -402,12 +411,19 @@ async fn poll(git: GitSource, candidates: Vec<Candidate>) -> Vec<Polled> {
                 } else {
                     None
                 };
+                let changed = match (&head, &candidate.since) {
+                    (Some(head), Some(since)) if head != since => {
+                        git.committed_paths(&candidate.cwd, since, head).await
+                    }
+                    _ => Vec::new(),
+                };
                 Polled {
                     head,
                     task_id: candidate.task_id,
                     keepers,
                     folder: candidate.folder,
                     branch,
+                    changed,
                 }
             }
         })

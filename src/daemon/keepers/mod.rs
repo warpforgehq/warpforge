@@ -2,6 +2,7 @@
 //! and validation, the built-in presets, and the per-task state the actor
 //! mirrors. The actor glue lives in `actor/keepers/`.
 
+mod commit_call;
 mod debounce;
 mod fix;
 mod git;
@@ -16,6 +17,7 @@ mod state;
 #[cfg(test)]
 mod tests;
 
+pub use commit_call::is_commit_command;
 pub use debounce::HeadWatch;
 pub use fix::{fix_prompt, owner_fix_prompt, stop_rule, FixItem};
 #[cfg(test)]

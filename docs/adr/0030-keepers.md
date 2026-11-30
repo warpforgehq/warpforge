@@ -113,18 +113,33 @@ the remote's default, `main` or `master`. Claiming it releases it from any
 other folder task of the project, so the session that committed last is the
 one its keepers report to. A turn that moved no HEAD claims nothing: an
 orchestrator's turns end constantly and would otherwise take the branch from
-the sub-agent whose commit it is. Attribution also happens at the poll, not
-only at a turn end: when the checkout's HEAD moved and exactly one folder
-task of the project is mid-turn, and its turn began on another HEAD, that
-task is the committer and claims the branch at once, and its own turn holds
-the check until it ends, so the findings and the fix go to the session that
-wrote the commit. A turn's starting HEAD is read from the checkout when the
-turn starts, not taken from the last poll, which can be 20 s old: an
+the sub-agent whose commit it is.
+
+**A session is the committer only on positive evidence** (backlog #166). When
+a poll sees the checkout's HEAD move, a folder task of the project is the
+committer only if, in the turn during which HEAD moved, it either ran a
+committing `git` shell call (`commit`, `merge`, `cherry-pick`, `revert`,
+`am`, `rebase`, `pull`), or Warpforge committed for it, or wrote a file that
+the new commits change (`git log --name-only <last attributed>..HEAD`). A
+commit call outranks a written path, and among equals the latest one wins,
+so two sessions with evidence resolve the same way every time. The committer
+claims the branch at once, and its own turn holds the check until it ends,
+so the findings and the fix go to the session that wrote the commit. Being
+mid-turn on the same branch or checkout is not evidence: an orchestrator
+talking to the owner while a worker commits gets nothing. A commit no session
+qualifies for — a hand commit in a terminal, or one whose harness reported
+neither the call nor the writes — is the owner's: the task that owns the
+branch keeps it and its keepers still check the HEAD, so the findings stay
+visible, but no fix prompt follows them into any session; the owner's **Send
+to agent** still can. Evidence is per turn: a turn's start clears it, unless
+the previous turn's end was not polled yet, and a turn whose starting HEAD is
+the new one did not make it. A turn's starting HEAD is read from the checkout
+when the turn starts, not taken from the last poll, which can be 20 s old: an
 orchestrator woken by a sub-agent's report would otherwise look like the
-author of the sub-agent's commit. Several
-mid-turn tasks leave the author ambiguous, so the new HEAD is not checked
-until at most one is running; nobody running means a hand commit in a
-terminal, and the current owner keeps the branch. A task that loses its
+author of the sub-agent's commit. *Rejected:* "exactly one folder task is
+mid-turn, so it is the committer" (the rule this replaces): attribution then
+followed the checkout, not the session, and an orchestrator on the same
+branch received a worker's findings as a fix prompt. A task that loses its
 branch has its open findings superseded — the new owner's next check reads
 the whole branch diff and reports anything still true. A branch no
 folder task owns goes, at the next poll, to the project's most recently
@@ -648,12 +663,8 @@ daemon reads only HEAD, not the log between.
 20. **A folder task's keepers check only its own branch, and a commit is
     attributed to the session that made it.** HEAD is read before the branch,
     so a switch between the two reads pauses the task instead of checking
-    another branch's HEAD under its name. At the poll a new HEAD with exactly
-    one folder task mid-turn is claimed by that task, the committer, and its
-    turn holds the check until it ends; several mid-turn tasks leave the
-    author ambiguous, so nothing checks until at most one is running. A fix
-    into the shared checkout waits while another folder session of the
-    project is mid-turn.
+    another branch's HEAD under its name. A fix into the shared checkout
+    waits while another folder session of the project is mid-turn.
 21. **A switch counts from the moment it flips.** A poll, a ready read or a
     change read in flight carries the switches from when it started; each
     re-reads the task's switches when it lands, so a keeper switched off
@@ -663,6 +674,14 @@ daemon reads only HEAD, not the log between.
     parent chain when attributing a branch claim; children with their own
     worktree keep independent ownership. Unrelated folder tasks still
     transfer ownership normally.
+23. **No committer without positive evidence.** A session claims a new HEAD
+    only for a committing `git` call or a Warpforge commit in the turn during
+    which HEAD moved, or for a written path the new commits change; being
+    mid-turn on the same branch or checkout never counts, and a turn that
+    moved no HEAD claims nothing. Several candidates resolve by rank: a commit
+    call over a path, then the latest. A HEAD nobody qualifies for is the
+    owner's: it is checked and its findings shown, but no fix prompt goes into
+    any session.
 
 ## Consequences
 

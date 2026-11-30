@@ -33,9 +33,8 @@ impl Daemon {
 
     pub(crate) fn keepers_turn_started(&mut self, task_id: &str) {
         if let Some(task) = self.tasks.get(task_id).filter(|t| t.worktree.is_none()) {
-            let head = self.keepers.folder_heads.get(&task.project).cloned();
-            self.keepers.turn_heads.insert(task_id.to_string(), head);
-            self.keepers_read_turn_head(task_id);
+            let project = task.project.clone();
+            self.keepers_folder_turn_started(task_id, &project);
         }
         let Some(run_id) = self.keeper_flight_of(task_id) else {
             return;
