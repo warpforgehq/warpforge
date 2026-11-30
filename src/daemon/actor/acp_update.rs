@@ -52,17 +52,20 @@ impl Daemon {
                 status,
                 kind,
                 content,
-            } => self.emit_acp_session(
-                &task_id,
-                wire::SessionUpdate::ToolCall {
-                    tool_call_id: id,
-                    title,
-                    status: wireconv::tool_status(&status),
-                    started_at: None,
-                    tool_kind: kind,
-                    content,
-                },
-            ),
+            } => {
+                self.keepers_tool_call(&task_id, &id, &kind, &title, &status);
+                self.emit_acp_session(
+                    &task_id,
+                    wire::SessionUpdate::ToolCall {
+                        tool_call_id: id,
+                        title,
+                        status: wireconv::tool_status(&status),
+                        started_at: None,
+                        tool_kind: kind,
+                        content,
+                    },
+                )
+            }
             AcpUpdate::Plan { entries } => {
                 self.emit_acp_session(&task_id, wire::SessionUpdate::Plan { entries })
             }
@@ -117,6 +120,7 @@ impl Daemon {
                 deletions,
                 hunks,
             } => {
+                self.keepers_wrote(&task_id, &path);
                 let update = wire::SessionUpdate::FileEdit {
                     path,
                     tool_call_id: Some(tool_call_id),

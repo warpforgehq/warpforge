@@ -2,12 +2,10 @@
 //! folder*): the task owns the branch its last turn ended on, and its keepers
 //! check only while the shared checkout is on that branch.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use warpforge_protocol as wire;
 
-use super::KeeperCommand;
-use crate::daemon::actor::Command;
 use crate::daemon::actor::Daemon;
 use crate::daemon::task::{Task, TaskStatus};
 
@@ -16,14 +14,12 @@ pub(crate) const NO_BRANCH: &str =
 pub(crate) const SHARED_CHECKOUT_BUSY: &str = "another session is working in this checkout";
 
 impl Daemon {
-    /// Claim the branch when the task's turn just ended on it, or when it is
-    /// the branch's heir, then say whether the checkout is on its branch.
+    /// Claim the branch when Warpforge just committed for the task, or when
+    /// it is the branch's heir, then say whether the checkout is on its branch.
     /// @param task_id a task without a worktree
     /// @param branch the checkout's branch, `None` on the base or detached
     /// @param head the checkout's HEAD
     /// @param mid_turn whether the task's agent is working
-    /// @param ambiguous whether this poll's new HEAD has several possible
-    /// committers, so nobody may check it yet
     /// @returns whether the task's keepers may check this HEAD
     pub(super) fn keepers_checkout(
         &mut self,
@@ -31,7 +27,6 @@ impl Daemon {
         branch: Option<&str>,
         head: &str,
         mid_turn: bool,
-        ambiguous: bool,
     ) -> bool {
         let turn_ended = !mid_turn
             && self
@@ -40,12 +35,13 @@ impl Daemon {
                 .get(task_id)
                 .is_some_and(|watch| watch.nudged());
         let committed = turn_ended && self.keepers_turn_committed(task_id, head);
-        if !ambiguous {
-            if let Some(branch) = branch {
-                if committed || self.keepers_heir(task_id, branch) {
-                    self.keepers_claim(task_id, branch);
-                }
+        if let Some(branch) = branch {
+            if committed || self.keepers_heir(task_id, branch) {
+                self.keepers_claim(task_id, branch);
             }
+        }
+        if committed {
+            self.keepers_attributed(task_id, head);
         }
         let owned = self
             .tasks
@@ -53,9 +49,7 @@ impl Daemon {
             .and_then(|task| task.keepers.as_ref())
             .and_then(|keepers| keepers.branch.clone());
         let held = match (owned, branch) {
-            (Some(owned), Some(branch)) if owned == branch => {
-                ambiguous.then(|| SHARED_CHECKOUT_BUSY.to_string())
-            }
+            (Some(owned), Some(branch)) if owned == branch => None,
             (Some(owned), Some(branch)) => {
                 Some(format!("the checkout is on {branch}, not {owned}"))
             }
@@ -65,119 +59,6 @@ impl Daemon {
         let checks = held.is_none();
         self.keepers_edit_task(task_id, |keepers| keepers.held = held);
         checks
-    }
-
-    /// Attribute this poll's new HEADs (ADR 0030, *Product shape*): when a
-    /// checkout's HEAD moved and exactly one folder task of the project is
-    /// mid-turn, that task is the committer and claims the branch at once.
-    /// Several mid-turn tasks leave the author ambiguous, so nobody claims and
-    /// the owner is held until a later poll resolves it.
-    /// @param results one entry per eligible task, as the poll read them
-    /// @returns the projects whose new HEAD's author is still ambiguous
-    pub(super) fn keepers_attribute_poll(&mut self, results: &[super::Polled]) -> HashSet<String> {
-        let mut running: HashMap<String, Vec<String>> = HashMap::new();
-        let mut checkout: HashMap<String, (String, String)> = HashMap::new();
-        for result in results {
-            if !result.folder {
-                continue;
-            }
-            let Some(task) = self.tasks.get(&result.task_id) else {
-                continue;
-            };
-            if task.status == TaskStatus::Running {
-                running
-                    .entry(task.project.clone())
-                    .or_default()
-                    .push(result.task_id.clone());
-            }
-            if let (Some(branch), Some(head)) = (&result.branch, &result.head) {
-                checkout
-                    .entry(task.project.clone())
-                    .or_insert_with(|| (branch.clone(), head.clone()));
-            }
-        }
-        let mut ambiguous = HashSet::new();
-        for (project, (branch, head)) in &checkout {
-            match self.keepers.attributed_heads.get(project) {
-                Some(seen) if seen == head => continue,
-                // The first HEAD this daemon sees (a start) has no committer
-                // to find; only a move after it is attributed.
-                None => {
-                    self.keepers
-                        .attributed_heads
-                        .insert(project.clone(), head.clone());
-                    continue;
-                }
-                Some(_) => {}
-            }
-            let runners = running.get(project).map(Vec::as_slice).unwrap_or(&[]);
-            match runners {
-                [_, _, ..] => {
-                    ambiguous.insert(project.clone());
-                    continue;
-                }
-                [sole] if self.keepers_running_since_before(sole, head) => {
-                    self.keepers_claim(sole, branch);
-                }
-                // Its turn began after the commit: the committer's turn has
-                // ended, and its end claims the branch.
-                [_] => {}
-                // A hand commit with nobody running stays with the owner.
-                [] => {}
-            }
-            self.keepers
-                .attributed_heads
-                .insert(project.clone(), head.clone());
-        }
-        ambiguous
-    }
-
-    /// The turn that just ended moved the checkout's HEAD, or Warpforge
-    /// committed for the task outside a turn.
-    fn keepers_turn_committed(&mut self, task_id: &str, head: &str) -> bool {
-        self.keepers
-            .turn_heads
-            .remove(task_id)
-            .flatten()
-            .is_none_or(|start| start != head)
-    }
-
-    /// The last poll's HEAD can be 20 s old; read the checkout's HEAD now so
-    /// a turn that starts right after another session's commit is not taken
-    /// for its author.
-    pub(super) fn keepers_read_turn_head(&self, task_id: &str) {
-        let Some(cwd) = self.task_repo_path(task_id) else {
-            return;
-        };
-        let git = self.keepers.git.clone();
-        let cmd_tx = self.cmd_tx.clone();
-        let task_id = task_id.to_string();
-        tokio::spawn(async move {
-            let head = git.head(&cwd).await;
-            let read = KeeperCommand::TurnHead { task_id, head };
-            let _ = cmd_tx.send(Command::Keepers(read)).await;
-        });
-    }
-
-    /// Keep the HEAD read at the start of a turn that is still running.
-    /// @param task_id the task whose turn started
-    /// @param head the checkout's HEAD then, `None` when it could not be read
-    pub(super) fn keepers_turn_head(&mut self, task_id: &str, head: Option<String>) {
-        let running = self
-            .tasks
-            .get(task_id)
-            .is_some_and(|task| task.status == TaskStatus::Running);
-        if let (true, Some(head), Some(start)) =
-            (running, head, self.keepers.turn_heads.get_mut(task_id))
-        {
-            *start = Some(head);
-        }
-    }
-
-    /// The task's current turn began on another HEAD than `head`, so the
-    /// commit can be its own.
-    fn keepers_running_since_before(&self, task_id: &str, head: &str) -> bool {
-        matches!(self.keepers.turn_heads.get(task_id), Some(Some(start)) if start != head)
     }
 
     /// Whether the task already owns a branch of the project's checkout.

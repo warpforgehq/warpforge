@@ -2,6 +2,7 @@
 //! findings, the HEAD poll, the read-only checker sessions, and the one
 //! exhaustive match over `KeeperCommand`.
 
+mod attribution;
 mod checker;
 pub(crate) mod checkout;
 mod finish;
@@ -179,6 +180,8 @@ pub struct Polled {
     pub folder: bool,
     /// For a `folder` task, the checkout's branch unless it is the base.
     pub branch: Option<String>,
+    /// For a `folder` task whose HEAD moved, the paths the new commits change.
+    pub changed: Vec<String>,
 }
 
 /// A run handed to a checker and not finished yet.
@@ -221,6 +224,13 @@ pub(crate) struct KeepersState {
     attributed_heads: HashMap<String, String>,
     /// A folder task's checkout HEAD when its current turn started.
     turn_heads: HashMap<String, Option<String>>,
+    /// What each folder task did in its current or just-ended turn that can
+    /// make it a commit's author.
+    evidence: HashMap<String, attribution::Evidence>,
+    /// Orders commit calls and writes across sessions.
+    evidence_seq: u64,
+    /// Each project's checkout HEAD that no session made: no fix follows it.
+    unattributed: HashMap<String, String>,
 }
 
 /// The ready keepers asked for on one HEAD; the fixer waits for all of them.
@@ -275,7 +285,10 @@ impl Daemon {
                 let _ = reply.send(self.keeper_task_state(&task_id));
             }
             KeeperCommand::Poll => self.keepers_poll(),
-            KeeperCommand::Committed { task_id } => self.keepers_nudge(&task_id),
+            KeeperCommand::Committed { task_id } => {
+                self.keepers_warpforge_committed(&task_id);
+                self.keepers_nudge(&task_id);
+            }
             KeeperCommand::Polled { results } => self.keepers_polled(results),
             KeeperCommand::Gathered {
                 task_id,

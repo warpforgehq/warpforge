@@ -48,6 +48,8 @@ pub struct Scripted {
     pub dirty: std::collections::HashSet<String>,
     /// Each worktree's files with uncommitted changes.
     pub changed_files: std::collections::HashMap<String, Vec<String>>,
+    /// Each checkout's paths changed by the commits a poll finds new.
+    pub committed_paths: std::collections::HashMap<String, Vec<String>>,
     /// Checkouts on a branch other than the base.
     pub branches: std::collections::HashMap<String, String>,
     /// Holds every change read until cleared.
@@ -131,6 +133,35 @@ impl GitSource {
         {
             let names = git(cwd, &["diff", "--name-only", "HEAD"]).await?;
             Ok(names.lines().map(str::to_string).collect())
+        }
+    }
+
+    /// @param cwd a checkout
+    /// @param since the HEAD last attributed
+    /// @param head the checkout's HEAD now
+    /// @returns the paths the commits in `since..head` change, empty when
+    /// they cannot be read
+    pub async fn committed_paths(&self, cwd: &str, since: &str, head: &str) -> Vec<String> {
+        #[cfg(test)]
+        {
+            let _ = (since, head);
+            let Some(script) = self.scripted.as_ref() else {
+                return Vec::new();
+            };
+            let script = script.lock().unwrap();
+            script.committed_paths.get(cwd).cloned().unwrap_or_default()
+        }
+        #[cfg(not(test))]
+        {
+            let range = format!("{since}..{head}");
+            let Ok(names) = git(cwd, &["log", "--format=", "--name-only", &range]).await else {
+                return Vec::new();
+            };
+            names
+                .lines()
+                .filter(|name| !name.is_empty())
+                .map(str::to_string)
+                .collect()
         }
     }
 
