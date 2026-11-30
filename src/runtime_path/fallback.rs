@@ -71,13 +71,62 @@ fn npmrc_prefix(file: &Path, home: &Path) -> Option<PathBuf> {
     )
 }
 
+const MAX_ALIAS_HOPS: usize = 5;
+
 fn nvm_default(nvm: &Path) -> Option<PathBuf> {
-    let alias = std::fs::read_to_string(nvm.join("alias/default")).ok()?;
-    let version = alias.trim().trim_start_matches('v');
-    if version.is_empty() || !version.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
-        return None;
+    let versions = installed_node_versions(&nvm.join("versions/node"));
+    let mut alias = "default".to_string();
+    for _ in 0..=MAX_ALIAS_HOPS {
+        let target = std::fs::read_to_string(nvm.join("alias").join(&alias)).ok()?;
+        let target = target.trim();
+        let lts = target.strip_prefix("lts/");
+        let chosen = match target {
+            "node" | "stable" => versions.iter().max_by(|a, b| a.0.cmp(&b.0)),
+            _ if lts == Some("*") => highest_lts(&versions),
+            _ if lts.is_some() && !nvm.join("alias").join(target).is_file() => {
+                highest_lts(&versions)
+            }
+            _ => match numeric_version(target) {
+                Some(prefix) => versions
+                    .iter()
+                    .filter(|(version, _)| version.starts_with(&prefix))
+                    .max_by(|a, b| a.0.cmp(&b.0)),
+                None => {
+                    alias = target.to_string();
+                    continue;
+                }
+            },
+        };
+        return chosen.map(|(_, dir)| nvm.join("versions/node").join(dir).join("bin"));
     }
-    Some(nvm.join(format!("versions/node/v{version}/bin")))
+    None
+}
+
+fn installed_node_versions(dir: &Path) -> Vec<(Vec<u64>, OsString)> {
+    let Ok(read) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    read.flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name();
+            let version = numeric_version(name.to_str()?.strip_prefix('v')?)?;
+            Some((version, name))
+        })
+        .collect()
+}
+
+fn highest_lts(versions: &[(Vec<u64>, OsString)]) -> Option<&(Vec<u64>, OsString)> {
+    versions
+        .iter()
+        .filter(|(version, _)| version[0].is_multiple_of(2))
+        .max_by(|a, b| a.0.cmp(&b.0))
+}
+
+fn numeric_version(text: &str) -> Option<Vec<u64>> {
+    text.trim_start_matches('v')
+        .split('.')
+        .map(|part| part.parse().ok())
+        .collect()
 }
 
 #[cfg(test)]
@@ -117,5 +166,75 @@ mod tests {
             entries(&result).collect::<Vec<_>>(),
             [local, pnpm, npm, node]
         );
+    }
+
+    fn nvm_tree(versions: &[&str], aliases: &[(&str, &str)]) -> tempfile::TempDir {
+        let temp = tempfile::tempdir().unwrap();
+        for version in versions {
+            std::fs::create_dir_all(temp.path().join("versions/node").join(version).join("bin"))
+                .unwrap();
+        }
+        for (name, target) in aliases {
+            let file = temp.path().join("alias").join(name);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, format!("{target}\n")).unwrap();
+        }
+        temp
+    }
+
+    fn resolved_default(versions: &[&str], aliases: &[(&str, &str)]) -> Option<String> {
+        let nvm = nvm_tree(versions, aliases);
+        nvm_default(nvm.path()).map(|bin| {
+            let version = bin.parent().unwrap().file_name().unwrap();
+            version.to_string_lossy().into_owned()
+        })
+    }
+
+    #[test]
+    fn nvm_default_resolves_partial_versions_against_installed_ones() {
+        let installed = ["v18.20.4", "v20.9.0", "v20.19.5", "v21.7.3", "v22.5.1"];
+        let case = |alias| resolved_default(&installed, &[("default", alias)]);
+        assert_eq!(case("20").as_deref(), Some("v20.19.5"));
+        assert_eq!(case("v20.9").as_deref(), Some("v20.9.0"));
+        assert_eq!(case("18.20.4").as_deref(), Some("v18.20.4"));
+        assert_eq!(case("19"), None);
+    }
+
+    #[test]
+    fn nvm_default_resolves_named_aliases() {
+        let installed = ["v18.20.4", "v20.19.5", "v23.1.0"];
+        let case = |aliases: &[(&str, &str)]| resolved_default(&installed, aliases);
+        assert_eq!(case(&[("default", "node")]).as_deref(), Some("v23.1.0"));
+        assert_eq!(case(&[("default", "stable")]).as_deref(), Some("v23.1.0"));
+        assert_eq!(case(&[("default", "lts/*")]).as_deref(), Some("v20.19.5"));
+        assert_eq!(
+            case(&[("default", "lts/hydrogen"), ("lts/hydrogen", "v18.20.4")]).as_deref(),
+            Some("v18.20.4")
+        );
+        assert_eq!(
+            case(&[("default", "lts/iron")]).as_deref(),
+            Some("v20.19.5")
+        );
+        assert_eq!(
+            case(&[("default", "work"), ("work", "18")]).as_deref(),
+            Some("v18.20.4")
+        );
+    }
+
+    #[test]
+    fn nvm_default_stops_after_five_alias_hops() {
+        let case = |aliases: &[(&str, &str)]| resolved_default(&["v20.19.5"], aliases);
+        let chain = [
+            ("default", "a"),
+            ("a", "b"),
+            ("b", "c"),
+            ("c", "d"),
+            ("d", "e"),
+        ];
+        let five_hops = [&chain[..], &[("e", "20")][..]].concat();
+        let six_hops = [&chain[..], &[("e", "f"), ("f", "20")][..]].concat();
+        assert_eq!(case(&five_hops).as_deref(), Some("v20.19.5"));
+        assert_eq!(case(&six_hops), None);
+        assert_eq!(case(&[("default", "default")]), None);
     }
 }

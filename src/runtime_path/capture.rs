@@ -5,7 +5,7 @@ use std::os::unix::{ffi::OsStringExt, process::CommandExt};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use super::{entries, is_system_dir};
+use super::{entries, is_system_dir, merge};
 
 const BEGIN: &[u8] = b"\x1eWARPFORGE_PATH_BEGIN\x1f";
 const END: &[u8] = b"\x1eWARPFORGE_PATH_END\x1f";
@@ -14,35 +14,42 @@ const SCRIPT: &str =
 const LIMIT: Duration = Duration::from_secs(10);
 const MAX_OUTPUT: usize = 256 * 1024;
 
-pub(super) fn login_path(inherited: &OsStr, fallback: &OsStr) -> Result<OsString, String> {
-    capture_login_path(fallback, |mode| capture(inherited, mode))
+pub(super) fn login_path(inherited: &OsStr) -> Result<OsString, String> {
+    capture_login_path(|mode| capture(inherited, mode))
 }
 
+/// Runs both shells concurrently so startup waits only for the slower one.
 fn capture_login_path(
-    fallback: &OsStr,
-    mut capture: impl FnMut(&str) -> Result<OsString, String>,
+    capture: impl Fn(&str) -> Result<OsString, String> + Sync,
 ) -> Result<OsString, String> {
-    // Interactive rc files often initialize version managers. A login shell
-    // that only returns system and fallback locations may have skipped them.
-    let login = capture("-lc");
-    if let Ok(path) = &login {
-        if entries(path)
-            .any(|dir| dir.is_dir() && !is_system_dir(&dir) && !entries(fallback).any(|p| p == dir))
-        {
-            return Ok(path.clone());
-        }
+    let attempt = |mode| {
+        let once = || capture(mode).and_then(usable);
+        once().or_else(|_| once())
+    };
+    // Interactive rc files often initialize version managers that a
+    // non-interactive login shell skips, so interactive entries go first.
+    let (interactive, login) = std::thread::scope(|scope| {
+        let interactive = scope.spawn(|| attempt("-ilc"));
+        let login = attempt("-lc");
+        let interactive = interactive
+            .join()
+            .unwrap_or_else(|_| Err("interactive capture panicked".into()));
+        (interactive, login)
+    });
+    match (interactive, login) {
+        (Ok(interactive), Ok(login)) => Ok(merge(&interactive, &login)),
+        (Ok(path), Err(_)) | (Err(_), Ok(path)) => Ok(path),
+        (Err(interactive), Err(login)) => Err(format!(
+            "could not capture login-shell PATH: {interactive}; {login}"
+        )),
     }
-    let mut interactive = || capture("-ilc").and_then(usable_interactive);
-    interactive()
-        .or_else(|_| interactive())
-        .map_err(|error| format!("could not capture login-shell PATH: {error}"))
 }
 
-fn usable_interactive(path: OsString) -> Result<OsString, String> {
+fn usable(path: OsString) -> Result<OsString, String> {
     if entries(&path).any(|dir| !is_system_dir(&dir) && dir.is_dir()) {
         Ok(path)
     } else {
-        Err("interactive login shell returned only system or unavailable PATH directories".into())
+        Err("login shell returned only system or unavailable PATH directories".into())
     }
 }
 
@@ -175,31 +182,64 @@ mod tests {
     }
 
     #[test]
-    fn prefers_noninteractive_login_when_it_adds_existing_directories() {
+    fn merges_interactive_entries_before_login_entries() {
         let temp = tempfile::tempdir().unwrap();
-        let path = temp.path().as_os_str();
-        let result = capture_login_path(OsStr::new("/bin"), |mode| {
-            assert_eq!(mode, "-lc");
-            Ok(path.to_os_string())
-        });
-        assert_eq!(result.unwrap(), path);
+        let brew = temp.path().join("homebrew/sbin");
+        let nvm = temp.path().join(".nvm/versions/node/v20.19.5/bin");
+        for dir in [&brew, &nvm] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        let file = shell(&format!(
+            "if [ \"$1\" = -ilc ]; then PATH={}:{}:/usr/bin; else PATH={}:/usr/bin; fi; eval \"$2\"",
+            nvm.display(),
+            brew.display(),
+            brew.display()
+        ));
+        let result = capture_login_path(|mode| {
+            capture_from(
+                file.as_os_str(),
+                OsStr::new("/usr/bin:/bin"),
+                mode,
+                Duration::from_secs(5),
+            )
+        })
+        .unwrap();
+        assert_eq!(
+            entries(&result).collect::<Vec<_>>(),
+            [nvm, brew, "/usr/bin".into()]
+        );
     }
 
     #[test]
-    fn a_bare_login_path_falls_back_to_interactive_with_one_retry() {
+    fn either_shell_alone_is_enough_and_each_retries_once() {
         let temp = tempfile::tempdir().unwrap();
-        let mut modes = Vec::new();
-        let result = capture_login_path(OsStr::new("/usr/bin:/bin"), |mode| {
-            modes.push(mode.to_string());
-            match modes.len() {
-                1 => Ok("/usr/bin:/bin".into()),
-                2 => Err("timed out".into()),
-                3 => Ok(temp.path().as_os_str().to_os_string()),
-                _ => panic!("unexpected attempt"),
-            }
-        });
-        assert_eq!(modes, ["-lc", "-ilc", "-ilc"]);
-        assert_eq!(result.unwrap(), temp.path().as_os_str());
+        let path = temp.path().as_os_str();
+        for failing in ["-ilc", "-lc"] {
+            let modes = std::sync::Mutex::new(Vec::new());
+            let result = capture_login_path(|mode| {
+                modes.lock().unwrap().push(mode.to_string());
+                if mode == failing {
+                    Err("timed out".into())
+                } else {
+                    Ok(path.to_os_string())
+                }
+            });
+            assert_eq!(result.unwrap(), path);
+            let modes = modes.into_inner().unwrap();
+            assert_eq!(modes.iter().filter(|m| *m == failing).count(), 2);
+            assert_eq!(modes.len(), 3);
+        }
+    }
+
+    #[test]
+    fn fails_only_when_both_shells_fail() {
+        let error = capture_login_path(|mode| match mode {
+            "-ilc" => Err("timed out".into()),
+            _ => Ok("/usr/bin:/bin".into()),
+        })
+        .unwrap_err();
+        assert!(error.contains("timed out"), "{error}");
+        assert!(error.contains("only system"), "{error}");
     }
 
     #[test]
