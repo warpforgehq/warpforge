@@ -4,13 +4,14 @@ import { browser, onBrowserState, onBrowserTitle } from "./browserClient";
 import {
   loadBrowserSession,
   loadLiveBrowserSession,
-  onAgentTab,
-  saveBrowserSession,
+  onBrowserTabChange,
   saveLiveBrowserSession,
 } from "./browserSession";
 
 export interface BrowserTab {
   id: string;
+  /** Task-owned webviews are opened by the agent driver and last only in memory. */
+  agentOwned?: true;
   /** The URL actually showing, updated from navigation events. */
   url: string;
   title: string;
@@ -63,7 +64,7 @@ export function useBrowserTabs(project: string): BrowserTabs {
   const [tabs, setTabs] = useState<BrowserTab[]>(() => {
     const current = loadLiveBrowserSession(project);
     // A load that finished while the pane was away never reported back.
-    if (current) return current.tabs.map((t) => ({ ...t, loading: false }));
+    if (current?.tabs.length) return current.tabs.map((t) => ({ ...t, loading: false }));
     const saved = loadBrowserSession(project);
     if (saved) {
       return saved.tabs.map((t) => ({
@@ -95,7 +96,6 @@ export function useBrowserTabs(project: string): BrowserTabs {
   // Persist the open pages so a restart reopens them into the kept-alive login.
   useEffect(() => {
     saveLiveBrowserSession(project, { tabs, activeId });
-    saveBrowserSession(project, { tabs: tabs.map((t) => ({ id: t.id, url: t.url })), activeId });
   }, [project, tabs, activeId]);
 
   useEffect(() => {
@@ -137,21 +137,6 @@ export function useBrowserTabs(project: string): BrowserTabs {
     };
   }, []);
 
-  // The agent's tab joins the strip and takes focus when the agent opens a page,
-  // so what it acts on is what the pane shows.
-  useEffect(
-    () =>
-      onAgentTab(project, ({ id, url, title = "Agent" }) => {
-        setTabs((list) =>
-          list.some((t) => t.id === id)
-            ? list
-            : [...list, { id, url, title, loading: true, entries: [url], pos: 0 }],
-        );
-        setActiveId(id);
-      }),
-    [project],
-  );
-
   const activeRef = useRef(activeId);
   activeRef.current = activeId;
 
@@ -164,9 +149,9 @@ export function useBrowserTabs(project: string): BrowserTabs {
     setActiveId(tab.id);
   }, [project]);
 
-  const closeTab = useCallback(
+  const removeTab = useCallback(
     (id: string) => {
-      void browser.close(id);
+      pendingMove.current.delete(id);
       // Closing the last tab leaves a fresh one, so the browser always has a
       // tab for the address bar to load into.
       const fresh = makeTab(project, BROWSER_START);
@@ -174,13 +159,44 @@ export function useBrowserTabs(project: string): BrowserTabs {
         const rest = list.filter((t) => t.id !== id);
         return rest.length > 0 ? rest : [fresh];
       });
-      if (activeRef.current !== id) return;
       const list = tabsRef.current;
       const rest = list.filter((t) => t.id !== id);
-      const idx = list.findIndex((t) => t.id === id);
-      setActiveId(rest.length > 0 ? rest[Math.min(idx, rest.length - 1)].id : fresh.id);
+      const idx = Math.max(
+        0,
+        list.findIndex((t) => t.id === id),
+      );
+      setActiveId((current) => {
+        if (current !== id) return current;
+        return rest.length > 0 ? rest[Math.min(idx, rest.length - 1)].id : fresh.id;
+      });
     },
     [project],
+  );
+
+  useEffect(
+    () =>
+      onBrowserTabChange(project, (change) => {
+        if (change.kind === "remove") {
+          removeTab(change.id);
+          return;
+        }
+        const { tab } = change;
+        setTabs((list) =>
+          list.some((t) => t.id === tab.id)
+            ? list
+            : [...list, { ...tab, loading: true, entries: [tab.url], pos: 0 }],
+        );
+        setActiveId(tab.id);
+      }),
+    [project, removeTab],
+  );
+
+  const closeTab = useCallback(
+    (id: string) => {
+      void browser.close(id);
+      removeTab(id);
+    },
+    [removeTab],
   );
 
   const setActive = useCallback((id: string) => setActiveId(id), []);

@@ -2,7 +2,12 @@ import { act, renderHook } from "@testing-library/react";
 import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { clearBrowserSession, showAgentTab } from "./browserSession";
+import {
+  clearBrowserSession,
+  loadBrowserSession,
+  removeAgentTab,
+  showBrowserTab,
+} from "./browserSession";
 import { BROWSER_START, useBrowserTabs } from "./useBrowserTabs";
 
 function activeTab(result: { current: ReturnType<typeof useBrowserTabs> }) {
@@ -26,11 +31,22 @@ describe("useBrowserTabs", () => {
   it("adds the agent's tab and makes it active when the agent opens a page", () => {
     const { result } = renderHook(() => useBrowserTabs("p"));
     const users = result.current.activeId;
-    act(() => showAgentTab("p", { id: "p:agent", url: "http://localhost:4001/" }));
+    const agent = {
+      id: "p:agent",
+      url: "http://localhost:4001/",
+      title: "Agent",
+      agentOwned: true,
+    } as const;
+    act(() => showBrowserTab("p", agent));
     expect(result.current.tabs.map((t) => t.id)).toEqual([users, "p:agent"]);
     expect(result.current.activeId).toBe("p:agent");
-    act(() => showAgentTab("p", { id: "p:agent", url: "http://localhost:4001/a" }));
+    act(() => showBrowserTab("p", { ...agent, url: "http://localhost:4001/a" }));
     expect(result.current.tabs).toHaveLength(2);
+    expect(loadBrowserSession("p")?.tabs.map((t) => t.id)).toEqual([users]);
+    expect(loadBrowserSession("p")?.activeId).toBe(users);
+    act(() => removeAgentTab("p", agent.id));
+    expect(result.current.tabs.map((t) => t.id)).toEqual([users]);
+    expect(result.current.activeId).toBe(users);
   });
 
   it("opens a new start tab and makes it active", () => {

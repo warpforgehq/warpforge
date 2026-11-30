@@ -258,7 +258,7 @@ Deletes the automation and its run history permanently, and stops a run in fligh
 
 ## Browser — act in the in-app browser
 
-Available in every session bound to a project, while the desktop app is open. The tools work in the agent's own tab in the project's [Browser](/guides/browser/), signed in as you: `browser_navigate` opens it and makes it active, and every other tool acts in it, never in the user's tabs. Each result names the tab it came from.
+Available to Warpforge tasks bound to a project while the desktop app is open. `browser_navigate` opens and selects the task's Agent tab in the project's browser. Every other tool acts in that task's tab, using the app's shared sign-ins. Each result names the tab it came from. [Browser guide](/guides/browser/)
 
 The project's own services (every port [Warpforge assigned](/concepts/ports/) to its services and port-forwards, on `localhost`) are allowed. Any other site raises a permission prompt in the task's chat before the action runs: **allow** for that action, **allow always** for that site for the rest of the task, **deny** to stop. The check runs right before every action, on the page actually loaded in the tab. Everything read from a page comes back inside a block marked as untrusted data.
 

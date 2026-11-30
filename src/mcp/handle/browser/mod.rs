@@ -40,9 +40,9 @@ pub(super) async fn dispatch(
     project: &str,
     args: &Value,
 ) -> Result<Vec<Value>> {
-    if project.is_empty() {
+    if project.is_empty() || task.is_empty() {
         return Err(anyhow!(
-            "the browser tools need a session bound to a project"
+            "the browser tools need a Warpforge task bound to a project"
         ));
     }
     let action = action_for(name, args)?;

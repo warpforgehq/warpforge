@@ -24,8 +24,8 @@ pub(crate) const ASK_TIMEOUT: Duration = Duration::from_secs(300);
 /// @param handle the daemon actor
 /// @param clients the connected clients, one of which owns the browser
 /// @param grants origins the user allowed for the rest of a task
-/// @param project the project whose browser tab is driven
-/// @param task_id the agent's task, where approval prompts appear
+/// @param project the project whose service origins are allowed
+/// @param task_id the task that owns the tab and receives approval prompts
 /// @param action what to do
 /// @returns the desktop's result, or a message for the agent
 pub(crate) async fn act(
@@ -39,6 +39,17 @@ pub(crate) async fn act(
     let snapshot = handle.snapshot().await;
     if !snapshot.projects.iter().any(|p| p.name == project) {
         return Err(format!("no project named '{project}'"));
+    }
+    let task = snapshot
+        .tasks
+        .iter()
+        .find(|task| task.id == task_id && task.project == project)
+        .ok_or("the browser tools need a Warpforge task in this project")?;
+    if matches!(
+        task.status,
+        wire::TaskStatus::Done | wire::TaskStatus::Interrupted
+    ) {
+        return Err("this task has ended; resume it to use the browser".into());
     }
     let mut allowed = origins::service_origins(&snapshot, project);
     allowed.extend(grants.of(task_id));
@@ -66,6 +77,7 @@ pub(crate) async fn act(
     loop {
         let body = wire::ClientRequestBody::Browser {
             project: project.to_string(),
+            task_id: task_id.to_string(),
             action: action.clone(),
             allowed_origins: allowed.clone(),
         };
@@ -111,7 +123,7 @@ async fn keep_evidence(
     mut result: Value,
 ) -> Value {
     let data = field(&result, "data").to_string();
-    if !matches!(action, wire::BrowserAction::Screenshot) || task_id.is_empty() || data.is_empty() {
+    if !matches!(action, wire::BrowserAction::Screenshot) || data.is_empty() {
         return result;
     }
     let mime = match field(&result, "mimeType") {
@@ -218,13 +230,6 @@ async fn approve(
     action: &wire::BrowserAction,
     log: &Log<'_>,
 ) -> Result<(), String> {
-    if task_id.is_empty() {
-        log.decision(origin, "refused: no task to ask on");
-        return Err(format!(
-            "{origin} is not one of this project's services, and this session has no Warpforge \
-             task to ask the user on, so the action did not run"
-        ));
-    }
     let title = format!(
         "Let the agent {} on {origin} in the browser? It acts in your signed-in session; \
          \"allow always\" covers {origin} for the rest of this task.",

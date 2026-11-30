@@ -75,7 +75,7 @@ Ask for it in plain words: *"open the signup page, register a test user and tell
 
 | Tool | What it does |
 | --- | --- |
-| `browser_navigate` | Opens an address in the project's tab and waits for it to load |
+| `browser_navigate` | Opens an address in the task's Agent tab and waits for it to load |
 | `browser_snapshot` | Reads the page as a compact outline — headings, text, and every link, button and field with a short reference; can list only the actionable parts, or just one region |
 | `browser_click` | Clicks one of those elements |
 | `browser_type` | Fills a field or picks an option, and can press Enter to submit |
@@ -85,7 +85,9 @@ Ask for it in plain words: *"open the signup page, register a test user and tell
 | `browser_screenshot` | Takes a picture of what the page shows |
 | `browser_console` | Reads the page's recent console messages and errors |
 
-The agent works in its own **Agent** tab. Its first `browser_navigate` opens that tab and makes it the active one, and every action after that — reading, clicking, typing, screenshots — happens in that tab, even if you switch to one of yours. Your own tabs are never touched. If the Browser pane is on screen you watch it happen; if it isn't, nothing jumps in front of you — the page loads in the background and is waiting in the Agent tab the next time you open **Browser**. Close the Agent tab to take the browser back; the agent opens a new one the next time it navigates.
+Each task gets its own **Agent** tab on the first `browser_navigate`. The tab becomes active in the Browser pane and loads in the background when the pane is hidden. Every later tool action uses the same task's tab, even if another tab is selected. Tasks can drive separate pages at the same time and all tabs share the browser's sign-ins and site storage.
+
+The tab stays open for follow-up turns and closes when the task is done, interrupted, or deleted. You can also close it yourself. The task opens a fresh tab the next time it navigates.
 
 If a page doesn't load — a service that isn't up, or one listening on a different port than Warpforge gave it — the agent is told the page didn't load rather than being handed whatever the tab showed before.
 
@@ -117,7 +119,6 @@ The agent's clicks and keystrokes are simulated inside the page rather than made
 - File pickers, pop-up windows and new-tab links don't open. For a link that opens a new window, the agent is told to open its address directly instead.
 - Captchas, payment forms and anything else that insists on a real user gesture ignore it.
 - Content inside frames from another site can't be read or clicked.
-- One tab, one agent at a time: two agents driving the same project's browser at once will step on each other.
 
 Page screenshots are macOS only, and a tab that isn't on screen may not render one — open the Browser pane and ask again.
 

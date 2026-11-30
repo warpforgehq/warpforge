@@ -111,7 +111,7 @@ fn session_tools(session: &Session) -> Value {
         BridgeMode::Advised => list.extend(advisor_tool_defs()),
         BridgeMode::Single | BridgeMode::Orchestrator => {}
     }
-    if !session.project.is_empty() {
+    if !session.project.is_empty() && !session.parent_task.is_empty() {
         list.extend(browser_tool_defs());
     }
     tools
@@ -272,10 +272,14 @@ mod tests {
     }
 
     #[test]
-    fn browser_tools_are_listed_only_for_a_session_bound_to_a_project() {
-        for (project, listed) in [("demo", true), ("", false)] {
+    fn browser_tools_are_listed_only_for_a_project_task() {
+        for (task_id, project, listed) in [
+            ("t_1", "demo", true),
+            ("t_1", "", false),
+            ("", "demo", false),
+        ] {
             let session = Session {
-                parent_task: "t_1".into(),
+                parent_task: task_id.into(),
                 project: project.into(),
                 is_orchestrator: false,
                 mode: BridgeMode::Single,

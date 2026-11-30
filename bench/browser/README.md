@@ -49,9 +49,9 @@ URLs any other way. Stay on the page you were given and pages it links to. If yo
 have not finished after 40 browser calls, stop and answer FAILED." A run that
 hits the cap counts as failed. The answers are in `site/` in this repo, so a run with a
 correct answer and almost no browser calls read them from disk — discard it.
-Use a fresh task per run
-so its log lines and its usage carry their own task id. Then cut that run out of
-the shared log into `runs/<scenario>-<label>-<n>.jsonl`:
+Use a fresh task per run so it gets its own browser tab and task ID. Runs can
+overlap when their scenarios can share the same sign-ins and site storage.
+Then cut that run out of the shared log into `runs/<scenario>-<label>-<n>.jsonl`:
 
 ```bash
 grep '"task":"t_ab12"' bench/browser/runs/all.jsonl > bench/browser/runs/form-baseline-1.jsonl
