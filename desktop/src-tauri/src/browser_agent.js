@@ -344,7 +344,10 @@
     if (match)
       return match;
     const wanted = scope.trim().toLowerCase();
-    const heads = Array.from(document.querySelectorAll("h1,h2,h3,h4,h5,h6")).filter(rendered).map((h) => ({ h, name: nameOf(h).trim().toLowerCase() }));
+    const heads = Array.from(document.querySelectorAll("h1,h2,h3,h4,h5,h6")).filter(rendered).map((h) => ({
+      h,
+      name: nameOf(h).trim().toLowerCase()
+    }));
     const exact = heads.find((head) => head.name === wanted);
     if (exact)
       return exact.h;
