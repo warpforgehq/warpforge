@@ -39,6 +39,7 @@ function fakeChannel(connection: ConnectionState = "connected") {
 const body: ClientRequestBody = {
   kind: "browser",
   project: "demo",
+  task_id: "t_1",
   action: { action: "snapshot" },
   allowed_origins: [],
 };
@@ -122,6 +123,7 @@ describe("capabilityOf", () => {
     const browse: ClientRequestBody = {
       kind: "browser",
       project: "p",
+      task_id: "t_1",
       action: { action: "console" },
       allowed_origins: [],
     };

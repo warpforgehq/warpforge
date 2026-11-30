@@ -39,6 +39,15 @@ export function loadLiveBrowserSession(project: string): LiveBrowserSession | nu
 
 export function saveLiveBrowserSession(project: string, session: LiveBrowserSession): void {
   live.set(project, session);
+  const tabs: PersistedTab[] = [];
+  for (const { id, url, agentOwned } of session.tabs) {
+    if (!agentOwned) tabs.push({ id, url });
+  }
+  const preferred = session.tabs.find((tab) => tab.id === session.activeId)?.agentOwned
+    ? loadBrowserSession(project)?.activeId
+    : session.activeId;
+  const activeId = tabs.find((tab) => tab.id === preferred)?.id ?? tabs[0]?.id ?? null;
+  saveBrowserSession(project, { tabs, activeId });
 }
 
 function keyFor(project: string): string {
@@ -58,7 +67,7 @@ export function loadBrowserSession(project: string): BrowserSession | null {
   }
 }
 
-export function saveBrowserSession(project: string, session: BrowserSession): void {
+function saveBrowserSession(project: string, session: BrowserSession): void {
   if (typeof localStorage === "undefined") return;
   try {
     localStorage.setItem(keyFor(project), JSON.stringify(session));
@@ -101,35 +110,34 @@ export function recordTabPage(tabId: string, page: { url?: string; title?: strin
   }
 }
 
-type AgentTabListener = (tab: { id: string; url: string; title?: string }) => void;
-const agentTabListeners = new Map<string, Set<AgentTabListener>>();
+type TabToShow = { id: string; url: string; title: string; agentOwned?: true };
+type TabChange = { kind: "show"; tab: TabToShow } | { kind: "remove"; id: string };
+type TabListener = (change: TabChange) => void;
+const tabListeners = new Map<string, Set<TabListener>>();
 
 /**
- * Follow the agent's tab being shown in a project's browser.
+ * Follow tabs opened or removed outside the pane.
  * @param project the project
- * @param listener called with the tab to add, if missing, and make active
+ * @param listener called with a tab change
  * @returns stops following
  */
-export function onAgentTab(project: string, listener: AgentTabListener): () => void {
-  let listeners = agentTabListeners.get(project);
+export function onBrowserTabChange(project: string, listener: TabListener): () => void {
+  let listeners = tabListeners.get(project);
   if (!listeners) {
     listeners = new Set();
-    agentTabListeners.set(project, listeners);
+    tabListeners.set(project, listeners);
   }
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
 /**
- * Put the agent's tab into the project's tab list and make it the active tab,
+ * Put a tab into the project's tab list and make it the active tab,
  * in a pane showing the project now and in one mounted later.
  * @param project the project
- * @param tab the agent's tab and the address it is loading
+ * @param tab the tab and the address it is loading
  */
-export function showAgentTab(
-  project: string,
-  tab: { id: string; url: string; title?: string },
-): void {
+export function showBrowserTab(project: string, tab: TabToShow): void {
   const saved = loadBrowserSession(project);
   const current: LiveBrowserSession = live.get(project) ?? {
     tabs: (saved?.tabs ?? []).map((t) => ({
@@ -148,20 +156,23 @@ export function showAgentTab(
     : [
         ...current.tabs,
         {
-          id: tab.id,
-          url: tab.url,
-          title: tab.title ?? "Agent",
+          ...tab,
           loading: true,
           entries: [tab.url],
           pos: 0,
         },
       ];
-  live.set(project, { tabs, activeId: tab.id });
-  saveBrowserSession(project, {
-    tabs: tabs.map((t) => ({ id: t.id, url: t.url })),
-    activeId: tab.id,
-  });
-  for (const listener of agentTabListeners.get(project) ?? []) listener(tab);
+  saveLiveBrowserSession(project, { tabs, activeId: tab.id });
+  for (const listener of tabListeners.get(project) ?? []) listener({ kind: "show", tab });
+}
+
+export function removeAgentTab(project: string, id: string): void {
+  const current = live.get(project);
+  if (!current?.tabs.some((tab) => tab.id === id)) return;
+  const tabs = current.tabs.filter((tab) => tab.id !== id);
+  const activeId = current.activeId === id ? (tabs[0]?.id ?? null) : current.activeId;
+  saveLiveBrowserSession(project, { tabs, activeId });
+  for (const listener of tabListeners.get(project) ?? []) listener({ kind: "remove", id });
 }
 
 /**
@@ -170,5 +181,5 @@ export function showAgentTab(
  * @param url the address to load
  */
 export function openUrlInBrowser(project: string, url: string): void {
-  showAgentTab(project, { id: `${project}:${crypto.randomUUID()}`, url, title: "New tab" });
+  showBrowserTab(project, { id: `${project}:${crypto.randomUUID()}`, url, title: "New tab" });
 }

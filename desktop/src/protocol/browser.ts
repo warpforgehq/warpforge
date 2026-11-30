@@ -20,6 +20,7 @@ export type ClientRequestBody =
   | {
       kind: "browser";
       project: string;
+      task_id: string;
       action: BrowserAction;
       /** The page must be on one of these; otherwise answer `{ blocked: origin }`. */
       allowed_origins: string[];

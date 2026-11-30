@@ -134,11 +134,14 @@ async fn a_foreign_origin_is_asked_about_on_the_task_and_always_is_remembered() 
             .expect("the answer wins");
         let (second, body) = client_request(requests.recv().await.unwrap());
         let wire::ClientRequestBody::Browser {
-            allowed_origins, ..
+            task_id: owner,
+            allowed_origins,
+            ..
         } = body
         else {
             panic!("a browser request");
         };
+        assert_eq!(owner, task_id);
         assert!(allowed_origins.contains(&"https://example.com".to_string()));
         let page = json!({ "origin": "https://example.com", "url": "https://example.com/", "tree": "- link \"x\" [e1]" });
         answer(&desktop, &tx, second, page);
@@ -222,8 +225,7 @@ async fn navigating_to_a_foreign_site_asks_before_anything_loads() {
 
 #[tokio::test]
 async fn a_result_that_does_not_name_its_document_is_refused() {
-    let store = Store::open_at(std::path::Path::new(":memory:")).ok();
-    let daemon = Daemon::spawn(test_projects(), store);
+    let (daemon, _, task_id) = live_task().await;
     let (hub, grants) = (ClientHub::default(), Grants::default());
     let desktop = hub.connection();
     let (tx, mut requests) = register(&desktop);
@@ -233,7 +235,7 @@ async fn a_result_that_does_not_name_its_document_is_refused() {
         &hub,
         &grants,
         "demo",
-        "t_1",
+        &task_id,
         wire::BrowserAction::Console,
     );
     let reply = async {
@@ -250,9 +252,8 @@ async fn a_result_that_does_not_name_its_document_is_refused() {
 }
 
 #[tokio::test]
-async fn without_a_task_a_foreign_origin_is_refused_and_no_desktop_is_an_error() {
-    let store = Store::open_at(std::path::Path::new(":memory:")).ok();
-    let daemon = Daemon::spawn(test_projects(), store);
+async fn a_browser_action_needs_a_project_task_and_a_desktop() {
+    let (daemon, _, task_id) = live_task().await;
     let hub = ClientHub::default();
     let grants = Grants::default();
 
@@ -260,10 +261,10 @@ async fn without_a_task_a_foreign_origin_is_refused_and_no_desktop_is_an_error()
         url: "https://example.com".into(),
     };
     let refused = browser::act(&daemon, &hub, &grants, "demo", "", navigate).await;
-    assert!(refused.unwrap_err().contains("no Warpforge task"));
+    assert!(refused.unwrap_err().contains("need a Warpforge task"));
 
     let console = wire::BrowserAction::Console;
-    let nobody = browser::act(&daemon, &hub, &grants, "demo", "", console.clone()).await;
+    let nobody = browser::act(&daemon, &hub, &grants, "demo", &task_id, console.clone()).await;
     assert!(nobody.unwrap_err().contains("no Warpforge desktop app"));
 
     let unknown = browser::act(&daemon, &hub, &grants, "nope", "", console).await;

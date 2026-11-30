@@ -104,7 +104,7 @@ export function BrowserSurface({ onAnnotate, onShot, project, services }: Props)
     // new webview instead of waiting for the first navigation event.
     setTabUrl(activeId, url);
     setStalledId((id) => (id === activeId ? null : id));
-    if (!opened.current.has(activeId) && el) {
+    if (!active?.agentOwned && !opened.current.has(activeId) && el) {
       opened.current.add(activeId);
       void browser.open(activeId, url, boundsOf(el));
     } else {
@@ -161,7 +161,14 @@ export function BrowserSurface({ onAnnotate, onShot, project, services }: Props)
   // A webview left by an earlier mount is reused as is, not reloaded.
   useEffect(() => {
     const el = pageRef.current;
-    if (!active || !el || isStartUrl(active.url) || opened.current.has(active.id)) return;
+    if (
+      !active ||
+      active.agentOwned ||
+      !el ||
+      isStartUrl(active.url) ||
+      opened.current.has(active.id)
+    )
+      return;
     opened.current.add(active.id);
     void browser.open(active.id, active.url, boundsOf(el), true);
   }, [active]);

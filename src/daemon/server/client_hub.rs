@@ -259,6 +259,7 @@ mod tests {
     fn body() -> wire::ClientRequestBody {
         wire::ClientRequestBody::Browser {
             project: "demo".into(),
+            task_id: "t_1".into(),
             action: wire::BrowserAction::Snapshot {
                 interactive: false,
                 scope: None,

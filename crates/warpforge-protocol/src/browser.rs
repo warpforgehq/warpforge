@@ -100,11 +100,12 @@ impl BrowserAction {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ClientRequestBody {
-    /// Act in `project`'s active browser tab. The client refuses with
+    /// Act in the tab owned by `task_id` in `project`. The client refuses with
     /// `{ "blocked": "<origin>" }` when the page is on an origin outside
     /// `allowed_origins`, checked right before it acts.
     Browser {
         project: String,
+        task_id: String,
         action: BrowserAction,
         allowed_origins: Vec<String>,
     },
@@ -278,6 +279,7 @@ mod tests {
     fn a_browser_body_is_tagged_by_kind() {
         let body = ClientRequestBody::Browser {
             project: "demo".into(),
+            task_id: "t_1".into(),
             action: BrowserAction::Console,
             allowed_origins: vec!["http://localhost:4000".into()],
         };
@@ -286,6 +288,7 @@ mod tests {
             json!({
                 "kind": "browser",
                 "project": "demo",
+                "task_id": "t_1",
                 "action": { "action": "console" },
                 "allowed_origins": ["http://localhost:4000"],
             })

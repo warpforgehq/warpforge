@@ -58,6 +58,10 @@ async function ask<T>(command: string, args: Record<string, unknown>): Promise<T
  *  created would find no view, so visibility waits for the open to land. */
 const opening = new Map<string, Promise<unknown>>();
 
+function ignoreClosedTab(error: unknown): void {
+  if (error !== NO_TAB) throw error;
+}
+
 export const browser = {
   /** With `reuse`, a tab whose webview already exists keeps its page instead
    *  of loading `url` again; with `hidden`, a new webview starts out of sight. */
@@ -89,11 +93,13 @@ export const browser = {
     return call("browser_stop", { tabId });
   },
   setBounds(tabId: string, bounds: BrowserBounds): Promise<void> {
-    return call("browser_set_bounds", { tabId, ...bounds });
+    return call("browser_set_bounds", { tabId, ...bounds }).catch(ignoreClosedTab);
   },
   setVisible(tabId: string, visible: boolean): Promise<void> {
     const pending = opening.get(tabId) ?? Promise.resolve();
-    return pending.then(() => call("browser_set_visible", { tabId, visible }));
+    return pending
+      .then(() => call("browser_set_visible", { tabId, visible }))
+      .catch(ignoreClosedTab);
   },
   close(tabId: string): Promise<void> {
     opening.delete(tabId);

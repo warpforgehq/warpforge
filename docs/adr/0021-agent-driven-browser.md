@@ -2,7 +2,7 @@
 
 **Status:** accepted (2026-09-28); amended 2026-09-28 (the agent's own tab, the
 document-origin check), 2026-11-22 (TypeScript source, bundled page script,
-narrowed snapshots)
+narrowed snapshots), 2026-11-30 (task-owned tabs)
 
 ## Context
 
@@ -37,12 +37,20 @@ being read) and fires the event sequence a pointer or keyboard would. Values are
 prototype setter plus `input`/`change`, which is what React's controlled
 inputs observe. Screenshots are `WKWebView.takeSnapshot` (macOS only).
 
-**The agent acts in a tab of its own** (`desktop/.../browser/agentDriver.ts`).
-The first `browser_navigate` in a project creates it — hidden when no pane
-shows it — adds it to the tab strip and makes it active; every later action
-uses that tab, whichever tab the user switches to. Other actions before a
-navigate, or after the user closed the tab, return an error naming
-`browser_navigate`. The user's view is never switched to the browser.
+**The task owns its Agent tab** (`desktop/.../browser/agentDriver.ts`).
+The daemon includes the calling task ID in every browser request. The task's
+first `browser_navigate` creates a tab, adds it to the project browser's tab
+strip and selects it. It loads in the background when the pane is hidden.
+Later actions use that task's tab regardless of which tab is selected.
+Requests queue within a task so a navigation or settle window can finish
+before the next action. Different tasks can operate concurrently.
+A task keeps its tab while waiting for a follow-up. The desktop closes the
+tab when the task is done, interrupted or removed, when its project is
+removed, or when the daemon disconnects. Task tabs live in memory while
+the app runs. Every tab uses the same persistent `WKWebsiteDataStore`,
+so tabs have separate pages and share cookies and site storage.
+Actions before a navigate, or after the user closes the tab, ask the agent
+to run `browser_navigate`. The user's view never switches to the browser.
 
 **The origin gate is the daemon's list, checked on the page the action runs in.** The
 daemon allows every loopback spelling of the ports the project's services and
@@ -146,5 +154,7 @@ every `<` from the page — the scheme `formatAnnotation.ts` uses for picks.
    answer a request the agent does not have.
 5. **Everything page-derived stays inside the untrusted block**, URL and title
    included. (`mcp/handle/browser.rs`)
-6. **Every action targets the agent's tab.** (`agentDriver.ts`) Resolving the
-   tab from pane state per action is what split navigate and snapshot.
+6. **Every action targets the task's Agent tab.** (`agentDriver.ts`) Resolve
+   the target using the daemon's task ID. Another task and the selected tab
+   never determine where a tool action runs. All tabs use the shared
+   persistent web session store.
