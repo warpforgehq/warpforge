@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.1
+
+### Patch Changes
+
+- Agents and tools installed through nvm are found again when Node is set up in your interactive shell profile, including nvm defaults like `20` or `lts/*`. ([#81](https://github.com/warpforgehq/warpforge/pull/81))
+
 ## 0.35.0
 
 ### Minor Changes
