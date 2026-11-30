@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.35.2
+
+### Patch Changes
+
+- An unsent message now stays in a task's composer. Start a follow-up while the agent is still working, switch to another task or section, or even restart the app — your text is waiting when you come back, until you send it or clear it.
+
+- Warpforge keeps your appearance, layout, voice preferences and everything pinned to the rail — tasks, projects, spaces, Smiths and channels, in your order — when you reset the desktop app’s browsing data. Your existing preferences move over automatically, and you can still take them to another Mac with Settings → Advanced → Export. ([#84](https://github.com/warpforgehq/warpforge/pull/84))
+
+- **Keeper fixes go to the agent that actually made the commit.** When several agents work in the same project folder, Warpforge now looks at what each one did in that turn: it ran the commit itself, or it wrote the files the commit changes. Before, whichever agent happened to be busy got the findings, so an orchestrator you were just chatting with on the same branch could receive a worker's fix requests. ([#82](https://github.com/warpforgehq/warpforge/pull/82))
+
+  - Amending or rebasing keeps the fixes with the agent that did it.
+  - An agent committing in another repository, or switching branches, no longer takes over this folder's branch.
+  - A commit no agent made, such as one from your own terminal, is still checked and its findings stay on the task. Nothing is sent to an agent until you choose **Send to agent**.
+
+- Agents working on different tasks can now use the browser at the same time. Each task opens its own Agent tab and keeps it for follow-up turns, with access to the browser’s existing sign-ins. ([#83](https://github.com/warpforgehq/warpforge/pull/83))
+
 ## 0.35.1
 
 ### Patch Changes
