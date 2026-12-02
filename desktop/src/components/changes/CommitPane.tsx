@@ -563,7 +563,6 @@ export function CommitPane({
           canCommit={canCommit}
           onCommit={commit}
           onGenerate={generateMessage}
-          textGenAgentId={textGenAgentId}
         />
       )}
     </div>

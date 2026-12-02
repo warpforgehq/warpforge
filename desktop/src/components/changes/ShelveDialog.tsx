@@ -1,4 +1,3 @@
-import { Loader2, Sparkles } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { useUi } from "@/store/ui";
 
 import { daemon } from "../../daemon";
+import { DraftButton } from "./DraftButton";
 import { reportGitFailure } from "./reportGitFailure";
 
 /**
@@ -123,24 +123,15 @@ export function ShelveDialog({
             }
             className="pr-9"
           />
-          <button
-            type="button"
-            className="absolute bottom-1/2 right-1.5 translate-y-1/2 rounded p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
-            disabled={generating || busy || !textGenAgentId}
-            aria-label={`Draft ${noun}`}
-            title={
-              textGenAgentId
-                ? `Draft a ${noun} from the diff`
-                : "Pick a text-generation agent in Settings first"
-            }
-            onClick={() => void generateName()}
-          >
-            {generating ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="size-3.5" />
-            )}
-          </button>
+          <DraftButton
+            className="absolute bottom-1/2 right-1.5 translate-y-1/2"
+            label={`Draft ${noun}`}
+            hint={`Draft a ${noun} from the diff`}
+            busy={generating}
+            disabled={busy}
+            onDraft={() => void generateName()}
+            onSetup={onClose}
+          />
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onClose}>

@@ -37,7 +37,7 @@ A tracked file offers **Stage / Unstage**, **Show Diff**, **Jump to Source**, **
 
 ## Shelve and Stash dialog
 
-**Shelve…** and **Stash…** open the same dialog in two modes. Type a name or leave the field blank: the Shelf generates one automatically, the Stash falls back to the git default. The sparkle button drafts a name from the selected paths with the text-generation agent. It stays greyed out until a text-generation agent is picked in Settings.
+**Shelve…** and **Stash…** open the same dialog in two modes. Type a name or leave the field blank: the Shelf generates one automatically, the Stash falls back to the git default. The sparkle button drafts a name from the selected paths with the text-generation agent. Until an agent is picked under **Settings → Tasks → Agent for git text**, the sparkle is grey and clicking it opens that setting.
 
 The difference sits underneath. Shelving stores a Warpforge-owned bundle outside the repo (`shelf.create`). Stashing runs git-native `git stash push` (`stash.push`), so the entry belongs to git rather than to Warpforge.
 

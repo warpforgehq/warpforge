@@ -1,4 +1,6 @@
-import { ArrowRight, GitBranch, Loader2, Sparkles } from "lucide-react";
+import { ArrowRight, GitBranch } from "lucide-react";
+
+import { DraftButton } from "@/components/changes/DraftButton";
 
 import type { GitPushInfo } from "../../protocol";
 
@@ -12,7 +14,6 @@ interface PrFormProps {
   prBase: string;
   setPrBase: (v: string) => void;
   generatingPr: boolean;
-  textGenAgentId: string | null;
   error: string | null;
   onGenerate: () => void;
 }
@@ -27,7 +28,6 @@ export function PrForm({
   prBase,
   setPrBase,
   generatingPr,
-  textGenAgentId,
   error,
   onGenerate,
 }: PrFormProps) {
@@ -66,24 +66,13 @@ export function PrForm({
             placeholder="Optional — Markdown supported"
             className="min-h-44 flex-1 resize-none rounded-md border bg-background py-1.5 pl-2 pr-9 font-sans text-[13px] leading-5 outline-none placeholder:font-sans placeholder:text-muted-foreground focus:border-primary"
           />
-          <button
-            type="button"
-            className="absolute bottom-1.5 right-1.5 rounded p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
-            disabled={generatingPr || !textGenAgentId}
-            aria-label="Draft pull request title and description"
-            title={
-              textGenAgentId
-                ? "Draft the title and description from the branch's commits"
-                : "Pick a text-generation agent in Settings first"
-            }
-            onClick={onGenerate}
-          >
-            {generatingPr ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="size-3.5" />
-            )}
-          </button>
+          <DraftButton
+            className="absolute bottom-1.5 right-1.5"
+            label="Draft pull request title and description"
+            hint="Draft the title and description from the branch's commits"
+            busy={generatingPr}
+            onDraft={onGenerate}
+          />
         </div>
       </label>
       {error && (

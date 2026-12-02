@@ -24,7 +24,6 @@ export function InlinePrPanel({
     prBase,
     setPrBase,
     generatingPr,
-    textGenAgentId,
     generateError,
     generatePr,
   } = actions;
@@ -43,7 +42,6 @@ export function InlinePrPanel({
         prBase={prBase}
         setPrBase={setPrBase}
         generatingPr={generatingPr}
-        textGenAgentId={textGenAgentId}
         error={generateError}
         onGenerate={() => void generatePr()}
       />

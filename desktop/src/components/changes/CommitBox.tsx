@@ -1,6 +1,8 @@
-import { ChevronDown, GitCommitVertical, Loader2, Sparkles } from "lucide-react";
+import { ChevronDown, GitCommitVertical } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+
+import { DraftButton } from "./DraftButton";
 
 interface CommitBoxProps {
   commitExpanded: boolean;
@@ -15,7 +17,6 @@ interface CommitBoxProps {
   canCommit: boolean;
   onCommit: () => void;
   onGenerate: () => void;
-  textGenAgentId: string | null;
 }
 
 export function CommitBox({
@@ -31,7 +32,6 @@ export function CommitBox({
   canCommit,
   onCommit,
   onGenerate,
-  textGenAgentId,
 }: CommitBoxProps) {
   return (
     <div className="flex flex-col gap-2 border-t border-rule bg-background/30 p-2.5">
@@ -58,24 +58,14 @@ export function CommitBox({
               rows={3}
               className="bg-deep-surface min-h-20 w-full resize-none rounded-md py-1.5 pl-2 pr-9 text-[13px] outline-none placeholder:text-muted-foreground/80 focus:ring-1 focus:ring-ring"
             />
-            <button
-              type="button"
-              className="absolute bottom-1.5 right-1.5 rounded p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
-              disabled={generating || busy || !textGenAgentId}
-              aria-label="Draft commit message"
-              title={
-                textGenAgentId
-                  ? "Draft a commit message from the staged diff"
-                  : "Pick a text-generation agent in Settings first"
-              }
-              onClick={onGenerate}
-            >
-              {generating ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Sparkles className="size-3.5" />
-              )}
-            </button>
+            <DraftButton
+              className="absolute bottom-1.5 right-1.5"
+              label="Draft commit message"
+              hint="Draft a commit message from the staged diff"
+              busy={generating}
+              disabled={busy}
+              onDraft={onGenerate}
+            />
           </div>
           <div className="flex items-center gap-2">
             <label className="flex cursor-pointer items-center gap-1 text-[13px] text-muted-foreground">

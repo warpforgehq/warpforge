@@ -17,7 +17,6 @@ function renderForm(error: string | null) {
       prBase=""
       setPrBase={noop}
       generatingPr={false}
-      textGenAgentId="claude"
       error={error}
       onGenerate={noop}
     />,
