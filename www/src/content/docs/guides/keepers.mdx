@@ -32,6 +32,35 @@ A new keeper is on for every task in the project. The switch on each keeper turn
 
 Each keeper can run on its own harness and model, so a mechanical check such as Slop can use a cheap, fast model while Review keeps a strong one. The muted text next to the keeper's name shows what it runs on — **Task's agent** until you pick one. Click it to choose the harness, its model and, when the harness offers one, the reasoning effort; **Save** writes them into the keeper's file and leaves the rest of the file as it was. You can set the same `agent`, `model` and `effort` keys in the file by hand. The next run after a harness or model change starts a fresh check with the new one; the previous conversation is not carried over.
 
+### Make a keeper your own
+
+Everything else is set in the keeper's file. Three common changes:
+
+- **Add to what it looks for.** `instructions:` is appended to the built-in prompt, so the keeper keeps the preset's improvements when Warpforge updates:
+
+  ```yaml title=".warpforge/keepers/review.yaml"
+  version: 1
+  preset: review
+  instructions: |
+    Flag any new SQL built by string concatenation.
+  ```
+
+  `prompt:` replaces the built-in prompt entirely instead.
+- **Run it before the pull request, not on every commit.** Add `when: ready`. The keeper then waits for **Check before PR**, like the keepers in [Before the pull request](#before-the-pull-request).
+- **Write your own.** A file with no `preset` needs a `name` and a `prompt`:
+
+  ```yaml title=".warpforge/keepers/migrations.yaml"
+  version: 1
+  name: Migrations
+  description: Database migrations are reversible.
+  paths: ["db/migrations/**"]
+  prompt: |
+    Check that every migration in this change can be rolled back without
+    losing data. Report each one that cannot, with `file:line`.
+  ```
+
+Every key is listed in [Keeper files](/reference/keeper-files/#keys). A file that fails to load is shown in the Keepers tab with the reason.
+
 ## What happens on a commit
 
 <Steps>
