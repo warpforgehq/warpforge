@@ -54,6 +54,7 @@ pub(crate) struct DeliveryJob {
 pub enum Delivery {
     Opened { url: String, number: Option<u64> },
     NoChanges,
+    Unconfirmed(String),
     Failed(String),
 }
 
@@ -65,6 +66,7 @@ pub(super) struct Wrapup {
     pub persist: crate::daemon::runtime::Persist,
     pub store: Option<Arc<Mutex<Store>>>,
     pub open_pr: PrOpener,
+    pub external: Option<Result<crate::external_mcp::tasks::ReviewCheckpoint, String>>,
     pub cmd_tx: mpsc::Sender<Command>,
 }
 
@@ -72,14 +74,26 @@ pub(super) fn spawn(wrapup: Wrapup) {
     tokio::spawn(async move {
         wrapup.persist.flush().await;
         let children = wrapup.children;
-        let cost_usd = crate::daemon::runtime::store_read(wrapup.store, move |store| {
+        let cost_usd = crate::daemon::runtime::store_read(wrapup.store.clone(), move |store| {
             cost_of(store, &children)
         })
         .await
         .flatten();
-        let delivery = match wrapup.job {
-            Some(job) => Some(deliver(job, wrapup.open_pr).await),
-            None => None,
+        let delivery = match (wrapup.job, wrapup.external) {
+            (Some(job), Some(Ok(checkpoint))) => {
+                let delivery = super::external_delivery::deliver(
+                    job,
+                    &wrapup.task_id,
+                    checkpoint,
+                    &wrapup.persist,
+                    wrapup.store,
+                )
+                .await;
+                Some(delivery.unwrap_or_else(Delivery::Failed))
+            }
+            (Some(_), Some(Err(reason))) => Some(Delivery::Failed(reason)),
+            (Some(job), None) => Some(deliver(job, wrapup.open_pr).await),
+            (None, _) => None,
         };
         let _ = wrapup
             .cmd_tx
@@ -164,7 +178,7 @@ async fn copied_files(job: &DeliveryJob) -> Vec<String> {
 }
 
 /// Stage the worktree's change without the copied local files.
-async fn stage_change(job: &DeliveryJob) -> Result<bool, String> {
+pub(super) async fn stage_change(job: &DeliveryJob) -> Result<bool, String> {
     let copied = copied_files(job).await;
     git_stdout(&job.worktree, &["add", "-A"])
         .await
@@ -183,7 +197,7 @@ async fn stage_change(job: &DeliveryJob) -> Result<bool, String> {
 }
 
 /// The pull request number at the end of a GitHub pull request URL.
-fn pr_number(url: &str) -> Option<u64> {
+pub(super) fn pr_number(url: &str) -> Option<u64> {
     url.trim_end_matches('/')
         .rsplit_once("/pull/")?
         .1

@@ -14,6 +14,7 @@ fn delivery_line(delivery: &Delivery) -> String {
         Delivery::Opened { url, number: None } => format!("Draft PR opened: {url}"),
         Delivery::NoChanges => "No changes to deliver.".to_string(),
         Delivery::Failed(reason) => format!("Delivery failed: {reason}"),
+        Delivery::Unconfirmed(reason) => format!("Draft confirmation pending: {reason}"),
     }
 }
 

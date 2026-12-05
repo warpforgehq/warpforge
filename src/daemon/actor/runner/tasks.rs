@@ -9,7 +9,7 @@ use warpforge_protocol as wire;
 use super::now_secs;
 use crate::daemon::actor::{Command, Daemon, Event};
 use crate::daemon::runner::{self as logic, next_position, RUNNER_TAG};
-use crate::daemon::task::{derive_title, TaskStatus};
+use crate::daemon::task::{derive_title, Task, TaskStatus};
 
 /// One Factory task to create.
 #[derive(Debug, Default)]
@@ -60,6 +60,7 @@ impl Daemon {
         workflow: Option<&str>,
         agent: Option<&str>,
         model: Option<&str>,
+        external: bool,
     ) -> Result<(String, String, Option<String>), String> {
         let path = self
             .project_path(project)
@@ -70,7 +71,7 @@ impl Daemon {
             .filter(|w| !w.is_empty())
             .unwrap_or(&settings.workflow)
             .to_string();
-        crate::workflow_config::load_workflow(std::path::Path::new(&path), &workflow)
+        crate::external_mcp::load_workflow(std::path::Path::new(&path), &workflow, external)
             .ok_or_else(|| format!("unknown workflow `{workflow}`"))?
             .spec
             .map_err(|e| format!("workflow `{workflow}` is invalid: {e}"))?;
@@ -97,11 +98,32 @@ impl Daemon {
         new: NewFactoryTask,
         item: Option<&wire::BacklogItem>,
     ) -> Result<String, String> {
+        let (task, entry) = self.runner_build_task(new, item)?;
+        let task_id = task.id.clone();
+        self.persist(&task);
+        self.runner_install_task(task, entry);
+        Ok(task_id)
+    }
+
+    pub(super) fn runner_install_task(&mut self, task: Task, entry: wire::RunnerEntry) {
+        self.tasks.insert(task.id.clone(), task.clone());
+        self.emit(Event::TaskCreated(task));
+        self.runner_put_entry(entry);
+    }
+
+    pub(super) fn runner_build_task(
+        &mut self,
+        new: NewFactoryTask,
+        item: Option<&wire::BacklogItem>,
+    ) -> Result<(Task, wire::RunnerEntry), String> {
         let (workflow, agent, model) = self.runner_resolve(
             &new.project,
             new.workflow.as_deref(),
             new.agent.as_deref(),
             new.model.as_deref(),
+            new.tags
+                .iter()
+                .any(|tag| tag == crate::external_mcp::tasks::TAG),
         )?;
         let prompt = if new.deliver {
             logic::with_preamble(&new.prompt)
@@ -120,12 +142,8 @@ impl Daemon {
         };
         task.backlog_item_id = new.item_id.clone();
         task.model = model;
-        let task_id = task.id.clone();
-        self.tasks.insert(task_id.clone(), task.clone());
-        self.persist(&task);
-        self.emit(Event::TaskCreated(task.clone()));
         let entry = wire::RunnerEntry {
-            task_id: task_id.clone(),
+            task_id: task.id.clone(),
             item_id: new.item_id,
             project: new.project.clone(),
             number: item.map(|i| i.number).unwrap_or_default(),
@@ -136,7 +154,7 @@ impl Daemon {
             state: wire::RunnerEntryState::Queued,
             workflow: Some(workflow),
             agent: Some(agent),
-            model: task.model,
+            model: task.model.clone(),
             run_location: new.run_location,
             deliver: new.deliver,
             config_overrides: new.config_overrides,
@@ -149,8 +167,7 @@ impl Daemon {
             wait: None,
             updated_at: 0,
         };
-        self.runner_put_entry(entry);
-        Ok(task_id)
+        Ok((task, entry))
     }
 
     /// Whether `task_id` left the queue, or is on its way out of it.
@@ -181,6 +198,7 @@ impl Daemon {
             config.workflow.as_deref(),
             config.agent.as_deref(),
             config.model.as_deref(),
+            false,
         )?;
         let mut created = Vec::new();
         let mut skipped = Vec::new();

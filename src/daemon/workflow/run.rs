@@ -35,6 +35,8 @@ pub struct WorkflowRun {
     #[serde(default)]
     pub commit_subject: Option<String>,
     pub last_verdict: Option<Verdict>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external_review: Option<crate::external_mcp::tasks::ReviewCheckpoint>,
     /// Findings of the latest review round that still need fixing.
     #[serde(default)]
     pub open_findings: Vec<Finding>,
@@ -131,6 +133,7 @@ impl WorkflowRun {
             last_summary: None,
             commit_subject: None,
             last_verdict: None,
+            external_review: None,
             open_findings: Vec::new(),
             deferred_findings: Vec::new(),
             review_pending: HashMap::new(),

@@ -3,6 +3,7 @@ mod bootstrap;
 mod config;
 mod config_local;
 mod daemon;
+mod external_mcp;
 mod mcp;
 #[allow(dead_code)]
 mod orchestration;
@@ -48,6 +49,9 @@ enum Commands {
         /// PID of the launching desktop app, supplied even if it exits before we start.
         #[arg(long, hide = true)]
         desktop_parent_pid: Option<u32>,
+        /// Opt in to an owner-scoped loopback MCP listener using this JSON configuration.
+        #[arg(long, conflicts_with = "dev")]
+        external_mcp: Option<std::path::PathBuf>,
     },
     /// (internal) MCP server bridging an orchestrator agent to the daemon.
     /// Spawned by the daemon via an orchestrator session's mcpServers config,
@@ -77,6 +81,7 @@ fn main() -> Result<()> {
             dev,
             owner,
             desktop_parent_pid,
+            external_mcp,
         } => {
             #[cfg(unix)]
             let parent = matches!(owner, DaemonOwnerArg::Desktop)
@@ -97,11 +102,39 @@ fn main() -> Result<()> {
                 return Ok(());
             }
 
+            let mcp_config = external_mcp
+                .as_deref()
+                .map(external_mcp::Config::load)
+                .transpose()?;
+            anyhow::ensure!(
+                mcp_config.is_none() || matches!(owner, DaemonOwnerArg::External),
+                "external MCP requires an externally started daemon"
+            );
+            if mcp_config.is_some() {
+                external_mcp::config::require_subscription_environment()?;
+            }
             runtime()?.block_on(async {
+                let (store, mcp) = match mcp_config {
+                    Some(config) => {
+                        let listener = tokio::net::TcpListener::bind((
+                            std::net::Ipv4Addr::LOCALHOST,
+                            config.port,
+                        ))
+                        .await?;
+                        (Some(daemon::Store::open()?), Some((listener, config)))
+                    }
+                    None => (daemon::Store::open().ok(), None),
+                };
                 let projects = registry::list_projects().unwrap_or_default();
-                let store = daemon::Store::open().ok();
                 let handle = daemon::Daemon::spawn(projects, store);
-                daemon::server::serve(handle, dev, owner.into(), parent).await
+                if let Some((listener, config)) = mcp {
+                    tokio::select! {
+                        result = external_mcp::serve(listener, config, handle.clone()) => result,
+                        result = daemon::server::serve(handle, dev, owner.into(), parent) => result,
+                    }
+                } else {
+                    daemon::server::serve(handle, dev, owner.into(), parent).await
+                }
             })
         }
         Commands::McpOrchestrator => runtime()?.block_on(mcp::run()),

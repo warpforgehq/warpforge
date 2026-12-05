@@ -1,0 +1,16 @@
+{
+  "note": "Public test fixture. This key is only used to sign local test tokens.",
+  "private_der": "MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCzHfFUjFVSHp29QqtKN7Y4lUg5Sju-YCNBeZwnS_3wmB8-HIR7h8fT6zAQsRJRsiZ_FR6buQiblHXL8M9YI7S13RDnhJL8XNPKBkNDw2rpLN3u5ucNXydHu2SUmCBImJg4c71pdK8biX3wRcOSr8jSlUP16NeCm_4dwB__jokrPw0yhBuZ6yvtR4puY15JvRVyClDPOqcrVXaWZYcqBDXHpVGZgdCzh6M_qbhN8UoWuEeY2hAZahFK5ZorfMB4DpzU9X-GoiwntmYpDA63Ys-ujIH4MMA5C2HoDNLm3OKMc2uE2vD8w4ysVKHKDzOE-VeTsr5wlwVgJon6w5v79uxLAgMBAAECggEAJtljOxHW_aE7WE3qBgZwZPRn_lkN_Twv2Wctic5vLSxpdljMGVj5bAryWWR2kzafJ-gmQ-NNrST1qb640iaobtuca4KzOL5Ph111YHC1sw5ysnrteVZ-mA3agmo-clB6j5_24LUYt9HJ-X_ALAQpfBc47tDKUX9RDhXaOt0o_jJpX8gzMPpmCjbkHO18wi2qLxZKVeTjabYWRNglwXNOD30-fNE5-NCi7WDpwIywrfuIIznICnB3k7D-1sD6TgVeY6UEvKbfJ2AIf0I0qeyDUq5Xe1lE75BKk3xrYbMgfriDmH9V8eP0G-hJQMTHZonx8532SfmYfhZBN8LKu8mZ2QKBgQDXAgrLstcBCiH8MYcZwZZj9VNCDu5uL4mSaqOWhrSnLBwzVqo474_mR62gxQIl4bcYAGRt4esBEehbeWz-5fxS_-Czim_PTQI_kcrRry2lHvMxFiUntw_rckQ2_gc4RvcDOzHT8ozl0PgkOgFPNyIfAn6j9-xsdssirHuDGaVHuQKBgQDVRChAJl9d9gNgTE1PzY_tSwkaQY8UD84pL4XrrKpvKD2TnJla1nGdbuyXmBclYjJE9_CXMyflT7v6F4FC_3WvnUeT2Hjts9ggqQ3JLowc7tvQanJj8v-hJbQGtuAW2um2R2SBl-qPe5G03FokZSg6p7w9sxnoRwDhgseraQIOIwKBgQC_rp9nSNJrp9fymUkjyjXEecM3Qk6IxzKz6QRcv00xOJ8PmfT5-4FjwIVnrhujIB72c-sVF3NGqetoGdH1UZ5pdJukFQhnXPVjLRwPYkikS_ptyZtoU8kKk_2CtWhEYOf45n4ewb-hZ3LCAUCHmdR-pt-2WOJbNHEXQYR_tY5naQKBgBulqlImp1ZW_jkNqzgdPftVLujodtPy-Jb-Qi47RB0E6naoZnkQM8plBubgIKAICtxGCDqRtypTG9tgELHOzELn8M-J0KOAHRSe1dqu3hsiG_z4z7uFVP5fFOeJ7aMI3iNzPeRO_Wl8a3c22bi-JGj2NcEJ5uHl0odpnNjr1AhhAoGBANELq1EBPuQIzMg3mlOzxGH9BajkwRiD5qnHeGSn2Y5Qx4cUmkWKKto1WKqK2adamoeo76ieNBYcdljl-TjuMRL8_GaYfwSdU6eE41Rk8C00W2qotcklFSFw04El4h_c31t415G6vzjdxaYw_37Neo_I2HXyTXmcxD6mTIoS7T5H",
+  "jwks": {
+    "keys": [
+      {
+        "kty": "RSA",
+        "kid": "local-fixture",
+        "alg": "RS256",
+        "use": "sig",
+        "n": "sx3xVIxVUh6dvUKrSje2OJVIOUo7vmAjQXmcJ0v98JgfPhyEe4fH0-swELESUbImfxUem7kIm5R1y_DPWCO0td0Q54SS_FzTygZDQ8Nq6Szd7ubnDV8nR7tklJggSJiYOHO9aXSvG4l98EXDkq_I0pVD9ejXgpv-HcAf_46JKz8NMoQbmesr7UeKbmNeSb0VcgpQzzqnK1V2lmWHKgQ1x6VRmYHQs4ejP6m4TfFKFrhHmNoQGWoRSuWaK3zAeA6c1PV_hqIsJ7ZmKQwOt2LProyB-DDAOQth6AzS5tzijHNrhNrw_MOMrFShyg8zhPlXk7K-cJcFYCaJ-sOb-_bsSw",
+        "e": "AQAB"
+      }
+    ]
+  }
+}

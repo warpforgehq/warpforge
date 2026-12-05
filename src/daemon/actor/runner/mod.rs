@@ -8,6 +8,8 @@ mod checkout;
 mod command;
 mod deliver;
 mod dispatch;
+mod external;
+mod external_delivery;
 mod finish;
 mod items;
 mod pulls;
@@ -106,6 +108,30 @@ impl RunnerState {
 impl Daemon {
     pub(crate) async fn handle_runner_command(&mut self, cmd: RunnerCommand) {
         match cmd {
+            RunnerCommand::ExternalCreate {
+                config,
+                request,
+                reply,
+            } => {
+                let _ = reply.send(self.runner_external_create(&config, *request).await);
+            }
+            RunnerCommand::ExternalList { config, reply } => {
+                let _ = reply.send(self.runner_external_list(&config).await);
+            }
+            RunnerCommand::ExternalGet {
+                config,
+                task_id,
+                reply,
+            } => {
+                let _ = reply.send(self.runner_external_get(&config, &task_id).await);
+            }
+            RunnerCommand::ExternalCancel {
+                config,
+                task_id,
+                reply,
+            } => {
+                let _ = reply.send(self.runner_external_cancel(&config, &task_id).await);
+            }
             RunnerCommand::Status { project, reply } => {
                 let result = self
                     .runner_require_project(&project)

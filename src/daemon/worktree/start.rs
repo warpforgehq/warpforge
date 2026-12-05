@@ -27,6 +27,12 @@ pub enum StartPoint {
     Branch(String),
     /// A new task branch from origin's default branch, fetched first.
     Origin,
+    /// A named origin branch in the explicitly registered GitHub repository.
+    OriginBranch {
+        repository: String,
+        project_path: std::path::PathBuf,
+        branch: String,
+    },
     /// An existing branch checked out into the worktree.
     Existing(ExistingBranch),
 }
@@ -77,6 +83,25 @@ pub async fn create_started(
         StartPoint::Origin => {
             let default = fetch_origin_default(base_repo).await?;
             fork_detached(base_repo, task_id, &format!("origin/{default}"), &default).await
+        }
+        StartPoint::OriginBranch {
+            repository,
+            project_path,
+            branch,
+        } => {
+            let origin = crate::external_mcp::verify::git_text(
+                base_repo,
+                &["remote", "get-url", "--all", "origin"],
+            )
+            .await
+            .map_err(anyhow::Error::msg)?;
+            if base_repo.canonicalize()? != *project_path
+                || !crate::external_mcp::config::github_remote_matches(&origin, repository)
+            {
+                bail!("the worktree origin differs from the authorized external repository");
+            }
+            fetch_branch(base_repo, "origin", branch).await?;
+            fork_detached(base_repo, task_id, &format!("origin/{branch}"), branch).await
         }
         StartPoint::Existing(existing) => checkout_existing(base_repo, task_id, existing).await,
     }

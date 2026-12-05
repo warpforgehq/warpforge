@@ -70,6 +70,7 @@ mod transcript;
 mod user_ask;
 mod workflow;
 mod workflow_control;
+mod workflow_external;
 mod workflow_review;
 mod workflow_stage;
 mod workflow_verify;

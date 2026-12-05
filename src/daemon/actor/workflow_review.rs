@@ -281,7 +281,31 @@ impl Daemon {
 
     /// All reviewers of a round resolved: merge, then approve / fix / limit.
     pub(crate) async fn workflow_merge_reviews(&mut self, parent_id: &str, mut run: WorkflowRun) {
+        let worktree = self
+            .tasks
+            .get(parent_id)
+            .and_then(|task| task.worktree.as_deref());
+        if let Err(reason) =
+            super::workflow_external::reviewer_preserved_candidate(&run, worktree).await
+        {
+            self.workflow_runs.insert(parent_id.to_string(), run);
+            let _ = self
+                .workflow_finalize(parent_id, WorkflowOutcome::Error(reason))
+                .await;
+            return;
+        }
         let (verdict, findings) = workflow::merge_reviews(&run.review_collected);
+        if let Some(checkpoint) = run.external_review.as_mut() {
+            checkpoint
+                .findings
+                .extend(findings.iter().take(10).map(|finding| {
+                    crate::external_mcp::tasks::ReviewFinding {
+                        round: run.round,
+                        severity: finding.severity,
+                        summary: crate::external_mcp::verify::redact(&finding.description),
+                    }
+                }));
+        }
         run.review_collected.clear();
         run.last_verdict = Some(verdict);
         let (to_fix, low): (Vec<_>, Vec<_>) =

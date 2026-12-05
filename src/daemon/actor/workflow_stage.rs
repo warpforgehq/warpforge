@@ -28,6 +28,15 @@ impl Daemon {
             self.workflow_park_on_quota(parent_id, run, stage, &reason);
             return;
         }
+        if let Err(reason) =
+            super::workflow_external::checkpoint(&mut run, stage, worktree.as_deref()).await
+        {
+            self.workflow_runs.insert(parent_id.to_string(), run);
+            let _ = self
+                .workflow_finalize(parent_id, WorkflowOutcome::Error(reason))
+                .await;
+            return;
+        }
         if stage == StageKind::Verify {
             self.workflow_spawn_verify(parent_id, run).await;
             return;

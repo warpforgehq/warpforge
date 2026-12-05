@@ -9,6 +9,25 @@ use super::tasks::NewFactoryTask;
 type Reply<T> = oneshot::Sender<Result<T, String>>;
 
 pub enum RunnerCommand {
+    ExternalCreate {
+        config: std::sync::Arc<crate::external_mcp::Config>,
+        request: Box<crate::external_mcp::tasks::CreateTask>,
+        reply: Reply<serde_json::Value>,
+    },
+    ExternalList {
+        config: std::sync::Arc<crate::external_mcp::Config>,
+        reply: Reply<serde_json::Value>,
+    },
+    ExternalGet {
+        config: std::sync::Arc<crate::external_mcp::Config>,
+        task_id: String,
+        reply: Reply<serde_json::Value>,
+    },
+    ExternalCancel {
+        config: std::sync::Arc<crate::external_mcp::Config>,
+        task_id: String,
+        reply: Reply<serde_json::Value>,
+    },
     Status {
         project: String,
         reply: Reply<wire::RunnerStatus>,

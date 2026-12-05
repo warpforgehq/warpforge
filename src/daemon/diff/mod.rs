@@ -31,6 +31,7 @@ mod roots;
 mod shelf;
 mod stash;
 mod sync;
+mod verified_remote;
 mod working;
 
 pub use branch::{branch_create, delete_branch, list_branches, rename_branch, switch_branch};
@@ -46,6 +47,9 @@ pub use roots::git_roots;
 pub use shelf::{shelf_apply, shelf_create, shelf_drop, shelf_get, shelf_list};
 pub use stash::{stash_apply, stash_checkout_file, stash_drop, stash_get, stash_list, stash_push};
 pub use sync::{merge, rebase, update_project};
+pub(crate) use verified_remote::{
+    find_verified_draft, open_verified_draft, push_verified_candidate,
+};
 pub use working::{
     current_branch, ignore_paths, ignored_files, tracked_diff, untracked_diff, working_diff,
 };
@@ -99,6 +103,7 @@ async fn git(repo: &str, args: &[&str]) -> Result<std::process::Output> {
         .arg("-C")
         .arg(repo)
         .args(args)
+        .kill_on_drop(true)
         .output()
         .await?)
 }

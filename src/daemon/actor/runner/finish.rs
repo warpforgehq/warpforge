@@ -192,6 +192,28 @@ impl Daemon {
         job: Option<DeliveryJob>,
     ) {
         self.runner.finishing.insert(task_id.clone());
+        let external = self
+            .tasks
+            .get(&task_id)
+            .filter(|task| {
+                task.tags
+                    .iter()
+                    .any(|tag| tag == crate::external_mcp::tasks::TAG)
+            })
+            .map(|_| {
+                self.workflow_runs
+                    .get(&task_id)
+                    .and_then(|run| {
+                        (run.last_verdict == Some(crate::daemon::workflow::Verdict::Approve)
+                            && run.round <= 2
+                            && run.extra_rounds == 0)
+                            .then(|| run.external_review.clone())
+                            .flatten()
+                    })
+                    .ok_or_else(|| {
+                        "the required independent review did not approve this candidate".to_string()
+                    })
+            });
         deliver::spawn(Wrapup {
             task_id,
             run_id,
@@ -200,6 +222,7 @@ impl Daemon {
             persist: self.persist.clone(),
             store: self.store.clone(),
             open_pr: self.runner.open_pr.clone(),
+            external,
             cmd_tx: self.cmd_tx.clone(),
         });
     }
@@ -246,6 +269,20 @@ impl Daemon {
             .get(task_id)
             .filter(|e| e.run_id.as_deref() == Some(run_id))
             .cloned();
+        if let Some(Delivery::Unconfirmed(reason)) = &delivery {
+            if entry.is_some() {
+                if run.detail.as_ref() != Some(reason) {
+                    self.workflow_timeline(
+                        task_id,
+                        "Draft delivery is awaiting GitHub reconciliation.",
+                    );
+                }
+                run.detail = Some(reason.clone());
+                self.runner_put_run(run, true);
+                self.runner_emit(&project);
+                return;
+            }
+        }
         if let Some(delivery) = delivery.as_ref() {
             self.runner_report_delivery(task_id, delivery);
         }
@@ -253,6 +290,7 @@ impl Daemon {
             (None, _) => {}
             (Some(Delivery::Opened { url, number }), Some(mut entry)) => {
                 run.outcome = wire::ItemRunOutcome::Delivered;
+                run.detail = None;
                 run.pr_url = Some(url.clone());
                 run.pr_number = number;
                 run.pr_opened_at = Some(now_secs());
@@ -271,7 +309,7 @@ impl Daemon {
                 run.detail = Some("the pipeline succeeded but changed nothing".to_string());
                 self.runner_end_entry(task_id);
             }
-            (Some(Delivery::Failed(reason)), _) => {
+            (Some(Delivery::Failed(reason) | Delivery::Unconfirmed(reason)), _) => {
                 run.outcome = wire::ItemRunOutcome::DeliveryFailed;
                 run.detail = Some(reason);
                 self.runner_end_entry(task_id);

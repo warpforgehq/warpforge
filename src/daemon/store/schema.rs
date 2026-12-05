@@ -217,6 +217,7 @@ pub(super) fn init(conn: &Connection) -> Result<()> {
         [],
     );
     super::runner::init(conn)?;
+    super::external_mcp::init(conn)?;
     super::peers::init(conn)?;
     super::keepers::init(conn)?;
     super::smiths::init(conn)

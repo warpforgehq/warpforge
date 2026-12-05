@@ -221,8 +221,11 @@ impl Daemon {
                     .to_string(),
             );
         }
+        let external = tags
+            .iter()
+            .any(|tag| tag == crate::external_mcp::tasks::TAG);
         let loaded =
-            crate::workflow_config::load_workflow(std::path::Path::new(&path), &workflow_id)
+            crate::external_mcp::load_workflow(std::path::Path::new(&path), &workflow_id, external)
                 .ok_or_else(|| format!("unknown workflow `{workflow_id}`"))?;
         let warnings = loaded.warnings.clone();
         let spec = loaded
@@ -274,7 +277,7 @@ impl Daemon {
             Event::TaskUpdated(task)
         });
 
-        let run = WorkflowRun::new(
+        let mut run = WorkflowRun::new(
             parent_id.clone(),
             project.clone(),
             spec,
@@ -284,6 +287,9 @@ impl Daemon {
             include_runtime_context,
             config_overrides,
         );
+        if external {
+            run.external_review = Some(Default::default());
+        }
         self.workflow_event(
             &parent_id,
             wire::WorkflowEventKind::WorkflowStarted,

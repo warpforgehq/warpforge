@@ -23,7 +23,7 @@ pub(super) enum StartIn {
 
 impl Daemon {
     /// Start `choice`'s pipeline on its already-created task.
-    pub(super) async fn runner_start(&mut self, choice: Choice, place: StartIn) {
+    pub(super) async fn runner_start(&mut self, choice: Choice, place: StartIn) -> bool {
         let Choice {
             mut entry,
             item,
@@ -71,12 +71,37 @@ impl Daemon {
             run_location: Some(location),
             deliver: entry.deliver,
         };
-        self.runner.dispatches.push((project.clone(), now));
         let (prompt, tags) = self
             .tasks
             .get(&task_id)
             .map(|t| (t.prompt.clone(), t.tags.clone()))
             .unwrap_or_default();
+        let start = if tags
+            .iter()
+            .any(|tag| tag == crate::external_mcp::tasks::TAG)
+        {
+            match self.external_operation_for_task(&task_id).await {
+                Ok(op) if use_worktree => StartPoint::OriginBranch {
+                    repository: op.repository,
+                    project_path: op.project_path,
+                    branch: op.base,
+                },
+                _ => {
+                    self.runner_set_waiting(
+                        &task_id,
+                        Some(wire::RunnerWait::Other {
+                            detail:
+                                "external operation needs its authorized repository and worktree"
+                                    .into(),
+                        }),
+                    );
+                    return false;
+                }
+            }
+        } else {
+            StartPoint::Origin
+        };
+        self.runner.dispatches.push((project.clone(), now));
         let created = self
             .workflow_create(
                 project.clone(),
@@ -84,7 +109,7 @@ impl Daemon {
                 agent,
                 tags,
                 use_worktree,
-                StartPoint::Origin,
+                start,
                 workflow,
                 std::mem::take(&mut entry.attachments),
                 model,
@@ -122,5 +147,6 @@ impl Daemon {
                 self.runner_block_task(&task_id, detail);
             }
         }
+        true
     }
 }
