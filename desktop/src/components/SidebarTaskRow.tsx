@@ -120,10 +120,9 @@ export const SidebarTaskRow = memo(function SidebarTaskRow({
               className={cn(
                 "flex h-7 w-full items-center gap-2 rounded-md pr-1.5 text-left transition-colors",
                 "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
-                active ? "font-medium text-foreground" : "hover:bg-accent/60",
-                state === "working" &&
-                  !active &&
-                  "bg-[linear-gradient(90deg,hsl(var(--primary)/0.09),transparent_75%)]",
+                // Only the open row gets a fill, matching every other selectable list;
+                // a running row is marked by its spinning glyph alone.
+                active ? "bg-accent font-medium text-foreground" : "hover:bg-accent/60",
               )}
             >
               <button
