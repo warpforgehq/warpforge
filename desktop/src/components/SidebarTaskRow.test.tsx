@@ -18,6 +18,7 @@ import { useSmithsStore } from "@/store/smiths";
 import { useTabs } from "@/store/tabs";
 import { smithFixture } from "@/test/smiths";
 
+import type { SidebarTaskState } from "./Sidebar/logic";
 import { SidebarTaskRow } from "./SidebarTaskRow";
 import { TooltipProvider } from "./ui/tooltip";
 
@@ -40,18 +41,22 @@ const base: TaskInfo = {
   updatedAt: 1,
 };
 
-function renderRow(task: TaskInfo, childCount = 0) {
+function renderRow(
+  task: TaskInfo,
+  childCount = 0,
+  { state = "idle", active = false }: { state?: SidebarTaskState; active?: boolean } = {},
+) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <TooltipProvider delayDuration={0} skipDelayDuration={0}>
         <SidebarTaskRow
           task={task}
-          state="idle"
+          state={state}
           depth={0}
           ancestorLines={[]}
           isLast
           activeLane={null}
-          active={false}
+          active={active}
           childCount={childCount}
           expanded={false}
           nowSec={0}
@@ -184,6 +189,21 @@ describe("SidebarTaskRow group glyphs", () => {
     expect(screen.queryByTitle("Orchestrator lead")).toBeNull();
     expect(container.querySelector(".lucide-users")).toBeNull();
     expect(container.querySelector(".lucide-workflow")).toBeNull();
+  });
+});
+
+describe("SidebarTaskRow selection", () => {
+  const row = (container: HTMLElement) =>
+    container.querySelector<HTMLElement>(`[data-task-row="${base.id}"]`);
+
+  it("fills the open row so it reads as selected", () => {
+    const { container } = renderRow(base, 0, { active: true });
+    expect(row(container)?.className).toContain("bg-accent");
+  });
+
+  it("leaves a running row unfilled when it is not open", () => {
+    const { container } = renderRow(base, 0, { state: "working" });
+    expect(row(container)?.className).not.toMatch(/(^|\s)bg-/);
   });
 });
 
