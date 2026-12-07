@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.3
+
+### Patch Changes
+
+- The sparkle button that drafts commit messages, pull request descriptions and shelf names now tells you how to turn it on. Until an agent is picked for git text, clicking the sparkle opens **Settings → Tasks** with that setting highlighted. Once an agent is set, the sparkle turns purple, so you can see at a glance that drafting is available.
+
+- The task you have open now stands out in the sidebar task list. It gets a highlighted row, just like the selected item in Automations and Smiths, so you can find your place at a glance. Tasks that are still running keep their spinning icon but no longer get a tinted row, so they can't be mistaken for the one you're viewing. ([#86](https://github.com/warpforgehq/warpforge/pull/86))
+
 ## 0.35.2
 
 ### Patch Changes
