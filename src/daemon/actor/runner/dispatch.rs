@@ -139,26 +139,29 @@ impl Daemon {
         &self,
         spec: &crate::workflow_config::WorkflowSpec,
         lead: &str,
+        model: Option<&str>,
         headroom_pct: u32,
         force: bool,
     ) -> Option<wire::RunnerWait> {
         let now = now_secs();
         let pct = if force { 100 } else { headroom_pct };
-        logic::pipeline_agents(spec, lead).iter().find_map(|agent| {
-            let agent_id = self.agent_id_of(agent);
-            logic::headroom_refusal(&self.agent_limits, agent_id, now, pct).or_else(|| {
-                self.dispatch_refusal(agent, SpawnAccount::Active).map(|_| {
-                    wire::RunnerWait::Quota {
-                        agent: agent_id.to_string(),
-                        account: None,
-                        window: None,
-                        used_pct: Some(100),
-                        limit_pct: None,
-                        resets_at: None,
-                    }
+        logic::pipeline_stages(spec, lead, model)
+            .iter()
+            .find_map(|(agent, model)| {
+                let agent_id = self.agent_id_of(agent);
+                let quota_agent = logic::quota_agent(agent_id, model.as_deref())?;
+                logic::headroom_refusal(&self.agent_limits, quota_agent, now, pct).or_else(|| {
+                    self.dispatch_refusal(quota_agent, SpawnAccount::Active)
+                        .map(|_| wire::RunnerWait::Quota {
+                            agent: agent_id.to_string(),
+                            account: None,
+                            window: None,
+                            used_pct: Some(100),
+                            limit_pct: None,
+                            resets_at: None,
+                        })
                 })
             })
-        })
     }
 
     /// Why nothing queued in `project` may start, whichever task it is.
@@ -352,7 +355,13 @@ impl Daemon {
             };
             return Err(self.runner_set_waiting(task_id, Some(wait)));
         }
-        if let Some(wait) = self.runner_agent_refusal(&spec, &agent, settings.headroom_pct, force) {
+        if let Some(wait) = self.runner_agent_refusal(
+            &spec,
+            &agent,
+            model.as_deref(),
+            settings.headroom_pct,
+            force,
+        ) {
             return Err(self.runner_set_waiting(task_id, Some(wait)));
         }
         let location = logic::resolve_location(settings.run_location, entry.run_location, &spec);

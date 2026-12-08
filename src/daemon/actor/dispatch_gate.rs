@@ -34,19 +34,23 @@ impl Daemon {
         stage: StageKind,
     ) -> Option<String> {
         if stage != StageKind::Review {
-            let (agent, _) = run.stage_agent(stage, None);
-            return self.dispatch_refusal(&agent, SpawnAccount::Active);
+            let (agent, model) = run.stage_agent(stage, None);
+            let agent_id = self.agent_id_of(&agent);
+            let quota_agent = crate::daemon::runner::quota_agent(agent_id, model.as_deref())?;
+            return self.dispatch_refusal(quota_agent, SpawnAccount::Active);
         }
         // A repeat round continues each reviewer's previous session, which
         // stays on the account it started on.
         let reuses = run.round >= 1 && run.spec.review.reask == ReaskMode::SameSession;
         (0..run.spec.review.reviewers.len()).find_map(|index| {
-            let (agent, _) = run.stage_agent(stage, Some(index));
+            let (agent, model) = run.stage_agent(stage, Some(index));
+            let agent_id = self.agent_id_of(&agent);
+            let quota_agent = crate::daemon::runner::quota_agent(agent_id, model.as_deref())?;
             let account = match run.prior_review_children.get(&index) {
                 Some(child) if reuses => self.spawn_account(child),
                 _ => SpawnAccount::Active,
             };
-            self.dispatch_refusal(&agent, account)
+            self.dispatch_refusal(quota_agent, account)
         })
     }
 

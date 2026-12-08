@@ -84,6 +84,75 @@ pub(crate) fn pipeline_agents(spec: &WorkflowSpec, lead: &str) -> Vec<String> {
     agents
 }
 
+/// Agent/model selections for every runnable stage, following the workflow's
+/// native fallback rules. Keeping models beside agents is necessary for
+/// provider-specific quota gates.
+pub(crate) fn pipeline_stages(
+    spec: &WorkflowSpec,
+    lead_agent: &str,
+    lead_model: Option<&str>,
+) -> Vec<(String, Option<String>)> {
+    fn inherit(
+        agent: Option<&String>,
+        model: Option<&String>,
+        from: (String, Option<String>),
+    ) -> (String, Option<String>) {
+        match agent {
+            Some(agent) if *agent != from.0 => (agent.clone(), model.cloned()),
+            _ => (from.0, model.cloned().or(from.1)),
+        }
+    }
+
+    let lead = (lead_agent.to_string(), lead_model.map(str::to_string));
+    let implement = inherit(
+        spec.implement.agent.as_ref(),
+        spec.implement.model.as_ref(),
+        lead.clone(),
+    );
+    let fix = inherit(
+        spec.fix.agent.as_ref(),
+        spec.fix.model.as_ref(),
+        inherit(
+            spec.implement.agent.as_ref(),
+            spec.implement.model.as_ref(),
+            lead.clone(),
+        ),
+    );
+    let mut stages = Vec::new();
+    if let Some(plan) = &spec.plan {
+        stages.push(inherit(
+            plan.agent.as_ref(),
+            plan.model.as_ref(),
+            lead.clone(),
+        ));
+    }
+    stages.push(implement);
+    stages.push(fix);
+    if let Some(verify) = &spec.verify {
+        stages.push(inherit(
+            verify.agent.as_ref(),
+            verify.model.as_ref(),
+            lead.clone(),
+        ));
+    }
+    stages.extend(spec.review.reviewers.iter().map(|reviewer| {
+        inherit(
+            reviewer.agent.as_ref(),
+            reviewer.model.as_ref(),
+            lead.clone(),
+        )
+    }));
+    stages
+}
+
+/// Local Ollama inference does not spend the OpenCode hosted account quota.
+/// Keep every other pipeline agent, including cloud reviewers, quota-gated.
+pub(crate) fn quota_agent<'a>(agent_id: &'a str, model: Option<&str>) -> Option<&'a str> {
+    let local_ollama =
+        agent_id == "opencode" && model.is_some_and(|model| model.starts_with("ollama/"));
+    (!local_ollama).then_some(agent_id)
+}
+
 fn push_unique(agents: &mut Vec<String>, agent: String) {
     if !agents.contains(&agent) {
         agents.push(agent);

@@ -89,6 +89,71 @@ async fn an_exhausted_stage_agent_parks_the_pipeline_until_resumed() {
     daemon.shutdown().await;
 }
 
+/// A local Ollama workflow ignores OpenCode's hosted account quota in the
+/// actual stage gate, while its configured implement and fix stages still run.
+#[tokio::test]
+async fn an_exhausted_opencode_account_does_not_hold_a_local_ollama_stage() {
+    let (dir, projects) = workflow_project(
+        r#"name: Local Ollama flow
+implement:
+  agent: opencode
+  model: ollama/qwen4:35b-a3b
+review:
+  reviewers:
+    - agent: codex
+fix:
+  agent: opencode
+  model: ollama/qwen4:35b-a3b
+"#,
+    );
+    let opencode = wf_agent(&dir, "opencode.state", "impl");
+    let codex = wf_agent(&dir, "codex.state", "approve");
+    let store = Store::open_at(std::path::Path::new(":memory:")).unwrap();
+    store
+        .save_agents(&[
+            wire::AgentConfig {
+                id: "opencode".into(),
+                display_name: "OpenCode".into(),
+                acp_command: opencode,
+                enabled: true,
+                models: vec![],
+                last_model: None,
+            },
+            wire::AgentConfig {
+                id: "codex".into(),
+                display_name: "Codex".into(),
+                acp_command: codex,
+                enabled: true,
+                models: vec![],
+                last_model: None,
+            },
+        ])
+        .unwrap();
+    let daemon = Daemon::spawn(projects, Some(store));
+    let mut events = daemon.subscribe();
+    set_limits(
+        &daemon,
+        vec![crate::daemon::limits::gate::exhausted_row("opencode")],
+    )
+    .await;
+
+    let parent_id = create_workflow_task(&daemon, "opencode").await;
+    let done = wait_for_parent(
+        &mut events,
+        &parent_id,
+        "local Ollama pipeline done",
+        |task| {
+            task.workflow_run
+                .as_ref()
+                .is_some_and(|run| run.stage == wire::WorkflowStage::Done)
+        },
+    )
+    .await;
+    assert_eq!(done.status, TaskStatus::Waiting);
+    assert_eq!(children(&daemon, &parent_id).await, 2);
+    daemon.shutdown().await;
+}
+
 /// An exhausted reviewer holds the run before the review round, and the
 /// round is not counted until it actually starts.
 #[tokio::test]

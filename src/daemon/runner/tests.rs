@@ -383,3 +383,51 @@ fn the_lead_is_the_persons_choice_and_the_default_model_follows_the_default_agen
         ("claude".to_string(), None)
     );
 }
+
+#[test]
+fn local_ollama_lead_skips_only_its_hosted_opencode_quota() {
+    assert_eq!(quota_agent("opencode", Some("ollama/qwen4:35b-a3b")), None);
+    assert_eq!(
+        quota_agent("codex", Some("ollama/qwen4:35b-a3b")),
+        Some("codex"),
+        "Codex review still uses its native account quota"
+    );
+    assert_eq!(
+        quota_agent("opencode", Some("opencode-go/gpt-6-luna")),
+        Some("opencode"),
+        "hosted OpenCode models remain quota-gated"
+    );
+    assert_eq!(
+        quota_agent("opencode", Some("openai/gpt-5.1-codex")),
+        Some("opencode"),
+        "openai-prefixed hosted models remain quota-gated too"
+    );
+}
+
+#[test]
+fn queue_quota_checks_use_each_stage_model() {
+    let yaml = r#"name: Mixed model stages
+implement:
+  agent: codex
+  model: gpt-6-codex
+fix:
+  agent: opencode
+  model: ollama/qwen4:35b-a3b
+review:
+  reviewers:
+    - agent: codex
+"#;
+    let (spec, _) = crate::workflow_config::parse_workflow("mixed", yaml);
+    let stages = pipeline_stages(&spec.unwrap(), "codex", Some("gpt-6-codex"));
+    assert!(stages.contains(&("opencode".into(), Some("ollama/qwen4:35b-a3b".into()))));
+    assert_eq!(
+        quota_agent("opencode", Some("ollama/qwen4:35b-a3b")),
+        None,
+        "the pinned local fix stage skips only hosted OpenCode quota"
+    );
+    assert_eq!(
+        quota_agent("codex", Some("gpt-6-codex")),
+        Some("codex"),
+        "hosted review remains quota-gated"
+    );
+}
