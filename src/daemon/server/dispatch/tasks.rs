@@ -62,6 +62,7 @@ pub(super) async fn task_create(
     if let (Some(workflow), Some(factory)) = (workflow.as_ref(), factory) {
         let task = crate::daemon::actor::runner::NewFactoryTask {
             project,
+            title: None,
             prompt,
             agent: Some(agent),
             model: default_model,

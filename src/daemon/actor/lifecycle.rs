@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use anyhow::Result;
 use warpforge_protocol as wire;
 
+use crate::daemon::acp::PermissionFacts;
 use crate::daemon::actor::Daemon;
 use crate::daemon::task::{Task, TaskStatus};
 
@@ -17,6 +18,9 @@ pub(crate) struct PendingPermissions {
     /// can be told what already happened instead of silently rewriting it.
     /// Cleared with the task.
     resolved: HashMap<String, HashMap<String, String>>,
+    /// Request id → what an agent's pending request asked for, and the turn
+    /// that raised it. The daemon's own prompts have no entry.
+    facts: HashMap<String, (PermissionFacts, u64)>,
     /// Requests the daemon raised itself (`user_ask.rs`), by request id: the
     /// answer goes to this waiter instead of to an agent.
     pub(crate) daemon_asks: HashMap<String, tokio::sync::oneshot::Sender<String>>,
@@ -41,6 +45,18 @@ impl PendingPermissions {
             .entry(task_id.to_string())
             .or_default()
             .insert(request_id.to_string(), options.to_vec());
+    }
+
+    /// Remember what a recorded request asked for.
+    /// @param request_id the request's id
+    /// @param facts the agent's description of it
+    /// @param turn the session turn that raised it
+    pub(crate) fn describe(&mut self, request_id: &str, facts: PermissionFacts, turn: u64) {
+        self.facts.insert(request_id.to_string(), (facts, turn));
+    }
+
+    pub(crate) fn facts(&self, request_id: &str) -> Option<&(PermissionFacts, u64)> {
+        self.facts.get(request_id)
     }
 
     /// Resolve a request. Nothing changes unless this answer wins.
@@ -80,6 +96,7 @@ impl PendingPermissions {
         if self.by_task.get(task_id).is_some_and(HashMap::is_empty) {
             self.by_task.remove(task_id);
         }
+        self.facts.remove(request_id);
         self.resolved
             .entry(task_id.to_string())
             .or_default()
@@ -98,6 +115,7 @@ impl PendingPermissions {
             .map(|requests| requests.into_keys().collect())
             .unwrap_or_default();
         for request_id in &pending {
+            self.facts.remove(request_id);
             self.daemon_asks.remove(request_id);
         }
         pending
@@ -109,6 +127,36 @@ impl PendingPermissions {
 }
 
 impl Daemon {
+    /// Answer a pending permission request. First answer wins: a stale one — a
+    /// second tap, or a banner answered after the in-app prompt — must not
+    /// reach the agent or rewrite the outcome the transcript already shows.
+    /// @param task_id the task whose session asked
+    /// @param request_id the request being answered
+    /// @param outcome one of the outcomes it offered
+    pub(crate) fn answer_session_permission(
+        &mut self,
+        task_id: &str,
+        request_id: String,
+        outcome: String,
+    ) -> Result<(), PermissionAnswerError> {
+        self.pending_permissions
+            .resolve(task_id, &request_id, &outcome)?;
+        let daemon_ask = self
+            .pending_permissions
+            .answer_daemon_ask(&request_id, &outcome);
+        if let Some(handle) = self.sessions.get(task_id).filter(|_| !daemon_ask) {
+            handle.answer(request_id.clone(), outcome.clone());
+        }
+        self.emit_session(
+            task_id,
+            wire::SessionUpdate::PermissionResolved {
+                request_id,
+                outcome,
+            },
+        );
+        Ok(())
+    }
+
     /// Drop a task's permission requests when its session ends. Each one still
     /// pending is recorded as cancelled, so clients withdraw its prompt and
     /// banner instead of offering answers nothing will receive.
@@ -124,6 +172,14 @@ impl Daemon {
             );
         }
     }
+}
+
+/// Which turn a task's session is on, from its own start and end reports.
+/// Lets a caller outside the app name the turn it means to talk to.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct TurnMark {
+    pub(crate) seq: u64,
+    pub(crate) active: bool,
 }
 
 /// Lifecycle state transitions for settle/snooze visibility overlay.

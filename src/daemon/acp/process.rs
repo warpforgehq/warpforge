@@ -164,7 +164,7 @@ pub(super) fn bound_diagnostic(input: &str) -> String {
     output
 }
 
-pub(super) fn redact_secrets(input: &str) -> String {
+pub(crate) fn redact_secrets(input: &str) -> String {
     input
         .lines()
         .map(|line| {

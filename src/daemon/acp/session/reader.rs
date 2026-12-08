@@ -11,7 +11,7 @@ use crate::daemon::acp::update::{parse_update, ToolCalls};
 use crate::daemon::acp::{AcpUpdate, PolicyCheck};
 use crate::policies::{Phase, PolicyAction, PolicyContext};
 
-use super::permissions::{parse_permission, PendingPerm};
+use super::permissions::{parse_permission, permission_facts, PendingPerm};
 use super::Session;
 
 // Reader: route agent → daemon frames.
@@ -112,6 +112,7 @@ pub(super) fn spawn_reader(
                             options,
                             tool_call_id,
                             warpforge_tool,
+                            facts: Box::new(permission_facts(&params)),
                         },
                     ));
                     // reply is deferred until the human answers

@@ -25,6 +25,7 @@ mod writer;
 
 #[cfg(test)]
 pub(super) use permissions::parse_permission;
+pub(crate) use permissions::PermissionFacts;
 
 struct Session {
     task_id: String,

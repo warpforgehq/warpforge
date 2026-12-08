@@ -56,6 +56,58 @@ impl Store {
         }
     }
 
+    /// The newest `limit` updates of a task, oldest first, with the second
+    /// each was stored. Bounded in the query, so a long history costs nothing.
+    pub fn load_recent_session_updates(
+        &self,
+        task_id: &str,
+        limit: u32,
+    ) -> Result<Vec<(Option<u64>, wire::SessionUpdate)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT update_json, created_at FROM session_updates
+             WHERE task_id = ?1 ORDER BY id DESC LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(rusqlite::params![task_id, limit], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, Option<i64>>(1)?))
+        })?;
+        let mut updates = Vec::new();
+        for row in rows {
+            let (json, created_at) = row?;
+            if let Ok(update) = serde_json::from_str(&json) {
+                updates.push((created_at.and_then(|at| u64::try_from(at).ok()), update));
+            }
+        }
+        updates.reverse();
+        Ok(updates)
+    }
+
+    /// Latest native workflow timeline event for a task, with the timestamp
+    /// persisted alongside the session update. Raw agent text and tool chatter
+    /// are intentionally excluded from external status summaries.
+    pub fn load_last_workflow_activity(
+        &self,
+        task_id: &str,
+    ) -> Result<Option<(u64, wire::WorkflowEventKind, String)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT update_json, created_at FROM session_updates
+             WHERE task_id = ?1 ORDER BY id DESC",
+        )?;
+        let rows = stmt.query_map(rusqlite::params![task_id], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, Option<i64>>(1)?))
+        })?;
+        for row in rows {
+            let (json, created_at) = row?;
+            if let Ok(wire::SessionUpdate::WorkflowEvent { event, title, .. }) =
+                serde_json::from_str(&json)
+            {
+                return Ok(created_at
+                    .and_then(|at| u64::try_from(at).ok())
+                    .map(|at| (at, event, title)));
+            }
+        }
+        Ok(None)
+    }
+
     /// First-seen timestamps of unfinished streamed tool calls, keyed by
     /// `(task_id, tool_call_id)`. Read once at daemon startup: the actor keeps
     /// only this small map rather than the full transcripts it was derived from.

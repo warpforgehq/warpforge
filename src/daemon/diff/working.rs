@@ -47,6 +47,19 @@ pub(super) fn added_file_diff(path: &str, content: &str) -> wire::FileDiff {
 /// itself failed (e.g. the repo became unreadable) — distinct from "no
 /// untracked files", which is `Ok(vec![])`.
 pub async fn untracked_diff(repo: &str) -> Result<Vec<wire::FileDiff>> {
+    let mut files = Vec::new();
+    for name in &untracked_paths(repo).await? {
+        let Ok(content) = std::fs::read_to_string(std::path::Path::new(repo).join(name)) else {
+            continue;
+        };
+        files.push(added_file_diff(name, &content));
+    }
+    Ok(files)
+}
+
+/// The names `untracked_diff` scans, without reading any of them. Includes
+/// binary files, which the diff itself leaves out.
+pub async fn untracked_paths(repo: &str) -> Result<Vec<String>> {
     let out = Command::new("git")
         .args(["-C", repo, "ls-files", "--others", "--exclude-standard"])
         .output()
@@ -54,18 +67,12 @@ pub async fn untracked_diff(repo: &str) -> Result<Vec<wire::FileDiff>> {
     if !out.status.success() {
         bail!(errline(&out));
     }
-    let mut files = Vec::new();
-    for name in String::from_utf8_lossy(&out.stdout).lines() {
-        let name = name.trim();
-        if name.is_empty() {
-            continue;
-        }
-        let Ok(content) = std::fs::read_to_string(std::path::Path::new(repo).join(name)) else {
-            continue;
-        };
-        files.push(added_file_diff(name, &content));
-    }
-    Ok(files)
+    Ok(String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_string)
+        .collect())
 }
 
 /// Safety cap for the ignored-files listing: a repo with `node_modules` +

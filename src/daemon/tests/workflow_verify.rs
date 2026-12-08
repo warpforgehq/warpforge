@@ -338,6 +338,48 @@ async fn a_worktree_task_is_refused_verification_with_the_reason() {
     use wire::OrchNodeKind::*;
     assert_eq!(node_kinds(&parked), vec![Implement]);
     assert!(!dir.path().join("verify.state").exists());
-
-    decide(&daemon, &parent_id, wire::WorkflowDecision::Stop).await;
+    let task_worktree = std::path::PathBuf::from(
+        parked
+            .worktree
+            .as_deref()
+            .expect("task has an isolated worktree"),
+    );
+    let evidence = task_worktree.join(".warpforge/evidence/owner-preview.txt");
+    std::fs::create_dir_all(evidence.parent().unwrap()).unwrap();
+    std::fs::write(&evidence, "preserve this evidence").unwrap();
+    let barrier_id = parked
+        .workflow_run
+        .as_ref()
+        .and_then(|run| run.waiting.as_ref())
+        .and_then(|waiting| waiting.barrier_id.clone())
+        .expect("native wait barrier id");
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    daemon
+        .send(Command::WorkflowDecide {
+            task: parent_id.clone(),
+            decision: wire::WorkflowDecision::Stop,
+            rounds: None,
+            note: None,
+            barrier_id: Some(barrier_id),
+            reply: tx,
+        })
+        .await;
+    rx.await.unwrap().expect("native stop accepted");
+    assert!(task_worktree.is_dir(), "stop preserves the task worktree");
+    assert_eq!(
+        std::fs::read_to_string(evidence).unwrap(),
+        "preserve this evidence",
+        "stop preserves evidence in the task worktree"
+    );
+    let stopped = daemon
+        .tasks()
+        .await
+        .into_iter()
+        .find(|task| task.id == parent_id)
+        .unwrap();
+    assert_eq!(stopped.status, crate::daemon::task::TaskStatus::Interrupted);
+    assert_eq!(
+        stopped.worktree.as_deref(),
+        Some(task_worktree.to_str().unwrap())
+    );
 }

@@ -122,3 +122,14 @@ pub(crate) fn model_fits(agents: &[wire::AgentConfig], agent: &str, model: &str)
         _ => true,
     }
 }
+
+/// The model ids `agent`'s cached selector offers, for an error that tells a
+/// caller what would have fit. Empty when the agent has no catalog.
+pub(crate) fn model_options(agents: &[wire::AgentConfig], agent: &str) -> Vec<String> {
+    agents
+        .iter()
+        .find(|a| a.id == agent || a.display_name == agent)
+        .and_then(|a| a.models.iter().find(|o| is_model_selector(o)))
+        .map(|selector| selector.options.iter().map(|c| c.value.clone()).collect())
+        .unwrap_or_default()
+}

@@ -8,6 +8,15 @@ mod checkout;
 mod command;
 mod deliver;
 mod dispatch;
+mod external;
+mod external_backlog;
+mod external_changes;
+mod external_control;
+mod external_delivery;
+mod external_lifecycle;
+mod external_output;
+mod external_session;
+mod external_wait;
 mod finish;
 mod items;
 mod pulls;
@@ -107,6 +116,92 @@ impl RunnerState {
 impl Daemon {
     pub(crate) async fn handle_runner_command(&mut self, cmd: RunnerCommand) {
         match cmd {
+            RunnerCommand::ExternalCreate {
+                config,
+                request,
+                reply,
+            } => {
+                let _ = reply.send(self.runner_external_create(&config, *request).await);
+            }
+            RunnerCommand::ExternalList { config, reply } => {
+                let _ = reply.send(self.runner_external_list(&config).await);
+            }
+            RunnerCommand::ExternalGet {
+                config,
+                task_id,
+                reply,
+            } => {
+                let _ = reply.send(self.runner_external_get(&config, &task_id).await);
+            }
+            RunnerCommand::ExternalWorkflowResponse {
+                config,
+                request,
+                reply,
+            } => {
+                let _ = reply.send(
+                    self.runner_external_workflow_response(&config, request)
+                        .await,
+                );
+            }
+            RunnerCommand::ExternalPermission {
+                config,
+                request,
+                reply,
+            } => {
+                let _ = reply.send(self.runner_external_permission(&config, request).await);
+            }
+            RunnerCommand::ExternalMessage {
+                config,
+                request,
+                reply,
+            } => {
+                self.runner_external_message(&config, request, reply).await;
+            }
+            RunnerCommand::ExternalOutput {
+                config,
+                request,
+                reply,
+            } => {
+                self.runner_external_output(&config, request, reply).await;
+            }
+            RunnerCommand::ExternalCancel {
+                config,
+                task_id,
+                reply,
+            } => {
+                let _ = reply.send(self.runner_external_cancel(&config, &task_id).await);
+            }
+            RunnerCommand::ExternalPause {
+                config,
+                task_id,
+                reply,
+            } => {
+                let _ = reply.send(self.runner_external_pause(&config, &task_id).await);
+            }
+            RunnerCommand::ExternalAuthorizeDelivery {
+                config,
+                task_id,
+                reply,
+            } => {
+                let _ = reply.send(
+                    self.runner_external_authorize_delivery(&config, &task_id)
+                        .await,
+                );
+            }
+            RunnerCommand::ExternalResume {
+                config,
+                request,
+                reply,
+            } => {
+                let _ = reply.send(self.runner_external_resume(&config, request).await);
+            }
+            RunnerCommand::ExternalBacklog {
+                config,
+                request,
+                reply,
+            } => {
+                let _ = reply.send(self.runner_external_backlog(&config, *request).await);
+            }
             RunnerCommand::Status { project, reply } => {
                 let result = self
                     .runner_require_project(&project)

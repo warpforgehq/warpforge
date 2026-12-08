@@ -12,6 +12,7 @@ use std::path::PathBuf;
 mod agents;
 mod automations;
 mod backlog;
+mod external_mcp;
 mod keepers;
 mod peers;
 mod runner;
@@ -101,7 +102,10 @@ impl Store {
         self.conn.execute_batch("BEGIN")?;
         match writes(self) {
             Ok(()) => {
-                self.conn.execute_batch("COMMIT")?;
+                if let Err(error) = self.conn.execute_batch("COMMIT") {
+                    let _ = self.conn.execute_batch("ROLLBACK");
+                    return Err(error.into());
+                }
                 Ok(())
             }
             Err(error) => {

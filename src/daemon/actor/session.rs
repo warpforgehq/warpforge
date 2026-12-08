@@ -412,6 +412,7 @@ impl Daemon {
     /// @returns the handle, for a caller that still has to stop it
     pub(crate) fn drop_session(&mut self, task_id: &str) -> Option<crate::daemon::acp::AcpHandle> {
         let handle = self.sessions.remove(task_id);
+        self.turns.remove(task_id);
         self.peers_session_gone(task_id);
         handle
     }

@@ -243,6 +243,7 @@ impl Daemon {
             agent_health: Default::default(),
             sessions: HashMap::new(),
             pending_permissions: PendingPermissions::default(),
+            turns: HashMap::new(),
             agents: AgentManager::new(agent_tx),
             services: ServiceManager::new(service_tx),
             portforwards: PortForwardManager::new(pf_tx),

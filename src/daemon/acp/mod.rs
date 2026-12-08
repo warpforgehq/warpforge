@@ -37,8 +37,9 @@ pub use process::STOP_GRACE;
 pub(crate) use session::{spawn_acp_session, SessionSetup};
 pub use tool::pretty_mcp_tool_label;
 
-pub(crate) use model::{is_model_selector, model_fits};
-pub(crate) use process::acp_error_detail;
+pub(crate) use model::{is_model_selector, model_fits, model_options};
+pub(crate) use process::{acp_error_detail, redact_secrets};
+pub(crate) use session::PermissionFacts;
 
 /// A request from the ACP reader to evaluate a policy before executing an op.
 pub struct PolicyCheck {
@@ -126,6 +127,8 @@ pub enum AcpUpdate {
         tool_call_id: Option<String>,
         /// The warpforge MCP tool the request gates, when it is one.
         warpforge_tool: Option<String>,
+        /// What the request said it would do.
+        facts: Box<PermissionFacts>,
     },
     Plan {
         entries: Vec<wire::PlanEntry>,

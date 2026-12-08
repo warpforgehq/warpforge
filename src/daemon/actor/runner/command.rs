@@ -6,9 +6,68 @@ use super::checkout::{GiveBack, ReturnPoint};
 use super::deliver::Delivery;
 use super::tasks::NewFactoryTask;
 
-type Reply<T> = oneshot::Sender<Result<T, String>>;
+pub(super) type Reply<T> = oneshot::Sender<Result<T, String>>;
 
 pub enum RunnerCommand {
+    ExternalCreate {
+        config: std::sync::Arc<crate::external_mcp::Config>,
+        request: Box<crate::external_mcp::tasks::CreateTask>,
+        reply: Reply<serde_json::Value>,
+    },
+    ExternalList {
+        config: std::sync::Arc<crate::external_mcp::Config>,
+        reply: Reply<serde_json::Value>,
+    },
+    ExternalGet {
+        config: std::sync::Arc<crate::external_mcp::Config>,
+        task_id: String,
+        reply: Reply<serde_json::Value>,
+    },
+    ExternalWorkflowResponse {
+        config: std::sync::Arc<crate::external_mcp::Config>,
+        request: crate::external_mcp::tasks::WorkflowResponse,
+        reply: Reply<serde_json::Value>,
+    },
+    ExternalPermission {
+        config: std::sync::Arc<crate::external_mcp::Config>,
+        request: crate::external_mcp::control::PermissionResponse,
+        reply: Reply<serde_json::Value>,
+    },
+    ExternalMessage {
+        config: std::sync::Arc<crate::external_mcp::Config>,
+        request: crate::external_mcp::control::SessionMessage,
+        reply: Reply<serde_json::Value>,
+    },
+    ExternalOutput {
+        config: std::sync::Arc<crate::external_mcp::Config>,
+        request: crate::external_mcp::control::TaskOutput,
+        reply: Reply<serde_json::Value>,
+    },
+    ExternalCancel {
+        config: std::sync::Arc<crate::external_mcp::Config>,
+        task_id: String,
+        reply: Reply<serde_json::Value>,
+    },
+    ExternalPause {
+        config: std::sync::Arc<crate::external_mcp::Config>,
+        task_id: String,
+        reply: Reply<serde_json::Value>,
+    },
+    ExternalAuthorizeDelivery {
+        config: std::sync::Arc<crate::external_mcp::Config>,
+        task_id: String,
+        reply: Reply<serde_json::Value>,
+    },
+    ExternalResume {
+        config: std::sync::Arc<crate::external_mcp::Config>,
+        request: crate::external_mcp::control::ResumeTask,
+        reply: Reply<serde_json::Value>,
+    },
+    ExternalBacklog {
+        config: std::sync::Arc<crate::external_mcp::Config>,
+        request: Box<crate::external_mcp::backlog::BacklogRequest>,
+        reply: Reply<serde_json::Value>,
+    },
     Status {
         project: String,
         reply: Reply<wire::RunnerStatus>,

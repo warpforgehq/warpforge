@@ -246,33 +246,7 @@ impl Daemon {
                 outcome,
                 reply,
             } => {
-                // First answer wins. A stale answer — a second tap, or a banner
-                // answered after the in-app prompt — must not reach the agent
-                // or rewrite the outcome the transcript already shows.
-                match self
-                    .pending_permissions
-                    .resolve(&task_id, &request_id, &outcome)
-                {
-                    Ok(()) => {
-                        let daemon_ask = self
-                            .pending_permissions
-                            .answer_daemon_ask(&request_id, &outcome);
-                        if let Some(handle) = self.sessions.get(&task_id).filter(|_| !daemon_ask) {
-                            handle.answer(request_id.clone(), outcome.clone());
-                        }
-                        self.emit_session(
-                            &task_id,
-                            wire::SessionUpdate::PermissionResolved {
-                                request_id,
-                                outcome,
-                            },
-                        );
-                        let _ = reply.send(Ok(()));
-                    }
-                    Err(error) => {
-                        let _ = reply.send(Err(error));
-                    }
-                }
+                let _ = reply.send(self.answer_session_permission(&task_id, request_id, outcome));
             }
             Command::SessionSetConfigOption {
                 task_id,

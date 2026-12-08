@@ -6,6 +6,74 @@ use crate::daemon::acp::pretty_mcp_tool_label;
 
 use super::Session;
 
+/// What a `session/request_permission` said it would do. The in-app prompt
+/// shows it on the tool's own row; an owner answering from outside the app
+/// needs it to know what a one-time allow would let happen.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct PermissionFacts {
+    /// ACP tool kind, empty when the request named none.
+    pub(crate) kind: String,
+    /// The tool call's own title.
+    pub(crate) title: String,
+    /// `toolCall.rawInput`, as the agent sent it.
+    pub(crate) input: Option<Value>,
+    /// Text the request attached, and the paths it named.
+    pub(crate) text: Option<String>,
+    pub(crate) locations: Vec<String>,
+    /// The agent marked this as approval of a single MCP tool call.
+    pub(crate) mcp_tool_approval: bool,
+    /// How many one-time allow options were offered. A permission grant offers
+    /// more than one, and "allow" would then pick for the owner.
+    pub(crate) allow_once_options: usize,
+}
+
+pub(crate) fn permission_facts(params: &Value) -> PermissionFacts {
+    let call = params.get("toolCall");
+    let field = |name: &str| call.and_then(|call| call.get(name));
+    let text = field("content").and_then(Value::as_array).map(|blocks| {
+        blocks
+            .iter()
+            .filter_map(|block| {
+                block
+                    .pointer("/content/text")
+                    .or_else(|| block.get("text"))
+                    .and_then(Value::as_str)
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    });
+    let string = |name: &str| {
+        field(name)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
+    PermissionFacts {
+        kind: string("kind"),
+        title: string("title"),
+        input: field("rawInput").filter(|input| !input.is_null()).cloned(),
+        text: text.filter(|text| !text.is_empty()),
+        locations: field("locations")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|location| location.get("path").and_then(Value::as_str))
+            .map(str::to_string)
+            .collect(),
+        mcp_tool_approval: params
+            .pointer("/_meta/is_mcp_tool_approval")
+            .and_then(Value::as_bool)
+            == Some(true),
+        allow_once_options: params
+            .get("options")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter(|option| option.get("kind").and_then(Value::as_str) == Some("allow_once"))
+            .count(),
+    }
+}
+
 pub(super) struct PendingPerm {
     /// The agent's original JSON-RPC request id, needed to reply.
     pub(super) agent_id: Value,

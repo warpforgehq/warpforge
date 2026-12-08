@@ -133,6 +133,12 @@ impl Write {
 /// Nothing on the streaming path belongs here: awaiting a write from the actor
 /// stalls the mailbox, which is the whole problem ADR 0002 exists to fix.
 pub enum Ask {
+    ExternalTask {
+        operation: Box<crate::external_mcp::tasks::Operation>,
+        task: Box<Task>,
+        entry: Box<wire::RunnerEntry>,
+    },
+    ExternalDeliveryAuthorization(Box<crate::external_mcp::tasks::Operation>),
     Account(Box<StoredAccount>),
     DeleteAccount(String),
     SetActiveAccount {
@@ -145,6 +151,14 @@ pub enum Ask {
 impl Ask {
     fn apply(self, store: &Store) -> anyhow::Result<()> {
         match self {
+            Ask::ExternalTask {
+                operation,
+                task,
+                entry,
+            } => store.insert_external_task(&operation, &task, &entry),
+            Ask::ExternalDeliveryAuthorization(operation) => {
+                store.authorize_external_delivery(&operation)
+            }
             Ask::Account(account) => store.upsert_account(&account),
             Ask::DeleteAccount(id) => store.delete_account(&id),
             Ask::SetActiveAccount {
@@ -312,6 +326,11 @@ fn run(mut rx: mpsc::UnboundedReceiver<Msg>, store: &Arc<Mutex<Store>>) {
             });
             if let Err(error) = result {
                 eprintln!("[persist] batch failed to commit: {error}");
+                for (_, outcome) in &mut asked {
+                    if outcome.is_ok() {
+                        *outcome = Err("database batch failed to commit".into());
+                    }
+                }
             }
         }
 

@@ -1,0 +1,50 @@
+# Copy to <project>/.warpforge/workflows/opencode-codex-review.yaml.
+# OpenCode uses the Factory task's validated lead model for implement and fix.
+version: 1
+name: OpenCode builds, Codex reviews
+description: OpenCode implements and fixes with a local Ollama model; Codex reviews.
+
+implement:
+  agent: opencode
+  prompt: |
+    Implement the task completely. Keep the change focused, use native tools,
+    and verify the result with targeted checks where feasible. Summarize the
+    implementation for the reviewer.
+
+    ## Task
+    {{task_prompt}}
+
+review:
+  max_rounds: 2
+  on_limit: ask
+  context: [prompt, implementer_summary, diff]
+  reviewers:
+    - agent: codex
+      prompt: |
+        Review the implementation against the task. Do not edit files. Verify
+        claims against the diff and report only concrete, actionable problems.
+
+        ## Task
+        {{task_prompt}}
+
+        ## Implementer's summary
+        {{implementer_summary}}
+
+        ## Working-copy diff
+        {{diff}}
+
+fix:
+  agent: opencode
+  prompt: |
+    Address every actionable reviewer finding. Explain any finding that is
+    factually wrong, and leave unrelated files unchanged. Run targeted checks
+    and summarize the repair for the next review.
+
+    ## Task
+    {{task_prompt}}
+
+    ## Findings
+    {{findings}}
+
+    ## Working-copy diff
+    {{diff}}

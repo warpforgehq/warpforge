@@ -26,7 +26,7 @@ use crate::service::ServiceManager;
 use crate::daemon::acp::AcpHandle;
 use crate::daemon::acp::{AcpUpdate, PolicyCheck};
 use crate::daemon::actor::config_observer::ConfigObserver;
-use crate::daemon::actor::lifecycle::PendingPermissions;
+use crate::daemon::actor::lifecycle::{PendingPermissions, TurnMark};
 use crate::daemon::actor::transcript::PendingResume;
 use crate::daemon::actor::transcript::PendingSessionStart;
 use crate::daemon::actor::transcript::ResumeReplayGuard;
@@ -121,6 +121,8 @@ pub struct Daemon {
     sessions: HashMap<String, AcpHandle>,
     /// Unresolved permission requests per task. Used for settle/snooze validation.
     pending_permissions: PendingPermissions,
+    /// The turn each live session is on, for callers that must name one.
+    turns: HashMap<String, TurnMark>,
     agents: AgentManager,
     services: ServiceManager,
     portforwards: PortForwardManager,

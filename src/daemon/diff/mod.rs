@@ -47,7 +47,8 @@ pub use shelf::{shelf_apply, shelf_create, shelf_drop, shelf_get, shelf_list};
 pub use stash::{stash_apply, stash_checkout_file, stash_drop, stash_get, stash_list, stash_push};
 pub use sync::{merge, rebase, update_project};
 pub use working::{
-    current_branch, ignore_paths, ignored_files, tracked_diff, untracked_diff, working_diff,
+    current_branch, ignore_paths, ignored_files, tracked_diff, untracked_diff, untracked_paths,
+    working_diff,
 };
 
 /// Build/dependency directories, skipped at any depth. Keeping them costs

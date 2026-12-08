@@ -145,6 +145,7 @@ impl Daemon {
                 options,
                 tool_call_id,
                 warpforge_tool,
+                facts,
             } => {
                 let request = wire::SessionUpdate::PermissionRequest {
                     request_id: request_id.clone(),
@@ -158,6 +159,8 @@ impl Daemon {
                 }
                 self.pending_permissions
                     .record(&task_id, &request_id, &options);
+                let turn = self.turns.get(&task_id).map_or(0, |turn| turn.seq);
+                self.pending_permissions.describe(&request_id, *facts, turn);
                 self.emit_acp_session(&task_id, request)
             }
             // A prompt left the queue: the agent is working on it now, whether
@@ -179,6 +182,9 @@ impl Daemon {
                     return;
                 }
                 self.turn_updates.remove(&task_id);
+                let turn = self.turns.entry(task_id.clone()).or_default();
+                turn.seq += 1;
+                turn.active = true;
                 self.mark_task_running(&task_id);
                 self.advisor_turn_started(&task_id);
                 self.keepers_turn_started(&task_id);
@@ -224,6 +230,9 @@ impl Daemon {
             } => {
                 if self.is_stale_run(&task_id, run_id) {
                     return;
+                }
+                if let Some(turn) = self.turns.get_mut(&task_id) {
+                    turn.active = false;
                 }
                 // The CLI that just stopped working may have refreshed its
                 // token; if it did so in the shared home, the vault that owns

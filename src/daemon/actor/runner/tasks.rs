@@ -15,6 +15,8 @@ use crate::daemon::task::{derive_title, TaskStatus};
 #[derive(Debug, Default)]
 pub struct NewFactoryTask {
     pub project: String,
+    /// Optional task title from a caller; native UI tasks derive one.
+    pub title: Option<String>,
     /// What the task works on, without the Factory preamble.
     pub prompt: String,
     pub agent: Option<String>,
@@ -90,13 +92,26 @@ impl Daemon {
             .map(|e| e.task_id.clone())
     }
 
+    /// Why the Factory must not queue `item` now: it already has a Factory
+    /// task, or it is closed. Shared by native enqueue and the external MCP.
+    pub(super) fn runner_item_blocker(&self, item: &wire::BacklogItem) -> Option<wire::SkipReason> {
+        if let Some(task_id) = self.runner_task_of_item(&item.id) {
+            return Some(wire::SkipReason::AlreadyInFactory {
+                task_id: Some(task_id),
+            });
+        }
+        matches!(item.status.as_str(), "done" | "cancelled").then(|| wire::SkipReason::Closed {
+            status: item.status.clone(),
+        })
+    }
+
     /// Create the queued task and its entry; nothing starts here.
     /// @returns the new task's id
-    pub(super) fn runner_add_task(
-        &mut self,
+    pub(super) fn runner_build_task(
+        &self,
         new: NewFactoryTask,
         item: Option<&wire::BacklogItem>,
-    ) -> Result<String, String> {
+    ) -> Result<(crate::daemon::task::Task, wire::RunnerEntry), String> {
         let (workflow, agent, model) = self.runner_resolve(
             &new.project,
             new.workflow.as_deref(),
@@ -116,16 +131,19 @@ impl Daemon {
         task.write_limit = self.inherited_write_limit(new.origin_task.as_deref());
         task.title = match item {
             Some(item) => item.title.trim().to_string(),
-            None => derive_title(&new.prompt),
+            None => new
+                .title
+                .as_deref()
+                .map(str::trim)
+                .filter(|title| !title.is_empty())
+                .map(str::to_string)
+                .unwrap_or_else(|| derive_title(&new.prompt)),
         };
         task.backlog_item_id = new.item_id.clone();
         task.model = model;
         let task_id = task.id.clone();
-        self.tasks.insert(task_id.clone(), task.clone());
-        self.persist(&task);
-        self.emit(Event::TaskCreated(task.clone()));
         let entry = wire::RunnerEntry {
-            task_id: task_id.clone(),
+            task_id,
             item_id: new.item_id,
             project: new.project.clone(),
             number: item.map(|i| i.number).unwrap_or_default(),
@@ -136,7 +154,7 @@ impl Daemon {
             state: wire::RunnerEntryState::Queued,
             workflow: Some(workflow),
             agent: Some(agent),
-            model: task.model,
+            model: task.model.clone(),
             run_location: new.run_location,
             deliver: new.deliver,
             config_overrides: new.config_overrides,
@@ -149,6 +167,19 @@ impl Daemon {
             wait: None,
             updated_at: 0,
         };
+        Ok((task, entry))
+    }
+
+    pub(super) fn runner_add_task(
+        &mut self,
+        new: NewFactoryTask,
+        item: Option<&wire::BacklogItem>,
+    ) -> Result<String, String> {
+        let (task, entry) = self.runner_build_task(new, item)?;
+        let task_id = task.id.clone();
+        self.persist(&task);
+        self.tasks.insert(task_id.clone(), task.clone());
+        self.emit(Event::TaskCreated(task));
         self.runner_put_entry(entry);
         Ok(task_id)
     }
@@ -202,17 +233,7 @@ impl Daemon {
                     continue;
                 }
             };
-            if let Some(task_id) = self.runner_task_of_item(item_id) {
-                let reason = wire::SkipReason::AlreadyInFactory {
-                    task_id: Some(task_id),
-                };
-                skipped.push(skip(item.number, reason));
-                continue;
-            }
-            if matches!(item.status.as_str(), "done" | "cancelled") {
-                let reason = wire::SkipReason::Closed {
-                    status: item.status.clone(),
-                };
+            if let Some(reason) = self.runner_item_blocker(&item) {
                 skipped.push(skip(item.number, reason));
                 continue;
             }
