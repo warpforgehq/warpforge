@@ -29,6 +29,7 @@ use crate::daemon::runtime::Write as PersistWrite;
 
 pub(crate) use boot::load_state;
 pub use command::RunnerCommand;
+pub(crate) use deliver::review_digest;
 #[cfg(test)]
 pub(crate) use deliver::PrOpener;
 pub(crate) use pulls::spawn_pull_bridge;

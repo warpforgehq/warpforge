@@ -34,6 +34,10 @@ pub struct WorkflowRun {
     pub last_summary: Option<String>,
     #[serde(default)]
     pub commit_subject: Option<String>,
+    /// SHA-256 of the exact delivery candidate at the final successful review.
+    /// Missing on older runs, which cannot be safely delivered after the fact.
+    #[serde(default)]
+    pub reviewed_digest: Option<String>,
     pub last_verdict: Option<Verdict>,
     /// Findings of the latest review round that still need fixing.
     #[serde(default)]
@@ -130,6 +134,7 @@ impl WorkflowRun {
             plan_output: None,
             last_summary: None,
             commit_subject: None,
+            reviewed_digest: None,
             last_verdict: None,
             open_findings: Vec::new(),
             deferred_findings: Vec::new(),

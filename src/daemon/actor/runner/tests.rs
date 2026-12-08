@@ -55,6 +55,7 @@ fn job(work: &Path) -> DeliveryJob {
         title: "Fix it (#87)".into(),
         commit_subject: "fix: update the text file".into(),
         body: "Closes #87".into(),
+        reviewed_digest: None,
     }
 }
 
@@ -193,4 +194,43 @@ async fn delivery_refuses_a_branch_it_did_not_create_and_reports_a_failed_push()
         calls.lock().unwrap().is_empty(),
         "no pull request without a push"
     );
+}
+
+#[tokio::test]
+async fn delivery_refuses_worktree_content_changed_after_review() {
+    let root = tempfile::tempdir().unwrap();
+    let (work, origin) = checkout(root.path(), "warpforge/task/t1").await;
+    std::fs::write(work.join("a.txt"), "reviewed\n").unwrap();
+    let path = work.to_str().unwrap();
+    let digest = super::deliver::review_digest(path, path).await.unwrap();
+    std::fs::write(work.join("a.txt"), "changed later\n").unwrap();
+    let calls: Calls = Arc::default();
+    let mut delivery = job(&work);
+    delivery.reviewed_digest = Some(digest);
+
+    let result = deliver(delivery, opener(Arc::clone(&calls))).await;
+
+    assert!(
+        matches!(&result, Delivery::Failed(reason) if reason.contains("changed after approval"))
+    );
+    assert!(calls.lock().unwrap().is_empty());
+    let status = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&work)
+        .args(["status", "--short"])
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&status.stdout).contains("a.txt"));
+    let branch = std::process::Command::new("git")
+        .arg("--git-dir")
+        .arg(&origin)
+        .args([
+            "show-ref",
+            "--verify",
+            "--quiet",
+            "refs/heads/warpforge/task/t1",
+        ])
+        .status()
+        .unwrap();
+    assert!(!branch.success(), "changed content was not pushed");
 }

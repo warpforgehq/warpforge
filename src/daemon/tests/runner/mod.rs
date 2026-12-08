@@ -16,6 +16,7 @@ mod dispatch;
 mod lead;
 mod location;
 mod orchestrator;
+mod pr_limit;
 mod recovery;
 mod retry;
 

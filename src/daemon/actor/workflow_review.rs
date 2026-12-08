@@ -294,6 +294,7 @@ impl Daemon {
                     format!("Review round {}: **approved**.", run.round),
                 );
                 run.open_findings.clear();
+                run.reviewed_digest = self.runner_review_digest(parent_id).await.ok();
                 self.workflow_runs.insert(parent_id.to_string(), run);
                 let _ = self
                     .workflow_finalize(parent_id, WorkflowOutcome::Success { limit_hit: false })
@@ -310,6 +311,7 @@ impl Daemon {
                     ),
                 );
                 run.open_findings.clear();
+                run.reviewed_digest = self.runner_review_digest(parent_id).await.ok();
                 self.workflow_runs.insert(parent_id.to_string(), run);
                 let _ = self
                     .workflow_finalize(parent_id, WorkflowOutcome::Success { limit_hit: false })

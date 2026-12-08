@@ -9,7 +9,7 @@ use super::{now_secs, RunnerCommand};
 use crate::daemon::actor::{Command, Daemon};
 use crate::daemon::runner::{self as logic, DAY_SECS};
 use crate::daemon::task::TaskStatus;
-use crate::daemon::workflow::{self, RunState, StageKind, WorkflowOutcome, WorkflowRun};
+use crate::daemon::workflow::{self, RunState, StageKind, Verdict, WorkflowOutcome, WorkflowRun};
 
 /// The last verification as Markdown, when the workflow has a verify stage.
 fn verification_report(run: &WorkflowRun) -> Option<String> {
@@ -127,12 +127,21 @@ impl Daemon {
     }
 
     /// What delivering `task_id` needs, read now on the loop.
-    fn runner_delivery_job(
+    pub(super) fn runner_delivery_job(
         &self,
         task_id: &str,
         entry: &wire::RunnerEntry,
         workflow_run: Option<&WorkflowRun>,
     ) -> Result<DeliveryJob, String> {
+        if workflow_run.is_some_and(|run| {
+            run.state != RunState::Done
+                || !run.open_findings.is_empty()
+                || run.reviewed_digest.is_none()
+                || !(run.last_verdict == Some(Verdict::Approve)
+                    || run.last_verdict == Some(Verdict::RequestChanges))
+        }) {
+            return Err("the workflow has no verified, approved delivery snapshot".into());
+        }
         let task = self
             .tasks
             .get(task_id)
@@ -181,10 +190,29 @@ impl Daemon {
                 workflow_run.and_then(|r| r.commit_subject.as_deref()),
             ),
             body: logic::pr_body(item.as_ref(), &facts),
+            reviewed_digest: workflow_run.and_then(|run| run.reviewed_digest.clone()),
         })
     }
 
-    fn runner_spawn_wrapup(
+    /// Capture the exact native-delivery candidate after the final approval.
+    pub(crate) async fn runner_review_digest(&mut self, task_id: &str) -> Result<String, String> {
+        let task = self
+            .tasks
+            .get(task_id)
+            .ok_or_else(|| "the pipeline task is gone".to_string())?;
+        let project = task.project.clone();
+        let project_path = self
+            .project_path(&project)
+            .ok_or_else(|| "the reviewed project is no longer registered".to_string())?;
+        let worktree = task
+            .worktree
+            .clone()
+            .or_else(|| self.runner_checkout_dir(task_id))
+            .ok_or_else(|| "the pipeline ran without an isolated checkout".to_string())?;
+        super::review_digest(&project_path, &worktree).await
+    }
+
+    pub(super) fn runner_spawn_wrapup(
         &mut self,
         task_id: String,
         run_id: String,

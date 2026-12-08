@@ -7,6 +7,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 use anyhow::Result;
+use sha2::{Digest, Sha256};
 use tokio::process::Command as Process;
 use tokio::sync::mpsc;
 
@@ -48,6 +49,8 @@ pub(crate) struct DeliveryJob {
     pub title: String,
     pub commit_subject: String,
     pub body: String,
+    /// Exact candidate approved by the workflow's final review.
+    pub reviewed_digest: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -128,10 +131,24 @@ async fn git_stdout(repo: &str, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
+async fn git_bytes(repo: &str, args: &[&str]) -> Result<Vec<u8>, String> {
+    let out = Process::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(args)
+        .output()
+        .await
+        .map_err(|_| "could not inspect the reviewed worktree".to_string())?;
+    if !out.status.success() {
+        return Err("could not inspect the reviewed worktree".to_string());
+    }
+    Ok(out.stdout)
+}
+
 /// Untracked files in the worktree that the project's `worktree.copy` put
 /// there, such as `.env`: local files, never part of the change.
-async fn copied_files(job: &DeliveryJob) -> Vec<String> {
-    let root = std::path::Path::new(&job.project_path);
+async fn copied_files(project_path: &str, worktree: &str) -> Vec<String> {
+    let root = std::path::Path::new(project_path);
     let patterns: Vec<glob::Pattern> = crate::config::try_load_workspace_config(root)
         .ok()
         .flatten()
@@ -150,7 +167,7 @@ async fn copied_files(job: &DeliveryJob) -> Vec<String> {
         require_literal_leading_dot: false,
     };
     let untracked = git_stdout(
-        &job.worktree,
+        worktree,
         &["ls-files", "--others", "--exclude-standard", "-z"],
     )
     .await
@@ -163,9 +180,77 @@ async fn copied_files(job: &DeliveryJob) -> Vec<String> {
         .collect()
 }
 
+/// Hash every candidate file the native delivery path would stage. Tracked
+/// edits are represented by Git's binary diff; non-ignored untracked files are
+/// hashed by path, mode and bytes, excluding configured local copies.
+pub(crate) async fn review_digest(project_path: &str, worktree: &str) -> Result<String, String> {
+    let root = std::path::Path::new(worktree);
+    let copied = copied_files(project_path, worktree).await;
+    let head = git_bytes(worktree, &["rev-parse", "HEAD"]).await?;
+    // Repository configuration must not run a program or reshape what is hashed.
+    let diff = git_bytes(
+        worktree,
+        &[
+            "diff",
+            "--binary",
+            "--no-ext-diff",
+            "--no-textconv",
+            "HEAD",
+            "--",
+        ],
+    )
+    .await?;
+    let untracked = git_bytes(
+        worktree,
+        &["ls-files", "--others", "--exclude-standard", "-z"],
+    )
+    .await?;
+    let mut hash = Sha256::new();
+    hash.update(b"warpforge-reviewed-candidate-v1\0");
+    hash.update(head);
+    hash.update([0]);
+    hash.update(diff);
+    for path in String::from_utf8_lossy(&untracked)
+        .split('\0')
+        .filter(|p| !p.is_empty())
+    {
+        if copied.iter().any(|local| local == path) {
+            continue;
+        }
+        let relative = std::path::Path::new(path);
+        if relative.is_absolute()
+            || relative
+                .components()
+                .any(|part| matches!(part, std::path::Component::ParentDir))
+        {
+            return Err("the reviewed worktree contains an unsafe path".to_string());
+        }
+        let full = root.join(relative);
+        let meta = std::fs::symlink_metadata(&full)
+            .map_err(|_| "could not inspect the reviewed worktree".to_string())?;
+        if !meta.file_type().is_file() {
+            return Err("the reviewed worktree contains an unsupported untracked file".to_string());
+        }
+        let bytes = std::fs::read(&full)
+            .map_err(|_| "could not inspect the reviewed worktree".to_string())?;
+        hash.update(path.as_bytes());
+        hash.update([0]);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            hash.update((meta.permissions().mode() & 0o111).to_be_bytes());
+        }
+        #[cfg(not(unix))]
+        hash.update([0]);
+        hash.update((bytes.len() as u64).to_be_bytes());
+        hash.update(bytes);
+    }
+    Ok(format!("{:x}", hash.finalize()))
+}
+
 /// Stage the worktree's change without the copied local files.
 async fn stage_change(job: &DeliveryJob) -> Result<bool, String> {
-    let copied = copied_files(job).await;
+    let copied = copied_files(&job.project_path, &job.worktree).await;
     git_stdout(&job.worktree, &["add", "-A"])
         .await
         .ok_or_else(|| "git add failed in the task checkout".to_string())?;
@@ -202,6 +287,13 @@ pub(crate) async fn deliver(job: DeliveryJob, open_pr: PrOpener) -> Delivery {
     };
     if !owns_branch(&branch) {
         return Delivery::Failed(format!("`{branch}` is not a branch the Factory created"));
+    }
+    if let Some(expected) = job.reviewed_digest.as_deref() {
+        match review_digest(&job.project_path, &job.worktree).await {
+            Ok(actual) if actual == expected => {}
+            Ok(_) => return Delivery::Failed("reviewed content changed after approval".into()),
+            Err(reason) => return Delivery::Failed(reason),
+        }
     }
     let has_staged_changes = match stage_change(&job).await {
         Ok(has_staged_changes) => has_staged_changes,
