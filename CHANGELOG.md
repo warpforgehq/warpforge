@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.36.0
+
+### Minor Changes
+
+- Edit keepers right from the Keepers tab. The Keepers tab now groups keepers by when they run, with one compact row each and a status dot for the current commit. Click a keeper's name to change its name, when it runs, the model it uses, the files it watches and what it looks for — add your own instructions on top of the built-in prompt, or edit the prompt itself and reset it to the preset any time. **Add keeper → New keeper** creates a keeper from scratch with your own prompt. Edits save to the keeper's file and keep your comments intact. If checks on every commit are too much, turn on **Run all keepers before the pull request** in the project's Config section, for the whole team or just for you. ([#89](https://github.com/warpforgehq/warpforge/pull/89))
+
+- See and commit what an agent changed in every repository of a space, without leaving the task. The Changes rail groups its tree by repository — the task's own project first, then each sibling, each with its branch and changed files — and folds the repositories with nothing to commit into one row. One commit box covers them all: check files across repositories, write or draft one message, and Warpforge commits in each repository in turn, telling you exactly where it committed and where something failed. Click a sibling file to read its diff. Each repository sits under its own tinted header that stays pinned while you scroll, and file names are coloured by state instead of letter badges. The commit box now also starts open in every task, so it is always where you expect it. ([#90](https://github.com/warpforgehq/warpforge/pull/90))
+
 ## 0.35.3
 
 ### Patch Changes
