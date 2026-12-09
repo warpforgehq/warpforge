@@ -5,6 +5,7 @@ import { daemon } from "@/daemon";
 import { useDaemonSelector } from "@/hooks/useDaemonSelector";
 import { configRole } from "@/lib/configRole";
 import { usePickerAgents, usePickerOptions } from "@/lib/pickerPreferences";
+import { IS_MAC } from "@/lib/platform";
 import type { HistorySettings } from "@/protocol";
 import { useUi } from "@/store/ui";
 
@@ -17,6 +18,7 @@ import {
   Toggle,
 } from "../primitives";
 import { Confirmations } from "./Confirmations";
+import { KeepAwakeSection } from "./tasks/KeepAwake";
 
 /** The three retention windows as one sentence, so the chain they form is
  *  readable without holding three rows in your head. */
@@ -213,6 +215,7 @@ export default function TasksPage() {
           )}
         </SettingsNote>
       </SettingsSection>
+      {IS_MAC && <KeepAwakeSection />}
     </SettingsPage>
   );
 }

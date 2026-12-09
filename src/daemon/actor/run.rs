@@ -193,9 +193,11 @@ impl Daemon {
                 }
                 _ = config_poll.tick() => self.handle_config_changes().await,
             }
+            self.sync_keep_awake();
         };
 
         // Teardown — stop everything we started.
+        self.keep_awake.release();
         self.services.stop_all().await.ok();
         self.portforwards.stop_all().await.ok();
         // Only ports this daemon handed out. Sweeping the whole range kills

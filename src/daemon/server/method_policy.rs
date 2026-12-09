@@ -126,6 +126,7 @@ pub(super) fn method_is_mutation(method: &wire::Method) -> bool {
             | SessionsList { .. }
             | SessionHistory { .. }
             | HistoryGetSettings {}
+            | KeepAwakeGetSettings {}
             | OrchestratorListAgents { .. }
             | AgentsList {}
             | AccountsList {}

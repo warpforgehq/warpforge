@@ -1478,6 +1478,13 @@ pub enum Method {
         /// Days before an untouched closed task is deleted outright. `0` = off.
         delete_closed_after_days: u32,
     },
+    /// Read whether the Mac is kept awake while agents work.
+    #[serde(rename = "keepAwake.getSettings")]
+    KeepAwakeGetSettings {},
+    /// Turn keeping the Mac awake while agents work on or off. Persists and
+    /// applies immediately; a no-op outside macOS.
+    #[serde(rename = "keepAwake.setSettings")]
+    KeepAwakeSetSettings { enabled: bool },
     /// Read one project-scoped backlog page from the configured backend.
     #[serde(rename = "backlog.list")]
     BacklogList {

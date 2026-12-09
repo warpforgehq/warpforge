@@ -1,5 +1,6 @@
 import type { DesktopPrefs } from "@/lib/settingsBundle/desktopPrefs";
 
+import type { KeepAwakeSettings } from "../protocol";
 import type { CoreClient } from "./client";
 import type { Constructor } from "./types";
 
@@ -19,6 +20,14 @@ export function SettingsMethods<T extends Constructor<CoreClient>>(Base: T) {
 
     async subscribeDesktopSettings(): Promise<void> {
       await this.request("settings.subscribe", {});
+    }
+
+    async keepAwakeSettings(): Promise<KeepAwakeSettings> {
+      return (await this.request("keepAwake.getSettings", {})) as KeepAwakeSettings;
+    }
+
+    async setKeepAwake(enabled: boolean): Promise<KeepAwakeSettings> {
+      return (await this.request("keepAwake.setSettings", { enabled })) as KeepAwakeSettings;
     }
   };
 }

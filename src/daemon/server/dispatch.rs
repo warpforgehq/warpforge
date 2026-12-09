@@ -20,6 +20,7 @@ mod files;
 mod git;
 mod history;
 mod html_render;
+mod keep_awake;
 mod keepers;
 mod lsp;
 mod memory;
@@ -270,6 +271,8 @@ pub(super) async fn dispatch(
         BacklogSetStorage { mode } => backlog::backlog_set_storage(handle, mode).await,
         SessionHistory { task_id } => sessions::session_history(handle, task_id).await,
         HistoryGetSettings {} => history::history_get_settings(handle).await,
+        KeepAwakeGetSettings {} => keep_awake::keep_awake_get_settings(handle).await,
+        KeepAwakeSetSettings { enabled } => keep_awake::keep_awake_set_settings(handle, enabled).await,
         HistorySetSettings { retention_days, settle_ignored_after_days, delete_closed_after_days, } => history::history_set_settings(handle, retention_days, settle_ignored_after_days, delete_closed_after_days).await,
         BacklogList { project, page, page_size, sort_by, sort_desc, search, status, source, priority, assignee, } => backlog::backlog_list(handle, project, page, page_size, sort_by, sort_desc, search, status, source, priority, assignee).await,
         BacklogCreate { project, title, body, status, priority, source, assignee, } => backlog::backlog_create(handle, project, title, body, status, priority, source, assignee).await,

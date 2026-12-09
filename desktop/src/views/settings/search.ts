@@ -1,3 +1,4 @@
+import { IS_MAC } from "@/lib/platform";
 import type { SettingsPage } from "@/store/ui";
 
 const index = {
@@ -62,6 +63,15 @@ const index = {
       "Delete closed tasks after",
       "history cleanup retention worktree expiry",
     ],
+    ...(IS_MAC
+      ? [
+          [
+            "keep-awake",
+            "Keep the Mac awake while agents work",
+            "sleep power battery idle lid prevent",
+          ] as [string, string, string],
+        ]
+      : []),
   ],
   spaces: [
     [

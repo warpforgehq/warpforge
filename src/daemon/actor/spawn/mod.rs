@@ -243,6 +243,9 @@ impl Daemon {
             agent_health: Default::default(),
             sessions: HashMap::new(),
             pending_permissions: PendingPermissions::default(),
+            keep_awake: crate::daemon::keep_awake::KeepAwake::new(
+                crate::daemon::keep_awake::config::load(),
+            ),
             agents: AgentManager::new(agent_tx),
             services: ServiceManager::new(service_tx),
             portforwards: PortForwardManager::new(pf_tx),

@@ -47,6 +47,9 @@ pub use git::*;
 
 pub mod html_render;
 
+pub mod keep_awake;
+pub use keep_awake::*;
+
 pub mod keepers;
 pub use keepers::*;
 

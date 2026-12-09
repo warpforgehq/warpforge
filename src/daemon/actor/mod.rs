@@ -46,6 +46,7 @@ mod config_observer;
 mod dispatch_gate;
 mod event;
 mod html_render;
+mod keep_awake;
 pub(crate) mod keepers;
 pub(crate) mod lifecycle;
 mod origin_sweep;
@@ -122,6 +123,8 @@ pub struct Daemon {
     sessions: HashMap<String, AcpHandle>,
     /// Unresolved permission requests per task. Used for settle/snooze validation.
     pending_permissions: PendingPermissions,
+    /// The idle-sleep hold, synced after every loop turn.
+    keep_awake: crate::daemon::keep_awake::KeepAwake,
     agents: AgentManager,
     services: ServiceManager,
     portforwards: PortForwardManager,
@@ -359,6 +362,12 @@ impl Daemon {
                     self.history_sweep();
                 }
                 let _ = reply.send(result);
+            }
+            Command::KeepAwakeGetSettings { reply } => {
+                let _ = reply.send(self.keep_awake_settings());
+            }
+            Command::KeepAwakeSetSettings { enabled, reply } => {
+                let _ = reply.send(self.set_keep_awake(enabled));
             }
             Command::PruneHistory => {
                 self.history_sweep();

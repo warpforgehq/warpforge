@@ -333,6 +333,15 @@ pub enum Command {
         delete_closed_after_days: u32,
         reply: oneshot::Sender<Result<wire::HistorySettings, String>>,
     },
+    /// Read the keep-awake setting.
+    KeepAwakeGetSettings {
+        reply: oneshot::Sender<wire::KeepAwakeSettings>,
+    },
+    /// Persist the keep-awake setting and apply it at once.
+    KeepAwakeSetSettings {
+        enabled: bool,
+        reply: oneshot::Sender<Result<wire::KeepAwakeSettings, String>>,
+    },
     /// Prune finished tasks' transcripts older than the retention window.
     /// Fired at daemon start, daily, and after a settings change.
     PruneHistory,
