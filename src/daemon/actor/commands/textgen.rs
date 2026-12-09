@@ -1,6 +1,7 @@
 use warpforge_protocol as wire;
 
 use crate::daemon::actor::prompt::build_textgen_prompt;
+use crate::daemon::actor::prompt_repos::build_commit_prompt_for_repos;
 use crate::daemon::actor::{Command, Daemon};
 
 impl Daemon {
@@ -13,6 +14,7 @@ impl Daemon {
                 model,
                 account_id,
                 input,
+                repos,
                 reply,
             } => {
                 // Resolve everything that needs actor state up front, then run
@@ -22,19 +24,34 @@ impl Daemon {
                     None => crate::daemon::accounts::SpawnAccount::Active,
                 };
                 let resolved = self.tasks.get(&task_id).map(|task| {
-                    let repo = self
+                    let own_root = repos.iter().all(Option::is_none);
+                    let base = if own_root {
+                        task.base_branch.clone()
+                    } else {
+                        None
+                    };
+                    let own_path = self
                         .task_repo_path(&task_id)
-                        .ok_or_else(|| format!("project `{}` is not registered", task.project))?;
+                        .ok_or_else(|| format!("project `{}` is not registered", task.project));
+                    let repos = if repos.is_empty() { vec![None] } else { repos };
+                    let mut named = Vec::new();
+                    for repo in repos {
+                        named.push(match repo {
+                            Some(path) => (repo_name(&path), path),
+                            None => (task.project.clone(), own_path.clone()?),
+                        });
+                    }
                     let command = self.resolve_agent_command(&agent_id);
                     let env = self.resolve_agent_env(&agent_id, account);
                     let prompt = task.prompt.clone();
-                    Ok((repo, command, prompt, env, task.base_branch.clone()))
+                    Ok((named, command, prompt, env, base))
                 });
                 match resolved {
                     Some(Err(error)) => {
                         let _ = reply.send(Err(error));
                     }
-                    Some(Ok((repo, command, prompt, env, base))) => {
+                    Some(Ok((named, command, prompt, env, base))) => {
+                        let repo = named[0].1.clone();
                         tokio::spawn(async move {
                             let message = match kind {
                                 wire::TextGenKind::TaskTitle => Some(prompt.as_str()),
@@ -46,8 +63,13 @@ impl Daemon {
                                 wire::TextGenKind::ShelfName => input.as_deref(),
                                 _ => None,
                             };
-                            let built =
-                                build_textgen_prompt(&repo, kind, message, base.as_deref()).await;
+                            let combined =
+                                named.len() > 1 && kind == wire::TextGenKind::CommitMessage;
+                            let built = if combined {
+                                build_commit_prompt_for_repos(&named).await
+                            } else {
+                                build_textgen_prompt(&repo, kind, message, base.as_deref()).await
+                            };
                             let result = match built {
                                 Ok(prompt) => {
                                     crate::daemon::acp::generate_text(
@@ -112,4 +134,11 @@ impl Daemon {
             other => self.handle_tracker_command(other).await,
         }
     }
+}
+
+fn repo_name(path: &str) -> String {
+    std::path::Path::new(path).file_name().map_or_else(
+        || path.to_owned(),
+        |name| name.to_string_lossy().into_owned(),
+    )
 }

@@ -72,6 +72,8 @@
   --color-ok: hsl(var(--ok));
   --color-warn: hsl(var(--warn));
   --color-info: hsl(var(--info));
+  --color-git-modified: hsl(var(--syntax-variable));
+  --color-git-added: hsl(var(--syntax-string));
 
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);

@@ -54,7 +54,9 @@ fn git_last_commit_message_roundtrip() {
     )
     .unwrap();
     let req: Request = serde_json::from_value(json).unwrap();
-    assert!(matches!(req.method, Method::GitLastCommitMessage { task_id } if task_id == "t1"));
+    assert!(
+        matches!(req.method, Method::GitLastCommitMessage { task_id, repo: None } if task_id == "t1")
+    );
 }
 
 #[test]
@@ -102,7 +104,7 @@ fn git_add_and_ignore_carry_paths_on_the_wire() {
     .unwrap();
     let req: Request = serde_json::from_value(json).unwrap();
     assert!(
-        matches!(req.method, Method::GitAdd { task_id, paths } if task_id == "t1" && paths == vec!["new.txt"])
+        matches!(req.method, Method::GitAdd { task_id, paths, repo: None } if task_id == "t1" && paths == vec!["new.txt"])
     );
 
     let json: serde_json::Value = serde_json::from_str(
@@ -642,4 +644,18 @@ fn queued_prompt_keeps_its_id_and_attachments_across_a_wire_roundtrip() {
     let back: QueuedPrompt = serde_json::from_str(&json).unwrap();
     assert_eq!(back, original);
     assert_eq!(back.id, "q7");
+}
+
+#[test]
+fn text_generate_takes_several_repositories() {
+    let json: serde_json::Value = serde_json::from_str(
+        r#"{"id":1,"method":"text.generate","params":{"task_id":"t1","agent_id":"claude","kind":"commit_message","repos":[null,"/work/infra"]}}"#,
+    )
+    .unwrap();
+    let req: Request = serde_json::from_value(json).unwrap();
+    let Method::TextGenerate { repo, repos, .. } = req.method else {
+        panic!("not text.generate");
+    };
+    assert_eq!(repo, None);
+    assert_eq!(repos, vec![None, Some("/work/infra".to_string())]);
 }

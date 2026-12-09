@@ -9,6 +9,8 @@ mod origin;
 mod quit;
 mod requests;
 #[cfg(unix)]
+mod sibling_git;
+#[cfg(unix)]
 mod spaces;
 mod terminals;
 mod update;

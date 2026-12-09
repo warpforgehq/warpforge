@@ -9,10 +9,12 @@ use warpforge_protocol::{Space, SpaceMember, SpaceMemberKey};
 use crate::registry::{warpforge_dir, ProjectEntry};
 
 mod linked;
+mod repo;
 mod snapshot;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use repo::{snapshot_repo, snapshot_repos};
 pub(crate) use snapshot::{
     additional_directories, linked_path, workspace_folders, WorkspaceFolder,
 };

@@ -27,6 +27,14 @@ export interface Node {
   stat?: Stat;
   /** Rendered after a folder row's file count — the git root's branch. */
   suffix?: string;
+  /** Position among siblings that must keep rail order (repository rows). */
+  order?: number;
+  /** Marks a repository row of a task with sibling repositories. */
+  repo?: { branch?: string | null; count: number };
+  /** Marks the folded "repos without changes" row. */
+  clean?: boolean;
+  /** Marks a row under it: a repository with nothing to commit. */
+  cleanRepo?: { branch?: string | null; error?: string };
   children: Map<string, Node>;
 }
 
@@ -71,15 +79,11 @@ export function leaves(node: Node): string[] {
   return [...node.children.values()].flatMap(leaves);
 }
 
-export const STATUS: Record<FileDiff["status"], { glyph: string; color: string }> = {
-  added: { color: "text-ok", glyph: "A" },
-  deleted: { color: "text-destructive", glyph: "D" },
-  modified: { color: "text-info", glyph: "M" },
-  renamed: { color: "text-warn", glyph: "R" },
-};
-
 export function sortChildren(node: Node): Node[] {
   return [...node.children.values()].sort((a, b) => {
+    if (a.order !== undefined && b.order !== undefined) {
+      return a.order - b.order;
+    }
     const af = a.path ? 1 : 0;
     const bf = b.path ? 1 : 0;
     return af - bf || a.name.localeCompare(b.name);

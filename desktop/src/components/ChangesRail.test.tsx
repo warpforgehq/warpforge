@@ -103,12 +103,12 @@ describe("ChangesRail commit flow", () => {
     expect(screen.queryByPlaceholderText("Commit message")).not.toBeInTheDocument();
   });
 
-  it("keeps the commit form collapsed until requested", () => {
+  it("opens the commit form by default and folds it on request", () => {
     renderRail(<ChangesRail {...baseProps} files={[changedFile]} />);
 
-    expect(screen.queryByPlaceholderText("Commit message")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /commit/i }));
     expect(screen.getByPlaceholderText("Commit message")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Collapse commit form" }));
+    expect(screen.queryByPlaceholderText("Commit message")).not.toBeInTheDocument();
   });
 
   describe("amend", () => {
@@ -118,7 +118,6 @@ describe("ChangesRail commit flow", () => {
 
     const openCommitBox = () => {
       renderRail(<ChangesRail {...baseProps} files={[changedFile]} />);
-      fireEvent.click(screen.getByRole("button", { name: /commit/i }));
       return {
         amendBox: screen.getByRole("checkbox", { name: "amend" }),
         messageBox: screen.getByPlaceholderText("Commit message"),

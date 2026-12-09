@@ -100,10 +100,13 @@ export function useSplitFileQueries(
   files: FileDiff[],
   enabled: boolean,
   range: { start: number; end: number },
+  repo?: string,
 ) {
   return useQueries({
     queries: files.map((file, index) => {
-      const queryKey = ["fileContents", taskId, file.path] as const;
+      const queryKey = repo
+        ? (["fileContents", taskId, file.path, repo] as const)
+        : (["fileContents", taskId, file.path] as const);
       const visible = index >= range.start && index <= range.end;
       return {
         enabled: enabled && visible,
@@ -112,6 +115,7 @@ export function useSplitFileQueries(
         queryFn: daemonQuery<FileDoc>("file.contents", {
           task_id: taskId,
           path: file.path,
+          repo,
         }),
         queryKey,
         staleTime: 5 * 60 * 1000,

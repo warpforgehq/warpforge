@@ -10,6 +10,11 @@ use super::{Daemon, Event};
 
 pub(crate) enum SpaceCommand {
     List(oneshot::Sender<Result<Vec<Space>, RpcError>>),
+    /// Git checkouts in a task's stored snapshot; `None` for an unknown task.
+    TaskRepos {
+        task_id: String,
+        reply: oneshot::Sender<Option<Vec<PathBuf>>>,
+    },
     Change {
         change: SpaceChange,
         reply: oneshot::Sender<Result<Space, RpcError>>,
@@ -32,6 +37,13 @@ impl Daemon {
             }
             SpaceCommand::Change { change, reply } => {
                 let _ = reply.send(self.change_space(change));
+            }
+            SpaceCommand::TaskRepos { task_id, reply } => {
+                let repos = self
+                    .tasks
+                    .get(&task_id)
+                    .map(|task| crate::daemon::spaces::snapshot_repos(&task.workspace_folders));
+                let _ = reply.send(repos);
             }
         }
     }

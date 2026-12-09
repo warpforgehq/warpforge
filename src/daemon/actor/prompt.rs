@@ -205,7 +205,7 @@ details unchanged — only clarify, organise, and improve the phrasing. Do not i
 requirements that are not implied by the text. Reply with ONLY the rewritten task — \
 no code fences, no preamble, no closing remarks.";
 
-fn clamp(mut diff: String) -> String {
+pub(super) fn clamp(mut diff: String) -> String {
     if diff.len() > TEXTGEN_DIFF_LIMIT {
         diff.truncate(TEXTGEN_DIFF_LIMIT);
         diff.push_str("\n… diff truncated …\n");
