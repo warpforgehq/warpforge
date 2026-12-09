@@ -98,10 +98,14 @@ later.**
   on the Mac. This is the part that can carry a paid tier, priced per host Mac.
 
 **7. The host stays awake while it is needed.** Remote work is no use if the
-Mac sleeps. A setting, on by default once remote access is enabled, holds
-`caffeinate -i -w <daemon pid>` while any agent runs or while a remote client
-has called in within the last N minutes. `-i` prevents idle sleep only; a
-closed lid still sleeps the Mac, and Settings says so.
+Mac sleeps, and a long local run suffers the same way. A setting, "Keep the
+Mac awake while agents work", holds `caffeinate -i -w <daemon pid>` while any
+agent runs or while a remote client has called in within the last N minutes.
+- The setting does not depend on remote access and can ship before it.
+- It is off by default. Enabling remote access turns it on, and the user can
+  turn it off again.
+- `-i` prevents idle sleep only. A closed lid still sleeps the Mac, and
+  Settings says so.
 
 **8. The phone client is a native Expo app that speaks the desktop protocol.**
 A chat connector covers "drive Warpforge from an assistant". The phone covers
