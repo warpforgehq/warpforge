@@ -2,6 +2,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use super::reclaim::reclaim_artifacts;
+use super::seed::clone_dir;
 use super::setup::{apply, copy_files, setup_log_path};
 use crate::worktree_config::WorktreeConfig;
 
@@ -80,6 +81,7 @@ fn copy_never_follows_symlinks_out_of_the_root() {
 fn config(setup: &str) -> WorktreeConfig {
     WorktreeConfig {
         copy: Vec::new(),
+        seed: Vec::new(),
         setup: Some(setup.into()),
     }
 }
@@ -90,7 +92,15 @@ async fn run(
 ) -> (Option<String>, tempfile::TempDir, tempfile::TempDir) {
     let (root, wt) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     std::fs::create_dir_all(root.path().join(".warpforge/worktrees")).unwrap();
-    let out = apply(root.path(), wt.path(), "t_1", &config(setup), timeout).await;
+    let out = apply(
+        root.path(),
+        wt.path(),
+        "t_1",
+        &config(setup),
+        clone_dir,
+        timeout,
+    )
+    .await;
     (out, root, wt)
 }
 

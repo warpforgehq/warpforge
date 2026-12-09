@@ -2,6 +2,11 @@
 name: warpforge
 
 worktree:
+  seed:
+    - node_modules
+    - desktop/node_modules
+    - target
+    - desktop/src-tauri/target
   setup: cd desktop && bun install --frozen-lockfile
 
 services:

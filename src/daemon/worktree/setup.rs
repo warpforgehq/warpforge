@@ -1,6 +1,7 @@
-//! The project's `worktree:` config applied to a new checkout: copy files from
-//! the project root, then run the setup command (ADR 0015). Runs off the actor
-//! like the checkout itself (ADR 0002); a failure never removes the worktree.
+//! The project's `worktree:` config applied to a new checkout: copy files and
+//! seed build directories from the project root, then run the setup command
+//! (ADR 0015). Runs off the actor like the checkout itself (ADR 0002); a
+//! failure never removes the worktree.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -8,6 +9,7 @@ use std::time::Duration;
 use anyhow::{bail, Context, Result};
 use walkdir::WalkDir;
 
+use super::seed::{clone_dir, seed_dirs, Cloner};
 use super::{Worktree, WORKTREES_REL};
 use crate::daemon::diff::HEAVY_DIRS;
 use crate::worktree_config::WorktreeConfig;
@@ -37,7 +39,15 @@ pub async fn apply_config(base_repo: &Path, wt: &Worktree) -> Option<String> {
         Ok(config) => config?.worktree?,
         Err(e) => return Some(format!("{e:#}")),
     };
-    apply(base_repo, &wt.path, &wt.task_id, &config, SETUP_TIMEOUT).await
+    apply(
+        base_repo,
+        &wt.path,
+        &wt.task_id,
+        &config,
+        clone_dir,
+        SETUP_TIMEOUT,
+    )
+    .await
 }
 
 pub(super) async fn apply(
@@ -45,6 +55,7 @@ pub(super) async fn apply(
     dest: &Path,
     task_id: &str,
     config: &WorktreeConfig,
+    cloner: Cloner,
     timeout: Duration,
 ) -> Option<String> {
     if !config.copy.is_empty() {
@@ -53,6 +64,14 @@ pub(super) async fn apply(
             Ok(Ok(_)) => {}
             Ok(Err(e)) => return Some(format!("copying files failed: {e:#}")),
             Err(e) => return Some(format!("copying files failed: {e}")),
+        }
+    }
+    if !config.seed.is_empty() {
+        let (root, dest, dirs) = (base_repo.to_owned(), dest.to_owned(), config.seed.clone());
+        match tokio::task::spawn_blocking(move || seed_dirs(&root, &dest, &dirs, cloner)).await {
+            Ok(Ok(_)) => {}
+            Ok(Err(e)) => return Some(format!("seeding build directories failed: {e:#}")),
+            Err(e) => return Some(format!("seeding build directories failed: {e}")),
         }
     }
     let command = config.setup.as_deref()?;

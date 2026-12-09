@@ -14,8 +14,8 @@
 //! the manager-free versions that run off the actor, [`discover`] the boot
 //! rebuild from persisted tasks, [`resolve`] and [`pull`] the base choice, and
 //! [`start`] the checkouts it produces. [`setup`] applies the project's
-//! `worktree:` config to a new one; [`inventory`], [`size`] and [`reclaim`]
-//! serve the Worktrees panel.
+//! `worktree:` config to a new one, with [`seed`] cloning build directories;
+//! [`inventory`], [`size`] and [`reclaim`] serve the Worktrees panel.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -28,12 +28,16 @@ mod merge;
 mod pull;
 mod reclaim;
 mod resolve;
+mod seed;
 mod setup;
 mod size;
 mod start;
 
 #[cfg(test)]
 mod merge_tests;
+
+#[cfg(test)]
+mod seed_tests;
 
 #[cfg(test)]
 mod setup_tests;

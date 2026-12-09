@@ -117,16 +117,18 @@ Port-forwards are watched and retried with backoff when they drop. A service can
 
 ## `worktree`
 
-Optional. What to carry into, and run in, every new [task worktree](/guides/tasks-and-backlog/#isolated-worktrees), including the ones [automation runs](/guides/automations/#where-runs-land) create — the things git does not check out for you, like a git-ignored `.env`, and the install step a fresh checkout needs. Unknown keys are rejected.
+Optional. What to carry into, and run in, every new [task worktree](/guides/tasks-and-backlog/#isolated-worktrees), including the ones [automation runs](/guides/automations/#where-runs-land) create — the things git does not check out for you, like a git-ignored `.env`, the build folders that would otherwise be rebuilt from scratch, and the install step a fresh checkout needs. Unknown keys are rejected.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `copy` | string[] | no | Glob patterns, relative to the project root, of files to copy into each new worktree at the same relative path. |
-| `setup` | string | no | A command run in the new worktree, through `sh -c`, after the files are copied. |
+| `seed` | string[] | no | Folders, relative to the project root, that each new worktree starts with — typically dependency and build folders such as `node_modules` and `target`. |
+| `setup` | string | no | A command run in the new worktree, through `sh -c`, after the files are copied and the folders seeded. |
 
 ```yaml
 worktree:
   copy: [".env*", "apps/*/.env.local"]
+  seed: [node_modules, target]
   setup: bun install
 ```
 
@@ -138,10 +140,18 @@ worktree:
 - A file that already exists in the worktree is never overwritten, so tracked files keep their checked-out contents.
 - `.git`, `node_modules`, `target`, `dist`, `.next`, and other worktrees are skipped, however broad the pattern.
 
+**How `seed` behaves**
+
+- Each folder is cloned copy-on-write, so the worktree starts with your installed dependencies and build cache within seconds, even for folders many gigabytes in size, and uses almost no extra disk until files in it change.
+- Cloning needs a filesystem that supports it: APFS, the macOS default. Where it is not available, or the folder is on another disk, the folder is skipped and the worktree starts without it; Warpforge never falls back to a full copy.
+- A folder that does not exist in the project yet, or already exists in the worktree, is skipped.
+- Entries must be plain relative paths: no globs, no leading `/`, no `.` or `..`, and not `.git`, `.warpforge` or `.worktrees`. A bad entry makes the whole config fail to load, with the reason.
+- Build tools that record absolute paths may still rebuild part of the project in the new worktree.
+
 **How `setup` behaves**
 
 - It has 10 minutes. Its output is written to a log you can read from the project's [Worktrees section](/guides/projects-and-runtime/#the-worktrees-section).
-- If copying or setup fails, the task does not start its agent. It appears as blocked in the sidebar with the reason, including the last lines of the command's output, and the worktree is kept. Send a message to work in the worktree anyway, or delete the task. A [workflow](/concepts/orchestration/#workflow-pipelines) that hits the failure ends with the error.
+- If copying, seeding or setup fails, the task does not start its agent. It appears as blocked in the sidebar with the reason, including the last lines of the command's output, and the worktree is kept. Send a message to work in the worktree anyway, or delete the task. A [workflow](/concepts/orchestration/#workflow-pipelines) that hits the failure ends with the error.
 
 ## `keepers`
 

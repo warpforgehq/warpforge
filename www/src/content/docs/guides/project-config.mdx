@@ -13,7 +13,7 @@ A project's setup lives in its config file, `.warpforge/workspace.yaml` (see the
 - **Services** — expand a service to change its command, port, ready pattern and timeout, health check, port fallback, the services it depends on, and its environment variables. **Add service** takes a name and a command; the trash button removes one.
 - **Port forwards** — namespace, pod, and local and remote ports. Add new ones at the foot of the list.
 - **Ports** — the port range the project's services use.
-- **Worktree** — the files copied into each task's worktree, and the setup command that runs there.
+- **Worktree** — the files copied into each task's worktree, and the setup command that runs there. The build folders a new worktree starts with ([`seed`](/reference/configuration/#worktree)) are set in the file itself; saving from the page keeps them.
 - **Keepers** — **Run all keepers before the pull request** moves every [keeper](/guides/keepers/#run-all-keepers-before-the-pull-request) that would check each commit to **Check before PR**.
 - **Linked repos** — listed for reference. Which repos a project works with is managed in **Settings → Spaces & repos**.
 
