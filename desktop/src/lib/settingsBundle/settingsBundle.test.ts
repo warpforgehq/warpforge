@@ -4,6 +4,7 @@ import type {
   AgentConfig,
   Automation,
   AutomationInput,
+  KeepAwakeSettings,
   Memory,
   SmithDetail,
   SmithInput,
@@ -26,6 +27,7 @@ class FakeDaemon implements ImportClient {
   automations: Automation[] = [];
   smiths: SmithDetail[] = [];
   memory: Memory[] = [];
+  keepAwake: KeepAwakeSettings = { enabled: false };
   private next = 0;
 
   private id(prefix: string) {
@@ -123,6 +125,11 @@ class FakeDaemon implements ImportClient {
     return entry;
   }
 
+  async setKeepAwake(enabled: boolean) {
+    this.keepAwake = { enabled };
+    return this.keepAwake;
+  }
+
   local(desktop: DesktopPrefs = {}): LocalState {
     return {
       desktop,
@@ -132,6 +139,7 @@ class FakeDaemon implements ImportClient {
       automations: this.automations,
       smiths: this.smiths,
       memory: this.memory,
+      keepAwake: this.keepAwake,
     };
   }
 }
@@ -239,6 +247,7 @@ function sourceMachine(): SettingsBundle {
         lastAccessed: 1,
       },
     ],
+    keepAwake: { enabled: true },
   });
 }
 
@@ -329,6 +338,7 @@ describe("settings bundle", () => {
       ["global", "Prefers short commits"],
       ["project:infra", "Helm values live in charts/"],
     ]);
+    expect(target.keepAwake).toEqual({ enabled: true });
 
     const again = buildBundle({
       desktop: bundle.desktop,
@@ -338,6 +348,7 @@ describe("settings bundle", () => {
       automations: target.automations,
       smiths: target.smiths,
       memory: target.memory,
+      keepAwake: target.keepAwake,
       now: new Date(bundle.exportedAt),
     });
     const withoutIds = (b: SettingsBundle) => ({
@@ -353,6 +364,39 @@ describe("settings bundle", () => {
       { kind: "space", id: target.spaces[0].id },
       { kind: "smith", id: target.smiths[0].smith.id },
     ]);
+  });
+
+  it("previews keep-awake like a single setting", () => {
+    const bundle = sourceMachine();
+    const target = new FakeDaemon();
+    const item = (plan: ReturnType<typeof planImport>) =>
+      plan.items.find((entry) => /awake/i.test(entry.label));
+
+    const change = planImport(bundle, target.local(), everywhere);
+    expect(item(change)).toMatchObject({ action: "replace", detail: "On" });
+    expect(change.keepAwake).toBe(true);
+
+    target.keepAwake = { enabled: true };
+    const same = planImport(bundle, target.local(), everywhere);
+    expect(item(same)?.action).toBe("unchanged");
+    expect(same.keepAwake).toBeUndefined();
+  });
+
+  it("leaves keep-awake alone when the bundle or this machine lacks it", async () => {
+    const { keepAwake: _keepAwake, ...older } = sourceMachine();
+    const bundle = parseBundle(JSON.stringify(older));
+    expect(bundle.keepAwake).toBeUndefined();
+    const target = new FakeDaemon();
+    target.keepAwake = { enabled: true };
+    const plan = planImport(bundle, target.local(), everywhere);
+    expect(plan.items.some((entry) => /awake/i.test(entry.label))).toBe(false);
+    await applyImport(bundle, plan, target.local(), target);
+    expect(target.keepAwake).toEqual({ enabled: true });
+
+    const offMac = { ...target.local(), keepAwake: undefined };
+    const skipped = planImport(sourceMachine(), offMac, everywhere);
+    expect(skipped.keepAwake).toBeUndefined();
+    expect(skipped.items).toContainEqual(expect.objectContaining({ action: "skip" }));
   });
 
   it("asks about project folders that are not on this machine", async () => {

@@ -1,6 +1,7 @@
 import type {
   AgentConfig,
   Automation,
+  KeepAwakeSettings,
   Memory,
   ProjectInfo,
   SmithDetail,
@@ -26,6 +27,8 @@ export interface LocalState {
   automations: Automation[];
   smiths: SmithDetail[];
   memory?: Memory[];
+  /** Absent where keep-awake does not apply, so the import leaves it alone. */
+  keepAwake?: KeepAwakeSettings;
 }
 
 /** Per bundle project name: a folder on this machine, or `null` to skip it. */
@@ -66,6 +69,8 @@ export interface ImportPlan {
   projectsToAdd: Record<string, string>;
   spaceMembers: Record<string, SpaceMember[]>;
   memoryToAdd: BundleMemory[];
+  /** The keep-awake value to set, or absent to leave it alone. */
+  keepAwake?: boolean;
 }
 
 /**
@@ -322,7 +327,28 @@ function planPreferences(bundle: SettingsBundle, local: LocalState, plan: Import
     action: pins ? "merge" : "unchanged",
     detail: pins ? `${pins} new` : undefined,
   });
+  if (!bundle.keepAwake) return;
+  const wanted = bundle.keepAwake.enabled;
+  const current = local.keepAwake?.enabled;
+  if (current === undefined) {
+    plan.items.push({
+      section: "preferences",
+      label: KEEP_AWAKE,
+      action: "skip",
+      detail: "Mac only",
+    });
+    return;
+  }
+  if (current !== wanted) plan.keepAwake = wanted;
+  plan.items.push({
+    section: "preferences",
+    label: KEEP_AWAKE,
+    action: current === wanted ? "unchanged" : "replace",
+    detail: current === wanted ? undefined : wanted ? "On" : "Off",
+  });
 }
+
+const KEEP_AWAKE = "Keep the Mac awake while agents work";
 
 /**
  * Work out what an import would do, without changing anything.

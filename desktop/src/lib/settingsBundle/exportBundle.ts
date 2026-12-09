@@ -1,6 +1,7 @@
 import type {
   AgentConfig,
   Automation,
+  KeepAwakeSettings,
   Memory,
   ProjectInfo,
   Smith,
@@ -29,6 +30,7 @@ export interface ExportSources {
   smiths: SmithDetail[];
   /** `undefined` leaves memory out of the bundle. */
   memory?: Memory[];
+  keepAwake?: KeepAwakeSettings;
   now?: Date;
 }
 
@@ -38,6 +40,7 @@ export interface ExportClient {
   listSmiths(): Promise<Smith[]>;
   getSmith(id: string): Promise<SmithDetail>;
   listMemories(params: { limit?: number; offset?: number }): Promise<Memory[]>;
+  keepAwakeSettings(): Promise<KeepAwakeSettings>;
 }
 
 export function toBundleAutomation(automation: Automation): BundleAutomation {
@@ -124,6 +127,7 @@ export function buildBundle(sources: ExportSources): SettingsBundle {
             .filter((entry): entry is BundleMemory => entry !== null),
         }
       : {}),
+    ...(sources.keepAwake ? { keepAwake: { enabled: sources.keepAwake.enabled } } : {}),
   };
   return stripSecrets(bundle);
 }
@@ -160,10 +164,11 @@ export async function gatherBundle(
   desktop: DesktopPrefs,
   includeMemory: boolean,
 ): Promise<SettingsBundle> {
-  const [automations, smiths, memory] = await Promise.all([
+  const [automations, smiths, memory, keepAwake] = await Promise.all([
     client.listAutomations(),
     client.listSmiths().then((list) => Promise.all(list.map((smith) => client.getSmith(smith.id)))),
     includeMemory ? listAllMemories(client) : Promise.resolve(undefined),
+    client.keepAwakeSettings(),
   ]);
   return buildBundle({
     desktop,
@@ -173,6 +178,7 @@ export async function gatherBundle(
     automations,
     smiths,
     memory,
+    keepAwake,
   });
 }
 

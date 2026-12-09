@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 import { daemon } from "@/daemon";
-import { IS_TAURI } from "@/lib/platform";
+import { IS_MAC, IS_TAURI } from "@/lib/platform";
 import { flushDesktopPreferences } from "@/store/preferences/sync";
 
 import { applyImport } from "./apply";
@@ -51,10 +51,11 @@ export async function prepareImport(text: string): Promise<PendingImport> {
   await flushDesktopPreferences();
   const { snapshot } = daemon.getState();
   const paths = bundlePaths(bundle);
-  const [automations, smiths, memory, found] = await Promise.all([
+  const [automations, smiths, memory, keepAwake, found] = await Promise.all([
     daemon.listAutomations(),
     daemon.listSmiths().then((list) => Promise.all(list.map((smith) => daemon.getSmith(smith.id)))),
     bundle.memory ? listAllMemories(daemon) : Promise.resolve(undefined),
+    bundle.keepAwake && IS_MAC ? daemon.keepAwakeSettings() : Promise.resolve(undefined),
     IS_TAURI
       ? invoke<boolean[]>("directories_exist", { paths })
       : Promise.resolve(paths.map(() => true)),
@@ -69,6 +70,7 @@ export async function prepareImport(text: string): Promise<PendingImport> {
       automations,
       smiths,
       memory,
+      keepAwake,
     },
     existing: new Set(paths.filter((_, index) => found[index])),
   };

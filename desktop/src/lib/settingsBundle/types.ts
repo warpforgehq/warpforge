@@ -1,6 +1,7 @@
 import type {
   AgentConfig,
   AutomationInput,
+  KeepAwakeSettings,
   SmithBudget,
   SmithPermissions,
   SpaceMember,
@@ -66,6 +67,8 @@ export interface SettingsBundle {
   smiths: BundleSmith[];
   /** Absent unless the user opted in at export. */
   memory?: BundleMemory[];
+  /** Absent in bundles exported before keep-awake existed. */
+  keepAwake?: KeepAwakeSettings;
 }
 
 export class BundleError extends Error {}
@@ -130,5 +133,9 @@ export function parseBundle(text: string): SettingsBundle {
     memory: Array.isArray(raw.memory)
       ? list<BundleMemory>("memory").filter((entry) => typeof entry?.content === "string")
       : undefined,
+    keepAwake:
+      isRecord(raw.keepAwake) && typeof raw.keepAwake.enabled === "boolean"
+        ? { enabled: raw.keepAwake.enabled }
+        : undefined,
   };
 }

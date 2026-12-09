@@ -3,6 +3,7 @@ import type {
   Automation,
   AutomationInput,
   AutomationPatch,
+  KeepAwakeSettings,
   Memory,
   SmithDetail,
   SmithInput,
@@ -32,6 +33,7 @@ export interface ImportClient {
     tags?: string[];
     projectId?: string;
   }): Promise<Memory>;
+  setKeepAwake(enabled: boolean): Promise<KeepAwakeSettings>;
 }
 
 export interface ImportResult {
@@ -67,7 +69,8 @@ function mergedAgents(bundle: SettingsBundle, local: AgentConfig[]): AgentConfig
 
 /**
  * Write the daemon-owned sections of a bundle through the daemon, in
- * dependency order: projects, spaces, agents, automations, Smiths, memory.
+ * dependency order: projects, spaces, agents, automations, Smiths, memory,
+ * keep-awake.
  * Calls run one at a time: later steps name projects and spaces the earlier
  * ones create, and the daemon rewrites each registry file whole.
  * @param bundle the parsed bundle
@@ -173,6 +176,11 @@ export async function applyImport(
         projectId: entry.scope === "project" ? entry.projectId : undefined,
       }),
     );
+  }
+
+  const keepAwake = plan.keepAwake;
+  if (keepAwake !== undefined) {
+    await attempt("Keep the Mac awake", () => client.setKeepAwake(keepAwake));
   }
 
   return {

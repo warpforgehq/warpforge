@@ -50,7 +50,8 @@ task pins out, import remaps space and Smith pins to the destination's IDs.
 Rail cleanup removes a pin whose task, space or Smith is gone. A project
 pin stays saved and appears on the rail when its project is registered on
 this Mac. Navigation state, filters, selections, caches, tabs, the New
-Task Smith and the microphone selection stay local. The app waits for the
+Task Smith and the microphone selection stay local. The keep-awake setting
+(0038) travels in the bundle as an optional field. The app waits for the
 preference write to finish before reloading after an import.
 
 **The daemon owns `~/.warpforge/settings.json`.** The `desktop` object uses
