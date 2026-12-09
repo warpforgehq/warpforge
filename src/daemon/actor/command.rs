@@ -666,6 +666,9 @@ pub enum Command {
         account_id: Option<String>,
         /// Client-supplied text for kinds that summarise the conversation.
         input: Option<String>,
+        /// Repositories already checked against the task; `None` is the task
+        /// root. Empty means the task root alone, with its base branch.
+        repos: Vec<Option<String>>,
         reply: oneshot::Sender<Result<String, String>>,
     },
     EnhanceText {

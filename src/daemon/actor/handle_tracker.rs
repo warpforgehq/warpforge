@@ -6,6 +6,7 @@ use warpforge_protocol as wire;
 use crate::daemon::actor::{Command, DaemonHandle};
 
 impl DaemonHandle {
+    #[allow(clippy::too_many_arguments)]
     pub async fn generate_text(
         &self,
         task_id: &str,
@@ -14,6 +15,7 @@ impl DaemonHandle {
         model: Option<String>,
         account_id: Option<String>,
         input: Option<String>,
+        repos: Vec<Option<String>>,
     ) -> Result<String, String> {
         let (tx, rx) = oneshot::channel();
         self.send(Command::GenerateText {
@@ -23,6 +25,7 @@ impl DaemonHandle {
             model,
             account_id,
             input,
+            repos,
             reply: tx,
         })
         .await;

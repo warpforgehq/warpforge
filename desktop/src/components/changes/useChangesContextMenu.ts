@@ -4,8 +4,10 @@ import { daemon } from "../../daemon";
 import { useContextMenu, type ContextMenuEntry } from "../../hooks/useContextMenu";
 import type { FileDiff } from "../../protocol";
 import { toUnifiedPatch } from "./filePatch";
+import { keysByRepo, splitKey } from "./repoKeys";
 import { reportGitFailure } from "./reportGitFailure";
 import { leaves, type FlatRow } from "./treeUtils";
+import { rollbackFiles } from "./useCheckedActions";
 
 /**
  * Right-click menu for a Changes rail row. Tracked and unversioned files get
@@ -19,6 +21,8 @@ import { leaves, type FlatRow } from "./treeUtils";
  *
  * Both share Show Diff / Jump to Source / Copy as Patch to Clipboard /
  * Copy Path / Refresh. Folders get the section menu matching their contents.
+ * Paths are rail-wide keys (`repoKey`); a target in a sibling repository
+ * offers no shelve, stash, .gitignore or delete.
  */
 export function useChangesContextMenu({
   filesByPath,
@@ -35,9 +39,9 @@ export function useChangesContextMenu({
   onRefresh: () => void;
   onSelect: (path: string) => void;
   /** Open the Shelve dialog for these paths. */
-  onShelve: (paths: string[]) => void;
+  onShelve?: (paths: string[]) => void;
   /** Open the Stash dialog for these paths. */
-  onStash: (paths: string[]) => void;
+  onStash?: (paths: string[]) => void;
   staged: Set<string>;
   taskId: string;
   toggle: (paths: string[], on: boolean) => void;
@@ -96,8 +100,16 @@ export function useChangesContextMenu({
 
   const mutate = useCallback(
     (paths: string[], method: string, failure: string) => {
-      void daemon
-        .request(method, { paths, task_id: taskId })
+      const groups = keysByRepo(paths, [null]);
+      void Promise.all(
+        groups.map((group) =>
+          daemon.request(method, {
+            paths: group.paths,
+            repo: group.repo ?? undefined,
+            task_id: taskId,
+          }),
+        ),
+      )
         .then(onRefresh)
         .catch((e: unknown) => reportGitFailure(failure, e));
     },
@@ -142,14 +154,14 @@ export function useChangesContextMenu({
           "shelve",
           () => {
             const t = targetRef.current;
-            if (t) onShelve(t.paths);
+            if (t) onShelve?.(t.paths);
           },
         ],
         [
           "stash",
           () => {
             const t = targetRef.current;
-            if (t) onStash(t.paths);
+            if (t) onStash?.(t.paths);
           },
         ],
         [
@@ -163,7 +175,7 @@ export function useChangesContextMenu({
           "del",
           () => {
             const t = targetRef.current;
-            if (t?.kind !== "file" || !t.path) return;
+            if (t?.kind !== "file" || !t.path || splitKey(t.path).repo !== null) return;
             void daemon
               .request("file.delete", { path: t.path, task_id: taskId })
               .then(onRefresh)
@@ -184,7 +196,8 @@ export function useChangesContextMenu({
           "copy",
           () => {
             const t = targetRef.current;
-            if (t) void navigator.clipboard.writeText(t.paths.join("\n"));
+            if (t)
+              void navigator.clipboard.writeText(t.paths.map((k) => splitKey(k).path).join("\n"));
           },
         ],
         ["refresh", onRefresh],
@@ -193,19 +206,7 @@ export function useChangesContextMenu({
           () => {
             const t = targetRef.current;
             if (!t?.path) return;
-            const file = filesByPath.get(t.path);
-            if (!file) return;
-            const indices = file.status === "added" ? [0] : file.hunks.map((_, i) => i).reverse();
-            void Promise.all(
-              indices.map((hunkIndex) =>
-                daemon.request("diff.resolveHunk", {
-                  file: t.path,
-                  hunk_index: hunkIndex,
-                  resolution: "reject",
-                  task_id: taskId,
-                }),
-              ),
-            ).then(onRefresh);
+            void rollbackFiles(taskId, [t.path], filesByPath).then(onRefresh);
           },
         ],
       ]),
@@ -219,10 +220,11 @@ export function useChangesContextMenu({
       const at = { x: e.clientX, y: e.clientY };
       if (path) {
         targetRef.current = { kind: "file", path, paths: [path] };
-        openContextMenu({ at, items: fileItems(path), handlers: menuHandlers });
+        openContextMenu({ at, items: forTarget(fileItems(path), [path]), handlers: menuHandlers });
         return;
       }
       const paths = leaves(row.node);
+      if (paths.length === 0) return;
       targetRef.current = { kind: "folder", paths };
       const folderUntracked = paths.length > 0 && paths.every((p) => untracked.has(p));
       const items: ContextMenuEntry[] = folderUntracked
@@ -247,10 +249,24 @@ export function useChangesContextMenu({
             { type: "item", id: "copy", label: "Copy Path" },
             { type: "item", id: "refresh", label: "Refresh" },
           ];
-      openContextMenu({ at, items, handlers: menuHandlers });
+      openContextMenu({ at, items: forTarget(items, paths), handlers: menuHandlers });
     },
     [fileItems, menuHandlers, openContextMenu, staged, untracked],
   );
 
   return handleContextMenu;
+}
+
+const PRIMARY_ONLY = new Set(["shelve", "stash", "ignore", "del"]);
+
+/** Drops primary-only actions when a target key is in a sibling repository,
+ *  then the separators left doubled or trailing. */
+function forTarget(items: ContextMenuEntry[], keys: string[]): ContextMenuEntry[] {
+  if (keys.every((key) => splitKey(key).repo === null)) return items;
+  const kept = items.filter((item) => item.type !== "item" || !PRIMARY_ONLY.has(item.id));
+  return kept.filter(
+    (item, i) =>
+      item.type !== "separator" ||
+      (i > 0 && i < kept.length - 1 && kept[i + 1].type !== "separator"),
+  );
 }

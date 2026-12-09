@@ -58,6 +58,7 @@ mod pr_assistant;
 pub(crate) mod project;
 pub(crate) mod project_config;
 mod prompt;
+mod prompt_repos;
 mod run;
 pub(crate) mod runner;
 mod service_start;

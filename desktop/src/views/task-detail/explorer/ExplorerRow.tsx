@@ -2,16 +2,10 @@ import { ChevronDown, FileText, Loader2 } from "lucide-react";
 import { memo, type DragEvent, type MouseEvent } from "react";
 
 import { getFileIconUrl } from "@/lib/fileIcon";
+import { EXPLORER_STATUS_TONE } from "@/lib/fileStatusTone";
 import { cn } from "@/lib/utils";
 
-import type { ExplorerRow as Row, StatusKind } from "./explorerRows";
-
-const STATUS_CLASS: Record<StatusKind, string> = {
-  added: "text-ok",
-  conflict: "text-destructive",
-  deleted: "text-destructive",
-  modified: "text-warn",
-};
+import type { ExplorerRow as Row } from "./explorerRows";
 
 export interface ExplorerRowHandlers {
   onActivate: (event: MouseEvent, row: Row) => void;
@@ -35,7 +29,7 @@ export const ExplorerRow = memo(function ExplorerRow({
   const isDir = row.kind === "dir";
   const iconUrl = isDir ? null : getFileIconUrl(row.name);
   const tone = row.status
-    ? STATUS_CLASS[row.status]
+    ? EXPLORER_STATUS_TONE[row.status]
     : selected
       ? "text-foreground"
       : "text-muted-foreground hover:text-foreground";

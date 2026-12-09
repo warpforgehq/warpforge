@@ -5,6 +5,16 @@ use crate::daemon::server::util::accounts_result;
 use serde_json::json;
 use warpforge_protocol as wire;
 
+/// `text.generate`'s repositories: `repos` when given, else the single `repo`.
+pub(super) fn repos_or(repo: Option<String>, repos: Vec<Option<String>>) -> Vec<Option<String>> {
+    if repos.is_empty() {
+        repo.map(|repo| vec![Some(repo)]).unwrap_or_default()
+    } else {
+        repos
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn text_generate(
     handle: &DaemonHandle,
     task_id: String,
@@ -13,9 +23,17 @@ pub(super) async fn text_generate(
     model: Option<String>,
     account_id: Option<String>,
     input: Option<String>,
+    repos: Vec<Option<String>>,
 ) -> Result<serde_json::Value, wire::RpcError> {
+    let mut roots = Vec::with_capacity(repos.len());
+    for repo in repos {
+        roots.push(match repo {
+            Some(repo) => Some(super::sibling::root(handle, &task_id, &repo).await?),
+            None => None,
+        });
+    }
     let text = handle
-        .generate_text(&task_id, &agent_id, kind, model, account_id, input)
+        .generate_text(&task_id, &agent_id, kind, model, account_id, input, roots)
         .await
         .map_err(|message| wire::RpcError {
             code: wire::ErrorCode::Internal,

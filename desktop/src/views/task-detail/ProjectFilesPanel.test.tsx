@@ -77,6 +77,22 @@ describe("ProjectFilesPanel", () => {
     expect(request).toHaveBeenCalledWith("git.status", { project: "demo" });
   });
 
+  it("keeps a folder that only lost files red", async () => {
+    request.mockImplementation(
+      explorerFromPaths(["docs/keep.md", "README.md"], {
+        status: [{ code: " D", path: "docs/old.md" }],
+      }),
+    );
+    wrap(
+      <ProjectFilesPanel taskId="t1" selected={null} onSelect={vi.fn<(path: string) => void>()} />,
+    );
+
+    const folder = await screen.findByRole("button", { name: "docs" });
+    expect(folder).toHaveAttribute("data-status", "deleted");
+    expect(folder).toHaveClass("text-destructive");
+    expect(folder).not.toHaveClass("line-through");
+  });
+
   it("keeps a selected file's parent closed after the user collapses it", async () => {
     wrap(
       <ProjectFilesPanel

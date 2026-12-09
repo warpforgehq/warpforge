@@ -53,8 +53,8 @@ export function TaskMethods<TBase extends Constructor<CoreClient>>(Base: TBase) 
     }
 
     /** Full message of the task repo's latest commit; empty if it has none. */
-    async lastCommitMessage(taskId: string): Promise<string> {
-      const result = (await this.request("git.lastCommitMessage", { task_id: taskId })) as {
+    async lastCommitMessage(taskId: string, repo?: string): Promise<string> {
+      const result = (await this.request("git.lastCommitMessage", { repo, task_id: taskId })) as {
         message?: string;
       };
       return result?.message ?? "";

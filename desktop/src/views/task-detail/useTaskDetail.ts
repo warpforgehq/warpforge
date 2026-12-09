@@ -55,7 +55,7 @@ export function useTaskDetail(task: TaskInfo, snapshot: Snapshot) {
   const gotoNonce = useRef(0);
   const [selectedDiffFile, setSelectedDiffFile] = useState<string | null>(null);
   const [restoreHunk, setRestoreHunk] = useState<{ path: string; hunkKey: string } | null>(null);
-  const [commitExpanded, setCommitExpanded] = useState(false);
+  const [commitExpanded, setCommitExpanded] = useState(true);
   const { session: taskSession, ready: taskSessionReady } = useTaskSession(task);
   const [sessionHydrated, setSessionHydrated] = useState(false);
   const diffView = useUi((s) => s.diffView);

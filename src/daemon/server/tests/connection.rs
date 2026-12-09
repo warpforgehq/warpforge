@@ -141,6 +141,8 @@ fn the_slowest_requests_do_not_block_the_connection() {
             model: None,
             account_id: None,
             input: None,
+            repo: None,
+            repos: Vec::new(),
         },
         AgentsInstall {
             id: "claude".into(),
@@ -171,6 +173,7 @@ fn ordered_requests_stay_serial() {
             files: None,
             amend: false,
             project: None,
+            repo: None,
         },
     ] {
         assert!(

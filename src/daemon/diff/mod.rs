@@ -31,13 +31,14 @@ mod roots;
 mod shelf;
 mod stash;
 mod sync;
+mod task_diff;
 mod working;
 
 pub use branch::{branch_create, delete_branch, list_branches, rename_branch, switch_branch};
 pub(crate) use commit::commit_staged;
 pub use commit::{commit, last_commit_message, reject_hunk, stage_paths};
-pub(crate) use files::resolve_target_in_root;
 pub use files::{create_file, delete_file, file_doc, rename_file, save_file};
+pub(crate) use files::{resolve_target_in_root, validate_relative_path};
 pub use history::{branch_commits, commit_diff};
 pub use listing::{is_ignored_path, list_files};
 pub(crate) use pr_base::pr_material;
@@ -46,9 +47,8 @@ pub use roots::git_roots;
 pub use shelf::{shelf_apply, shelf_create, shelf_drop, shelf_get, shelf_list};
 pub use stash::{stash_apply, stash_checkout_file, stash_drop, stash_get, stash_list, stash_push};
 pub use sync::{merge, rebase, update_project};
-pub use working::{
-    current_branch, ignore_paths, ignored_files, tracked_diff, untracked_diff, working_diff,
-};
+pub use task_diff::task_diff;
+pub use working::{current_branch, ignore_paths, ignored_files, working_diff};
 
 /// Build/dependency directories, skipped at any depth. Keeping them costs
 /// ~162k entries on this repo alone, and the editor tree never wants them —

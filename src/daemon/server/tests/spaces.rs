@@ -18,14 +18,14 @@ const FIXTURE: &str = concat!(
     "/tests/fixtures/mock-acp-smith.mjs"
 );
 
-struct Home {
+pub(super) struct Home {
     dir: TempDir,
     previous: Option<OsString>,
     _lock: tokio::sync::MutexGuard<'static, ()>,
 }
 
 impl Home {
-    async fn new() -> Self {
+    pub(super) async fn new() -> Self {
         let lock = crate::registry::test_home_lock().await;
         let dir = tempfile::tempdir().unwrap();
         let previous = std::env::var_os("WARPFORGE_HOME");
@@ -37,7 +37,7 @@ impl Home {
         }
     }
 
-    fn path(&self) -> &Path {
+    pub(super) fn path(&self) -> &Path {
         self.dir.path()
     }
 }
@@ -52,7 +52,7 @@ impl Drop for Home {
     }
 }
 
-fn entry(root: &Path, name: &str) -> ProjectEntry {
+pub(super) fn entry(root: &Path, name: &str) -> ProjectEntry {
     let path = root.join(name);
     fs::create_dir(&path).unwrap();
     ProjectEntry {
@@ -174,7 +174,7 @@ async fn space_rpc_persists_members_broadcasts_changes_and_refuses_duplicate_pro
     handle.shutdown().await;
 }
 
-async fn waiting(handle: &DaemonHandle, id: &str) -> Task {
+pub(super) async fn waiting(handle: &DaemonHandle, id: &str) -> Task {
     tokio::time::timeout(Duration::from_secs(15), async {
         loop {
             let task = handle
@@ -204,7 +204,12 @@ fn requests(log: &Path, method: &str) -> Vec<Value> {
         .collect()
 }
 
-async fn start(handle: &DaemonHandle, log: &Path, capable: bool, worktree: bool) -> String {
+pub(super) async fn start(
+    handle: &DaemonHandle,
+    log: &Path,
+    capable: bool,
+    worktree: bool,
+) -> String {
     let capability = if capable {
         "additional-directories"
     } else {
@@ -227,7 +232,7 @@ async fn start(handle: &DaemonHandle, log: &Path, capable: bool, worktree: bool)
         .await
 }
 
-fn git_init(path: &Path) {
+pub(super) fn git_init(path: &Path) {
     for args in [
         &["init", "-q"][..],
         &[

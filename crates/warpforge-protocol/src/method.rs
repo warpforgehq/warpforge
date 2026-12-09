@@ -700,6 +700,10 @@ pub enum Method {
         /// toggle) — skipped by default since most repos never need it.
         #[serde(default)]
         include_ignored: bool,
+        /// A repository from the task's `workspaceFolders` snapshot; absent
+        /// means the task's own root.
+        #[serde(default)]
+        repo: Option<String>,
     },
     #[serde(rename = "diff.resolveHunk")]
     DiffResolveHunk {
@@ -707,6 +711,10 @@ pub enum Method {
         file: String,
         hunk_index: u32,
         resolution: HunkResolution,
+        /// A repository from the task's `workspaceFolders` snapshot; absent
+        /// means the task's own root.
+        #[serde(default)]
+        repo: Option<String>,
     },
     /// Full old (HEAD) + new (working-tree) contents of one file — powers the
     /// editable side-by-side (CodeMirror merge) review.
@@ -719,6 +727,9 @@ pub enum Method {
         /// (the project page's read-only Files surface).
         #[serde(default)]
         project: Option<String>,
+        /// Read from this snapshot repository instead; read-only, for the diff.
+        #[serde(default)]
+        repo: Option<String>,
     },
     /// List files in the task's project working tree.
     #[serde(rename = "file.list")]
@@ -827,12 +838,23 @@ pub enum Method {
         amend: bool,
         #[serde(default)]
         project: Option<String>,
+        /// A repository from the task's `workspaceFolders` snapshot; absent
+        /// means the task's own root.
+        #[serde(default)]
+        repo: Option<String>,
     },
     /// `git add` paths (the "Add to VCS" menu on unversioned files). Unlike
     /// `git.commit` this stages without committing, so the files move from
     /// "Unversioned Files" to "Changes" on the next `diff.get`.
     #[serde(rename = "git.add")]
-    GitAdd { task_id: String, paths: Vec<String> },
+    GitAdd {
+        task_id: String,
+        paths: Vec<String>,
+        /// A repository from the task's `workspaceFolders` snapshot; absent
+        /// means the task's own root.
+        #[serde(default)]
+        repo: Option<String>,
+    },
     /// Append paths to the repo's root `.gitignore` (the "Add to .gitignore"
     /// menu on unversioned files). Lines already covered stay untouched —
     /// existing entries are never duplicated.
@@ -943,6 +965,10 @@ pub enum Method {
         task_id: String,
         #[serde(default)]
         project: Option<String>,
+        /// A repository from the task's `workspaceFolders` snapshot; absent
+        /// means the task's own root.
+        #[serde(default)]
+        repo: Option<String>,
     },
     /// Switch the task's project repo to `branch`, carrying uncommitted changes
     /// across (stash → checkout → unstash). A conflict rolls back to the branch
@@ -1001,7 +1027,13 @@ pub enum Method {
     /// Full message of the task repo's latest commit, for pre-filling an amend.
     /// Returns `{ message }`, empty when the repo has no commits yet.
     #[serde(rename = "git.lastCommitMessage")]
-    GitLastCommitMessage { task_id: String },
+    GitLastCommitMessage {
+        task_id: String,
+        /// A repository from the task's `workspaceFolders` snapshot; absent
+        /// means the task's own root.
+        #[serde(default)]
+        repo: Option<String>,
+    },
     /// Push the current branch. With `force`, uses `--force-with-lease`.
     #[serde(rename = "git.push")]
     GitPush {
@@ -1041,6 +1073,14 @@ pub enum Method {
         /// rather than from the end.
         #[serde(default)]
         input: Option<String>,
+        /// A repository from the task's `workspaceFolders` snapshot; absent
+        /// means the task's own root.
+        #[serde(default)]
+        repo: Option<String>,
+        /// Several repositories for one commit message: `null` is the task's
+        /// own root, a path is a snapshot repository. Takes over from `repo`.
+        #[serde(default)]
+        repos: Vec<Option<String>>,
     },
     /// Polish a task prompt (title/description written by the user) using the
     /// configured text-generation agent one-shot. Returns `{ text }`. Unlike

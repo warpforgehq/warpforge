@@ -10,7 +10,12 @@ export function TextMethods<TBase extends Constructor<CoreClient>>(Base: TBase) 
       agentId: string,
       kind: "commit_message" | "pr_description" | "task_title" | "handoff" | "shelf_name",
       model?: string,
-      options?: { accountId?: string; input?: string },
+      options?: {
+        accountId?: string;
+        input?: string;
+        repo?: string;
+        repos?: (string | null)[];
+      },
     ): Promise<string> {
       const result = (await this.request("text.generate", {
         account_id: options?.accountId,
@@ -18,6 +23,8 @@ export function TextMethods<TBase extends Constructor<CoreClient>>(Base: TBase) 
         input: options?.input,
         kind,
         model,
+        repo: options?.repo,
+        repos: options?.repos,
         task_id: taskId,
       })) as { text: string };
       return result.text;

@@ -48,40 +48,7 @@ impl Daemon {
                 tokio::spawn(async move {
                     let diff = match repo {
                         Some(path) => {
-                            let tracked = crate::daemon::diff::tracked_diff(&path)
-                                .await
-                                .unwrap_or_default();
-                            let (untracked, untracked_available) =
-                                match crate::daemon::diff::untracked_diff(&path).await {
-                                    Ok(u) => (u, true),
-                                    Err(_) => (Vec::new(), false),
-                                };
-                            let untracked_paths =
-                                untracked.iter().map(|f| f.path.clone()).collect();
-                            let mut files = tracked;
-                            files.extend(untracked);
-                            let (ignored, ignored_truncated, ignored_available) = if include_ignored
-                            {
-                                match crate::daemon::diff::ignored_files(&path).await {
-                                    // A failed scan is "unavailable", not
-                                    // "empty" — same contract as untracked.
-                                    Ok((list, truncated)) => (list, truncated, true),
-                                    Err(_) => (Vec::new(), false, false),
-                                }
-                            } else {
-                                (Vec::new(), false, true)
-                            };
-                            let branch = crate::daemon::diff::current_branch(&path).await;
-                            wire::TaskDiff {
-                                task_id,
-                                files,
-                                untracked_paths,
-                                untracked_available,
-                                ignored,
-                                ignored_truncated,
-                                ignored_available,
-                                branch,
-                            }
+                            crate::daemon::diff::task_diff(&path, task_id, include_ignored).await
                         }
                         None => wire::TaskDiff {
                             task_id,

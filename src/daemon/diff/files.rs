@@ -111,7 +111,7 @@ pub fn save_file(repo: &str, path: &str, content: &str) -> Result<()> {
 /// Only plain names below the root: no root, prefix or `..` component. On
 /// Windows `\` and `:` are refused too: `resolve_in_root` splits on `/` only,
 /// and `:` also names a drive (`C:x`) or an alternate data stream.
-fn validate_relative_path(path: &str) -> Result<()> {
+pub(crate) fn validate_relative_path(path: &str) -> Result<()> {
     use std::path::Component;
     let plain = std::path::Path::new(path)
         .components()

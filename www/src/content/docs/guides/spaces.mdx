@@ -37,4 +37,12 @@ A new space is pinned to the rail as soon as you create it; click it to open the
 
 A task in a space shows **+N repos** in the window's title row. Click it to see each folder the agent was given, with its path. The list is taken when the task starts, so editing the space affects new tasks, not running ones.
 
-For now, the other repositories are used at their main checkout, not in a task worktree: edits there are shared with every other task of the space, and they do not show in the Changes rail. Commit in each repository separately.
+For now, the other repositories are used at their main checkout, not in a task worktree: edits there are shared with every other task of the space. Commit in each repository separately.
+
+## Review and commit every repository
+
+The Changes rail shows a task in a space as one tree, grouped by repository: the task's own project first, then each sibling repository in the order the agent was given them, each with its branch and its changed files. Repositories with nothing to commit fold into one row. Click a sibling's file to read its diff; the Diff header names the repository, and its **×** returns to the task's own changes.
+
+One commit box covers them all. Check files in several repositories and **Commit** makes one commit in each, with the same message, so every change lands in the repository it belongs to. It is not atomic: if one repository fails, the others keep their commits and Warpforge tells you which failed and why.
+
+Sibling repositories are the shared main checkouts, so their changes may come from any task of the space, not only this one. Sibling diffs are read-only, and push, pull requests, Keepers, the Shelf and the Stash stay with the task's own project. See [Changes rail](/guides/changes-rail/#repositories-in-a-space).

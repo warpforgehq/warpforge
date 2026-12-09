@@ -80,6 +80,8 @@ export interface Props {
   onResolve: (file: string, hunkIndex: number, resolution: HunkResolution) => void;
   onSendToChat: (file: FileDiff) => void;
   taskId: string;
+  /** A repository from the task's snapshot; absent for the task's own root. */
+  repo?: string;
   /** Saved scroll offset, applied once when the workspace mounts. */
   initialScrollTop?: number;
   onScrollTopChange?: (scrollTop: number) => void;
@@ -99,6 +101,7 @@ export const WorkingWorkspace = forwardRef<DiffWorkspaceHandle, Props>(function 
     onResolve: _onResolve,
     onSendToChat,
     taskId,
+    repo,
     initialScrollTop,
     onScrollTopChange,
     collapsedFiles,
@@ -191,12 +194,19 @@ export const WorkingWorkspace = forwardRef<DiffWorkspaceHandle, Props>(function 
     [onScrollTopChange],
   );
 
-  const splitFileQueries = useSplitFileQueries(taskId, files, diffView === "split", splitRange);
+  const splitFileQueries = useSplitFileQueries(
+    taskId,
+    files,
+    diffView === "split",
+    splitRange,
+    repo,
+  );
   const unifiedFileQueries = useSplitFileQueries(
     taskId,
     files,
     diffView === "unified",
     unifiedRange,
+    repo,
   );
 
   useEffect(

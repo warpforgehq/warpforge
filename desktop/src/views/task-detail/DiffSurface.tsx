@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { GitPullRequest, PanelRightClose, PanelRightOpen, X } from "lucide-react";
-import { useEffect, useState, useTransition, type RefObject } from "react";
+import { useEffect, useRef, useState, useTransition, type RefObject } from "react";
 
 import { Panel, PanelGroup, PanelSeparator } from "@/components/ui/panels";
 import { PaneHeader } from "@/components/workspace";
@@ -11,6 +11,7 @@ import type { GitBranchCommit, TaskInfo } from "@/protocol";
 import { PANEL_BOUNDS, useAutoHiddenRail, usePanelSize } from "@/store/panelLayout";
 import { useUi } from "@/store/ui";
 
+import { useRepoDiff } from "../../components/changes/useRepoDiff";
 import { ChangesRail } from "../../components/ChangesRail";
 import { DiffNotesBar } from "../../components/diffNotes/DiffNotesBar";
 import type { EditHunk, FileDiff, HunkResolution, TaskDiff } from "../../protocol";
@@ -118,7 +119,22 @@ export function DiffSurface({
     queryFn: () => daemon.commitDiff(taskId, commit!.hash),
     enabled: Boolean(commit),
   });
-  const shownDiff = commit ? (history.data ?? null) : diff;
+  // A sibling repository's file swaps the workspace to that repository's diff,
+  // read-only: file saves stay confined to the task's own root (ADR 0034).
+  const [repoView, setRepoView] = useState<{ repo: string; path: string } | null>(null);
+  const sibling = useRepoDiff(taskId, repoView?.repo ?? null);
+  const siblingName = task.workspaceFolders?.find((f) => f.path === repoView?.repo)?.name;
+  const shownDiff = commit
+    ? (history.data ?? null)
+    : repoView
+      ? (sibling.query.data ?? null)
+      : diff;
+  const scrolledTo = useRef<typeof repoView>(null);
+  useEffect(() => {
+    if (!repoView || !shownDiff || sibling.query.isPlaceholderData) return;
+    if (scrolledTo.current === repoView) return;
+    if (diffWorkspaceRef.current?.scrollToFile(repoView.path)) scrolledTo.current = repoView;
+  }, [diffWorkspaceRef, repoView, shownDiff, sibling.query.isPlaceholderData]);
   const branch = diff?.branch ?? actions.info?.branch;
   const prCreationReason = prCreationDisabledReason(branch, task.baseBranch);
   const collapsed = useUi((s) => s.diffPanelCollapsed);
@@ -150,6 +166,23 @@ export function DiffSurface({
         }
         actions={
           <>
+            {repoView && !commit && (
+              <span className="flex min-w-0 max-w-64 items-center gap-1 rounded border border-border px-1.5 py-px text-[11px] text-muted-foreground">
+                <span className="truncate" title={repoView.repo}>
+                  {siblingName ?? repoView.repo}
+                </span>
+                <span className="shrink-0">· shared checkout</span>
+                <button
+                  type="button"
+                  aria-label="Back to task changes"
+                  title="Back to task changes"
+                  onClick={() => setRepoView(null)}
+                  className="shrink-0 rounded p-0.5 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                >
+                  <X aria-hidden className="size-3" />
+                </button>
+              </span>
+            )}
             {commit && (
               <span className="flex min-w-0 max-w-64 items-center gap-1 rounded border border-border px-1.5 py-px text-[11px] text-muted-foreground">
                 <span className="shrink-0 font-mono">{commit.shortHash}</span>
@@ -226,9 +259,16 @@ export function DiffSurface({
               historical={Boolean(commit)}
               ref={diffWorkspaceRef}
               diff={shownDiff}
-              diffError={commit ? (history.error?.message ?? null) : diffError}
+              diffError={
+                commit
+                  ? (history.error?.message ?? null)
+                  : repoView
+                    ? (sibling.query.error?.message ?? null)
+                    : diffError
+              }
               diffView={diffView}
-              editable={editable}
+              editable={editable && !repoView}
+              repo={commit ? undefined : repoView?.repo}
               localRes={localRes}
               onOpenFiles={onOpenFiles}
               onResolve={onResolve}
@@ -266,6 +306,7 @@ export function DiffSurface({
                   selected={commit?.hash ?? null}
                   onSelect={(picked) => {
                     setCommit(picked);
+                    setRepoView(null);
                     actions.setMode("push");
                   }}
                   actions={actions}
@@ -275,10 +316,17 @@ export function DiffSurface({
                 />
               }
               project={project}
+              branch={branch}
+              workspaceFolders={task.workspaceFolders}
+              selectedRepo={repoView?.repo ?? null}
+              onSelectInRepo={(path, repo) => {
+                setCommit(null);
+                setRepoView({ path, repo });
+              }}
               files={diff.files}
               untrackedPaths={diff.untrackedPaths}
               untrackedAvailable={diff.untrackedAvailable}
-              selected={selected}
+              selected={repoView ? repoView.path : selected}
               taskId={taskId}
               commitExpanded={commitExpanded}
               onCommitExpandedChange={onCommitExpandedChange}
@@ -288,7 +336,10 @@ export function DiffSurface({
                 onCommitted();
               }}
               onRefresh={onRefresh}
-              onSelect={onSelect}
+              onSelect={(path) => {
+                setRepoView(null);
+                onSelect(path);
+              }}
               onOpenFile={onOpenFile}
             />
           ) : (

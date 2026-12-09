@@ -1,6 +1,7 @@
 import { ChevronDown, GitCommitVertical } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 import { DraftButton } from "./DraftButton";
 
@@ -11,10 +12,14 @@ interface CommitBoxProps {
   message: string;
   setMessage: (v: string) => void;
   amend: boolean;
+  /** Set when amend is unavailable; shown as the checkbox's tooltip. */
+  amendDisabledReason?: string;
   setAmend: (v: boolean) => void;
   busy: boolean;
   generating: boolean;
   canCommit: boolean;
+  /** The commit button's text, e.g. "Commit 3 files · 2 repos". */
+  commitLabel: string;
   onCommit: () => void;
   onGenerate: () => void;
 }
@@ -26,10 +31,12 @@ export function CommitBox({
   message,
   setMessage,
   amend,
+  amendDisabledReason,
   setAmend,
   busy,
   generating,
   canCommit,
+  commitLabel,
   onCommit,
   onGenerate,
 }: CommitBoxProps) {
@@ -68,10 +75,17 @@ export function CommitBox({
             />
           </div>
           <div className="flex items-center gap-2">
-            <label className="flex cursor-pointer items-center gap-1 text-[13px] text-muted-foreground">
+            <label
+              title={amendDisabledReason}
+              className={cn(
+                "flex items-center gap-1 text-[13px] text-muted-foreground",
+                amendDisabledReason ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+              )}
+            >
               <input
                 type="checkbox"
                 checked={amend}
+                disabled={Boolean(amendDisabledReason)}
                 onChange={(e) => setAmend(e.target.checked)}
                 className="size-3 accent-primary"
               />
@@ -85,7 +99,7 @@ export function CommitBox({
               onClick={onCommit}
             >
               <GitCommitVertical className="size-3.5" />
-              {busy ? "…" : amend ? "Amend" : "Commit"}
+              {busy ? "…" : amend ? "Amend" : commitLabel}
             </Button>
           </div>
         </>

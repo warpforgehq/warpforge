@@ -87,6 +87,49 @@ would promise a guarantee Warpforge cannot keep.
 **ADR 0017 path confinement is unchanged.** Client file RPCs stay confined to
 the task's root. The Explorer does not browse sibling folders in phase 1.
 
+**Phase 2: git and diff RPCs accept a repository from the task's snapshot**
+(added 2026-12-02, backlog #183). `git.status`, `git.add`, `git.commit`,
+`git.lastCommitMessage`, `diff.get`, `diff.resolveHunk`, `text.generate` and
+`file.contents` take an optional `repo`. `file.contents` takes it read-only,
+because the diff viewer loads both sides of a file through it; a sibling diff
+is not editable. When it is absent, the RPC works
+on the task's root, as before. When it is set, `repo` must equal, after
+canonicalisation, a folder in the task's stored `workspaceFolders` snapshot.
+It is never compared against a fresh resolution of the space, for the same
+reason as invariant 2. Anything else is refused. File paths stay relative to
+that repository's root and are confined to it exactly as ADR 0017 confines
+them to the task root. Only these RPCs gain the parameter; `file.save`, the
+other `file.*` calls and the Explorer stay confined to the task root. A
+request with `repo` is served outside the actor, so it never reaches the
+task's commit handling. `git.status`
+caching (ADR 0028) is keyed by repository root.
+*Rejected:* letting the client send any absolute path under a space member —
+the space can change after the task starts, and the snapshot is the only list
+the agent was actually given.
+
+**Sibling commits are the owner's, not the task's.** The Changes rail shows
+one tree with a node per repository that has changes: the primary first, then
+the snapshot folders in snapshot order. A repository node carries its name,
+branch and count, with Changes and Unversioned beneath it; repositories
+without changes fold into one "N repos without changes" row. A repository
+node is a sticky band tinted with the project's colour, the same name-derived
+colour as its sidebar badge. The rail does not mark siblings as shared
+checkouts: the owner chose to keep the header plain, and the docs state that
+phase 1 siblings are main checkouts. The rail keeps one toolbar and one
+commit box. Commit runs `git.commit` once
+per repository that has checked files, sequentially, with the same message.
+It is not atomic: when one repository fails, the commits already made stay,
+the result is reported per repository, and the failed repository's files
+stay checked. Amend is offered only when the checked files are in one
+repository. The draft message is generated from the combined diff of the
+checked files. Push and PR stay primary-only, and invariant 1 holds: a commit
+in a sibling starts no keeper run and is not attributed to the task.
+*Rejected:* a full commit pane per repository. It repeats the toolbar, the
+empty state and the commit box for every member, including the clean ones.
+*Rejected:* rolling back earlier commits when a later repository fails.
+Undoing the owner's commits silently is worse than a partial result that
+says what happened.
+
 **The desktop shows a space through project mode (ADR 0033).** A space is a
 scope with several projects (`panelScope: { kind: "space"; id }`): its panel
 lists the member projects, each opening that project's mode, and the loose

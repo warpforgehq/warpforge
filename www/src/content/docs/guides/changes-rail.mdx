@@ -12,7 +12,9 @@ The Changes rail holds four tabs: **Commit**, **History**, **Shelf**, and **Stas
 
 Changed files split into two groups: **Changes** for tracked files and **Unversioned Files** for paths git does not track yet. A project with several checkouts repeats those groups under one node per git root.
 
-Each row carries a checkbox. Checked files go into the commit; folders get a tri-state box that reflects what is under them. The bar above the tree counts checked files (`3/12 files`) and toggles the whole set.
+File names are coloured by state: blue for modified or renamed, green for added, red for unversioned, and grey struck through for deleted. Each row carries a checkbox. Checked files go into the commit; folders get a tri-state box that reflects what is under them. The bar above the tree counts checked files (`3/12 files`) and toggles the whole set.
+
+The commit box sits open under the tree: type a message, or press the sparkle to draft one, and **Commit N files**. Fold it away with the chevron when you want the room.
 
 The toolbar above that:
 
@@ -24,6 +26,14 @@ The toolbar above that:
 | **Refresh** | Re-reads the diff |
 | **Rollback** | Discards checked changes. First click arms it, second click discards |
 | **Show ignored** | Reveals the Ignored Files section |
+
+### Repositories in a space
+
+A task in a [space](/guides/spaces/) groups the Commit tree by repository: one row per repository with changes, the task's project first, then each sibling repository. Each repository is a band tinted with its sidebar colour, showing its name, its branch and how many files changed, with a checkbox for all of them; Changes and Unversioned Files sit beneath it. While you scroll through a repository's files, its band stays pinned at the top of the tree. Repositories with nothing to commit fold into one **N repos without changes** row. A task without sibling repositories looks exactly as before.
+
+There is still one toolbar and one commit box. Check files in several repositories and the button reads **Commit 5 files · 2 repos**: Warpforge commits in each repository in turn, with the same message, the task's project first. The commits are separate, not one atomic step. If one repository refuses (a failing hook, say), the others keep their commits, a notification says where it committed and where it failed, and the failed repository's files stay checked so you can fix and commit again. The sparkle drafts one message from the changes of every repository you checked. **Amend** works on one repository at a time, so it is off while the checked files span several.
+
+Clicking a sibling file opens its diff read-only. Shelving, stashing, **Add to .gitignore** and **Delete…** are offered for the task's own project only.
 
 ### Ignored files
 
