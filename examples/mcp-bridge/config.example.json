@@ -1,0 +1,18 @@
+{
+  "port": 8787,
+  "resource": "https://bridge.example.com/mcp",
+  "issuer": "https://identity.example.com/",
+  "jwks": "https://identity.example.com/.well-known/jwks.json",
+  "owner_subject": "owner-subject",
+  "oauth_client_id": "warpforge-mcp-bridge",
+  "audience": "https://bridge.example.com/mcp",
+  "read_scope": "warpforge:read",
+  "run_scope": "warpforge:write",
+  "repository": "owner/repository",
+  "project": "project-name",
+  "project_path": "/absolute/path/to/checkout",
+  "base": "main",
+  "workflows": [
+    "review-loop"
+  ]
+}
