@@ -1,10 +1,13 @@
 //! Server dispatcher topic: keepers (`keepers.*`, ADR 0030).
 
+use std::path::Path;
+
 use serde_json::json;
 use tokio::sync::oneshot;
 use warpforge_protocol as wire;
 
 use crate::daemon::actor::{Command, DaemonHandle, KeeperCommand};
+use crate::daemon::keepers::{read_keeper_file, save_keeper_file};
 use crate::daemon::server::util::project_path;
 
 pub(super) async fn keepers(
@@ -21,6 +24,22 @@ pub(super) async fn keepers(
             .unwrap_or_default();
             let presets = crate::daemon::keepers::list_presets();
             Ok(json!({ "keepers": keepers, "presets": presets }))
+        }
+        wire::Method::KeepersRead { project, keeper_id } => {
+            let path = project_path(handle, &project).await?;
+            blocking(move || {
+                let file = read_keeper_file(Path::new(&path), &keeper_id)?;
+                Ok(json!(file))
+            })
+            .await
+        }
+        wire::Method::KeepersSave(request) => {
+            let path = project_path(handle, &request.project).await?;
+            blocking(move || {
+                let fingerprint = save_keeper_file(Path::new(&path), &request)?;
+                Ok(json!({ "fingerprint": fingerprint }))
+            })
+            .await
         }
         wire::Method::KeepersState { task_id } => {
             ask(
@@ -105,6 +124,18 @@ pub(super) async fn keepers(
         _ => Err(wire::RpcError {
             code: wire::ErrorCode::InvalidRequest,
             message: "not a keepers method".into(),
+        }),
+    }
+}
+
+async fn blocking(
+    job: impl FnOnce() -> Result<serde_json::Value, wire::RpcError> + Send + 'static,
+) -> Result<serde_json::Value, wire::RpcError> {
+    match tokio::task::spawn_blocking(job).await {
+        Ok(result) => result,
+        Err(error) => Err(wire::RpcError {
+            code: wire::ErrorCode::Internal,
+            message: error.to_string(),
         }),
     }
 }

@@ -39,6 +39,13 @@ pub(super) fn preset_ids() -> String {
         .join(", ")
 }
 
+fn preset_prompt(text: &str) -> String {
+    serde_yaml::from_str::<serde_yaml::Value>(text)
+        .ok()
+        .and_then(|value| value.get("prompt")?.as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
 /// The built-ins **Add keeper** offers, in menu order.
 pub fn list_presets() -> Vec<wire::KeeperPreset> {
     PRESETS
@@ -51,6 +58,7 @@ pub fn list_presets() -> Vec<wire::KeeperPreset> {
                 name: definition.name,
                 description: definition.description,
                 when: definition.when,
+                prompt: preset_prompt(text),
             }
         })
         .collect()

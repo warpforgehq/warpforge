@@ -1812,6 +1812,14 @@ pub enum Method {
     /// Returns `{ keepers: KeeperEntry[], presets: KeeperPreset[] }`.
     #[serde(rename = "keepers.list")]
     KeepersList { project: String },
+    /// One keeper file's raw text. Returns `{ id, path, text, fingerprint }`;
+    /// `text` is empty and `fingerprint` null when no file has that id.
+    #[serde(rename = "keepers.read")]
+    KeepersRead { project: String, keeper_id: String },
+    /// Write one keeper file through the daemon (compare-and-swap on `base`,
+    /// validated, atomic). Returns `{ fingerprint }`.
+    #[serde(rename = "keepers.save")]
+    KeepersSave(crate::KeeperSave),
     /// A task's keeper switches, runs, findings and per-keeper precision.
     /// Returns [`crate::KeeperTaskState`].
     #[serde(rename = "keepers.state")]

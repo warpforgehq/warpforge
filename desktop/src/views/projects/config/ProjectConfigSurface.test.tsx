@@ -19,6 +19,7 @@ function read(shared = SHARED, fingerprint = "fp1"): ReadProjectConfigResult {
   return {
     configError: null,
     effective: {
+      keepers: null,
       linked: [],
       localFields: [],
       name: "demo",
@@ -212,4 +213,18 @@ it("marks Only me values on the summary row and on the field's toggle, not twice
     "aria-checked",
     "true",
   );
+});
+
+it("turns on running every keeper before the PR in the shared file", async () => {
+  renderPage();
+  fireEvent.click(
+    await screen.findByRole("switch", { name: "Run all keepers before the pull request" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+  const params = write.mock.calls[0]![0];
+  expect(params).toMatchObject({ base: "fp1", scope: "shared" });
+  expect(params.text).toContain("custom: keep-me");
+  expect(params.text).toContain("keepers:\n  when: ready\n");
 });

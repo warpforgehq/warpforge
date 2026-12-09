@@ -26,40 +26,26 @@ Nothing runs until you add one. Open a task, choose the **Keepers** tab at the e
 
 The menu lists these under **On every commit**. The keepers under **Before the pull request** run only when you ask — see [Before the pull request](#before-the-pull-request).
 
-Adding one writes a two-line file into the project, such as `.warpforge/keepers/review.yaml`. Commit it and every teammate who uses Warpforge gets the same keeper. To change its model, its rounds or what it looks for, edit the file — see [Keeper files](/reference/keeper-files/).
+Adding one writes a two-line file into the project, such as `.warpforge/keepers/review.yaml`. Commit it and every teammate who uses Warpforge gets the same keeper. To change its model, its timing or what it looks for, [edit it](#make-a-keeper-your-own).
 
 A new keeper is on for every task in the project. The switch on each keeper turns it off, or back on, for **this task only**.
 
-Each keeper can run on its own harness and model, so a mechanical check such as Slop can use a cheap, fast model while Review keeps a strong one. The muted text next to the keeper's name shows what it runs on — **Task's agent** until you pick one. Click it to choose the harness, its model and, when the harness offers one, the reasoning effort; **Save** writes them into the keeper's file and leaves the rest of the file as it was. You can set the same `agent`, `model` and `effort` keys in the file by hand. The next run after a harness or model change starts a fresh check with the new one; the previous conversation is not carried over.
+Each keeper can run on its own harness and model, so a mechanical check such as Slop can use a cheap, fast model while Review keeps a strong one. The muted text next to the keeper's name shows what it runs on — **Task's agent** until you pick one. Click the keeper's name to open its editor and choose the harness, its model and, when the harness offers one, the reasoning effort; **Save** writes them into the keeper's file and leaves the rest of the file as it was. You can set the same `agent`, `model` and `effort` keys in the file by hand. The next run after a harness or model change starts a fresh check with the new one; the previous conversation is not carried over.
 
 ### Make a keeper your own
 
-Everything else is set in the keeper's file. Three common changes:
+Click a keeper's name, or pick **Edit** in its **⋯** menu, to edit it. The editor covers everything a keeper file can say: its name and description, **When** it runs, the harness, model and effort it runs on, the **Paths** it watches, the **Minimum severity** it sends to the agent, and its prompt. **Save** writes the keeper's file and keeps the rest of it — comments and keys the editor does not show — as it was. If someone changed the file since you opened it, the editor reloads it and asks you to save again.
 
-- **Add to what it looks for.** `instructions:` is appended to the built-in prompt, so the keeper keeps the preset's improvements when Warpforge updates:
+- **Add to what it looks for.** Type into **Additional instructions**. The text is added after the built-in prompt, so the keeper keeps the preset's improvements when Warpforge updates. The built-in prompt is shown above it, read-only.
+- **Replace the prompt.** **Edit prompt** copies the built-in prompt into an editable field. Your copy replaces the preset prompt and stops receiving its updates; **Reset to preset** goes back.
+- **Run it before the pull request, not on every commit.** Set **When** to **Before the pull request**. The keeper then waits for **Check before PR**, like the keepers in [Before the pull request](#before-the-pull-request). To move every keeper at once, see [Run all keepers before the pull request](#run-all-keepers-before-the-pull-request).
+- **Write your own.** **Add keeper → New keeper** opens the same form with an empty prompt. A name and a prompt are all it needs; the file is named after the name, such as `.warpforge/keepers/api-docs.yaml` for **API Docs**.
 
-  ```yaml title=".warpforge/keepers/review.yaml"
-  version: 1
-  preset: review
-  instructions: |
-    Flag any new SQL built by string concatenation.
-  ```
+The editor writes the same keys you can set in the file by hand, all listed in [Keeper files](/reference/keeper-files/#keys). A file that fails to load is shown in the Keepers tab with the reason.
 
-  `prompt:` replaces the built-in prompt entirely instead.
-- **Run it before the pull request, not on every commit.** Add `when: ready`. The keeper then waits for **Check before PR**, like the keepers in [Before the pull request](#before-the-pull-request).
-- **Write your own.** A file with no `preset` needs a `name` and a `prompt`:
+### Run all keepers before the pull request
 
-  ```yaml title=".warpforge/keepers/migrations.yaml"
-  version: 1
-  name: Migrations
-  description: Database migrations are reversible.
-  paths: ["db/migrations/**"]
-  prompt: |
-    Check that every migration in this change can be rolled back without
-    losing data. Report each one that cannot, with `file:line`.
-  ```
-
-Every key is listed in [Keeper files](/reference/keeper-files/#keys). A file that fails to load is shown in the Keepers tab with the reason.
+If a check on every commit is more than you want, open the project's [**Config**](/guides/project-config/) section and turn on **Run all keepers before the pull request** under **Keepers**. Every keeper that would check each commit then waits for **Check before PR** instead. A keeper whose own file sets **When** keeps it, so one cheap check can still run on every commit. Save it as **Shared** to change it for the whole team, or **Only me** to change it on your machine only.
 
 ## What happens on a commit
 
@@ -79,22 +65,25 @@ Only the task's own agent ever changes the code. A keeper never writes.
 
 ## Read the Keepers tab
 
-Each keeper shows its state, its last ten runs and its current findings. The runs sit under **Checks per commit**, oldest on the left: a tick for a clean commit, the number of findings for one that had some — so `5 1 ✓` reads as five findings, then one, then clean.
+Keepers are grouped by when they run: **On every commit**, **Before the pull request** and, for keepers that wait for post-PR events, **After the pull request**. A group with no keepers is not shown.
 
-| State | Meaning |
+Each keeper is one row: a status dot, its name with the harness and model it runs on, its description, its last ten runs, and the switch for this task. A keeper switched off for the task is dimmed. Click the name to open the keeper's editor; the **⋯** menu that appears on hover has **Edit** and **Open file**, which opens the keeper's YAML in the editor. Its findings, its draft and any decision it needs appear under the row.
+
+The dot shows the state of the task's current commit. Hover it for the exact status.
+
+| Dot | Meaning |
 | --- | --- |
-| **Off** | Switched off for this task |
-| **Running** | Checking the latest commit |
-| **Fixing** | Its findings were handed to the task's agent |
-| **Waiting** | Findings are ready but the task is busy, has uncommitted changes, or is out of quota. The reason is shown underneath |
-| **Green** | The latest commit is clean |
-| **Findings** | The latest commit has problems |
-| **Needs you** | The fixes stalled — see [When a keeper stops](#when-a-keeper-stops) |
-| **Draft ready** | A keeper that writes text, such as PR-ready, finished its draft |
+| Green | The current commit is clean, or a draft is ready |
+| Red | The current commit has open findings, they are waiting to be sent, or the fixes stalled — see [When a keeper stops](#when-a-keeper-stops) |
+| Pulsing | Checking, or the task's agent is fixing its findings |
+| Grey | The last result is from an older commit, or the check settled nothing |
+| Hollow | Nothing checked yet, paused, or switched off for this task |
 
-**The strip** is one cell per run, oldest on the left. Green is a clean run. Red is a run with findings, with the count inside. Grey is a run that settled nothing: it timed out, could not read the change, or a newer commit replaced it before it finished. Hover a cell for the run number, its commit and the result.
+The runs sit to the right of the name, oldest on the left: a tick for a clean commit, the number of findings for one that had some — so `5 1 ✓` reads as five findings, then one, then clean.
 
-**Precision** under each keeper is the share of its resolved findings that were fixed rather than dismissed, with how many findings that covers. A keeper whose findings you keep dismissing is costing you more than it saves — change its instructions or switch it off.
+**The strip** is one cell per run, oldest on the left. Green is a clean run. Red is a run with findings, with the count inside. Grey is a run that settled nothing: it timed out, could not read the change, or a newer commit replaced it before it finished. Hover a cell for the run number, its commit and the result, and the keeper's precision.
+
+**Precision**, shown when you hover a run, is the share of its resolved findings that were fixed rather than dismissed, with how many findings that covers. A keeper whose findings you keep dismissing is costing you more than it saves — change its instructions or switch it off.
 
 The Keepers button on the right rail pulses grey while a keeper is checking or fixing, and turns red when a keeper has findings or needs you. Green is never a live mark: a clean keeper goes quiet. The task's row in the sidebar shows the same mark, so you can see it without opening the task.
 
@@ -143,7 +132,7 @@ Some checks are worth running once, when the work is done, rather than on every 
 
 These keepers run in two places, always on the branch's latest commit:
 
-- **Check before PR** in the Keepers tab header, next to **Add keeper**. It appears once the task has one of these keepers switched on, and stays disabled while one of them is still checking. Pressing it again re-runs them, even on a commit they already checked.
+- **Check before PR** in the heading of the **Before the pull request** group in the Keepers tab. It appears once the task has one of these keepers switched on, and stays disabled while one of them is still checking. Pressing it again re-runs them, even on a commit they already checked.
 - **Create PR** in the Diff header. Opening the pull request form starts them once; going **Back** and returning does not start them again. The form lists each one with its state — checking, green, the number of findings, or draft ready.
 
 When a keeper's last check was of an older commit, its card says so — "Found on `abc1234`, an older commit" — and its state turns grey instead of red: the findings may already be fixed. Press **Check before PR** to check the current commit. Until then those findings are advice: they put no red dot on the task and no warning in the Diff header.

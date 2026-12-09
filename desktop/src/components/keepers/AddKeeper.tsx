@@ -19,24 +19,26 @@ const GROUPS = [
 ] as const;
 
 /**
- * **Add keeper**: the built-ins the project has no file for, grouped by when
- * they run.
+ * **Add keeper**: a new keeper with its own prompt, and the built-ins the
+ * project has no file for, grouped by when they run.
  * @param entries The project's keeper files.
  * @param presets The built-ins the daemon offers.
  * @param onAdd Writes the picked preset.
- * @returns The menu, or nothing when every preset is taken.
+ * @param onNew Opens the editor on a new keeper.
+ * @returns The menu.
  */
 export function AddKeeper({
   entries,
   presets: offered,
   onAdd,
+  onNew,
 }: {
   entries: readonly KeeperEntry[];
   presets: readonly KeeperPreset[];
   onAdd: (preset: KeeperPresetId) => void;
+  onNew: () => void;
 }) {
   const presets = missingPresets(entries, offered);
-  if (presets.length === 0) return null;
   const groups = GROUPS.map((group) => ({
     ...group,
     presets: presets.filter((preset) => preset.when === group.when),
@@ -50,9 +52,15 @@ export function AddKeeper({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64 text-left">
-        {groups.map((group, index) => (
+        <DropdownMenuItem className="items-start py-1.5" onSelect={onNew}>
+          <span className="flex flex-col gap-0.5">
+            <span className="text-[13px] font-medium">New keeper</span>
+            <span className="text-xs text-muted-foreground">Write your own prompt</span>
+          </span>
+        </DropdownMenuItem>
+        {groups.map((group) => (
           <Fragment key={group.when}>
-            {index > 0 && <DropdownMenuSeparator />}
+            <DropdownMenuSeparator />
             <DropdownMenuLabel className="font-medium text-muted-foreground">
               {group.label}
             </DropdownMenuLabel>

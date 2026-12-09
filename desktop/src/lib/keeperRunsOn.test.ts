@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AgentConfig } from "@/protocol";
 
-import { runsOnLabel, runsOnOptions, setKeeperRunsOn } from "./keeperRunsOn";
+import { runsOnLabel, runsOnModel, runsOnOptions } from "./keeperRunsOn";
 
 const opencode: AgentConfig = {
   acpCommand: "opencode acp",
@@ -25,66 +25,6 @@ const opencode: AgentConfig = {
   ],
 };
 
-describe("setKeeperRunsOn", () => {
-  it("adds the keys after the preset line of a two-line preset file", () => {
-    expect(
-      setKeeperRunsOn("version: 1\npreset: slop\n", {
-        agent: "opencode",
-        effort: "high",
-        model: "opencode-go/deepseek-v4.1-flash",
-      }),
-    ).toBe(
-      "version: 1\npreset: slop\nagent: opencode\nmodel: opencode-go/deepseek-v4.1-flash\neffort: high\n",
-    );
-  });
-
-  it("changes existing keys in place and keeps their trailing comments", () => {
-    const text = "version: 1\nagent: claude  # cheap\nname: Slop\nmodel: opus\n";
-    expect(setKeeperRunsOn(text, { agent: "opencode", model: "flash" })).toBe(
-      "version: 1\nagent: opencode  # cheap\nname: Slop\nmodel: flash\n",
-    );
-  });
-
-  it("removes the keys set back to unset", () => {
-    const text = "version: 1\npreset: slop\nagent: opencode\nmodel: x\neffort: high\n";
-    expect(setKeeperRunsOn(text, {})).toBe("version: 1\npreset: slop\n");
-    expect(setKeeperRunsOn(text, { agent: "opencode", model: "" })).toBe(
-      "version: 1\npreset: slop\nagent: opencode\n",
-    );
-  });
-
-  it("leaves instructions blocks, comments and other keys untouched", () => {
-    const text = [
-      "# team keeper",
-      "version: 1",
-      "name: Docs",
-      "instructions: |",
-      "  agent: not a key",
-      "  model: nor this",
-      "",
-      "  Check the docs.",
-      "max_rounds: 2",
-      "",
-    ].join("\n");
-    expect(setKeeperRunsOn(text, { agent: "claude", model: "opus[1m]" })).toBe(
-      [
-        "# team keeper",
-        "version: 1",
-        "agent: claude",
-        'model: "opus[1m]"',
-        "name: Docs",
-        "instructions: |",
-        "  agent: not a key",
-        "  model: nor this",
-        "",
-        "  Check the docs.",
-        "max_rounds: 2",
-        "",
-      ].join("\n"),
-    );
-  });
-});
-
 describe("runsOnLabel", () => {
   it("names the task's agent when the file names no harness", () => {
     expect(runsOnLabel({}, [opencode])).toBe("Task's agent");
@@ -103,5 +43,12 @@ describe("runsOnOptions", () => {
     expect(options.model?.id).toBe("model");
     expect(options.effort?.id).toBe("effort");
     expect(runsOnOptions([opencode], undefined)).toEqual({ effort: undefined, model: undefined });
+  });
+});
+
+describe("runsOnModel", () => {
+  it("drops the provider prefix from the model's name", () => {
+    expect(runsOnModel({ agent: "opencode", model: "opencode-go/x" }, [])).toBe("x");
+    expect(runsOnModel({ agent: "claude" }, [])).toBeUndefined();
   });
 });

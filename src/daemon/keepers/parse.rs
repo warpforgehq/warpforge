@@ -77,8 +77,30 @@ impl RawKeeper {
 /// @param yaml the file's text
 /// @returns the definition or why the file is invalid, and non-fatal warnings
 pub fn parse_keeper(id: &str, yaml: &str) -> (Result<wire::KeeperDefinition, String>, Vec<String>) {
+    parse_keeper_in(id, yaml, false)
+}
+
+/// [`parse_keeper`] under a project's `keepers: { when: ready }`: a keeper
+/// whose file does not set `when` and would run on every commit runs before
+/// the pull request instead.
+/// @param id the file stem
+/// @param yaml the file's text
+/// @param ready_default whether the project config sets `keepers.when: ready`
+/// @returns the definition or why the file is invalid, and non-fatal warnings
+pub fn parse_keeper_in(
+    id: &str,
+    yaml: &str,
+    ready_default: bool,
+) -> (Result<wire::KeeperDefinition, String>, Vec<String>) {
     let mut warnings = Vec::new();
-    let result = read_raw(yaml, &mut warnings).and_then(|raw| build(id, raw, &mut warnings));
+    let result = read_raw(yaml, &mut warnings).and_then(|raw| {
+        let file_sets_when = text(raw.when.clone()).is_some();
+        let mut definition = build(id, raw, &mut warnings)?;
+        if ready_default && !file_sets_when && definition.when == wire::KeeperWhen::Commit {
+            definition.when = wire::KeeperWhen::Ready;
+        }
+        Ok(definition)
+    });
     (result, warnings)
 }
 

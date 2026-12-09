@@ -45,6 +45,8 @@ export interface EffectiveProjectConfig {
   ports: { range: string } | null;
   portforwards: ProjectConfigForward[];
   linked: string[];
+  /** `keepers.when`: `ready` runs every commit keeper before the pull request. */
+  keepers: { when: "ready" | null } | null;
   /** Key paths supplied by local YAML. Forwards use name or namespace:pod as the key. */
   localFields: string[][];
 }

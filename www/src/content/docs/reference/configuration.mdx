@@ -1,6 +1,6 @@
 ---
 title: Workspace configuration
-description: Full schema for .warpforge/workspace.yaml — services, ports, port-forwards, and worktree setup.
+description: Full schema for .warpforge/workspace.yaml — services, ports, port-forwards, worktree setup and keeper defaults.
 sidebar:
   order: 1
   label: Configuration
@@ -142,6 +142,19 @@ worktree:
 
 - It has 10 minutes. Its output is written to a log you can read from the project's [Worktrees section](/guides/projects-and-runtime/#the-worktrees-section).
 - If copying or setup fails, the task does not start its agent. It appears as blocked in the sidebar with the reason, including the last lines of the command's output, and the worktree is kept. Send a message to work in the worktree anyway, or delete the task. A [workflow](/concepts/orchestration/#workflow-pipelines) that hits the failure ends with the error.
+
+## `keepers`
+
+Optional. Project-wide defaults for [keepers](/guides/keepers/).
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `when` | string | no | `ready` runs every keeper that would check each commit before the pull request instead. The only accepted value. A keeper whose own file sets `when` keeps it — see [Keeper files](/reference/keeper-files/#project-default-keeperswhen). |
+
+```yaml
+keepers:
+  when: ready
+```
 
 ## Personal overrides: `workspace.local.yaml`
 

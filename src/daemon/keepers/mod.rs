@@ -4,6 +4,7 @@
 
 mod commit_call;
 mod debounce;
+mod file;
 mod fix;
 mod git;
 mod outcome;
@@ -19,12 +20,13 @@ mod tests;
 
 pub use commit_call::is_commit_command;
 pub use debounce::HeadWatch;
+pub use file::{read_keeper_file, save_keeper_file};
 pub use fix::{fix_prompt, owner_fix_prompt, stop_rule, FixItem};
 #[cfg(test)]
 pub use git::Scripted;
 pub use git::{Change, ChangeQuery, GitSource};
 pub use outcome::{map_result, meets, Mapped};
-pub use parse::parse_keeper;
+pub use parse::{parse_keeper, parse_keeper_in};
 pub use paths::touches;
 pub use presets::list_presets;
 pub use prompt::{commits_since, dismissed_list, reask_prompt, render_prompt, PromptVars};

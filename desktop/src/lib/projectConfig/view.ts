@@ -142,7 +142,9 @@ export function toEffective(
 ): EffectiveProjectConfig {
   const worktree = isMap(merged.worktree) ? merged.worktree : null;
   const ports = asMap(merged.ports);
+  const keepers = isMap(merged.keepers) ? merged.keepers : null;
   return {
+    keepers: keepers && { when: keepers.when === "ready" ? "ready" : null },
     linked: asList(merged.linked).map(String),
     localFields,
     name: asText(merged.name) ?? name,

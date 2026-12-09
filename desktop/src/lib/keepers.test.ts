@@ -236,7 +236,7 @@ describe("eligibility and presets", () => {
       "intent",
       "verify",
       "pr-ready",
-    ].map((id) => ({ id, name: id, when: "commit" as const }));
+    ].map((id) => ({ id, name: id, prompt: "", when: "commit" as const }));
     const entries = [{ id: "review" }, { definition: { preset: "slop" } as never, id: "my-slop" }];
     expect(missingPresets(entries, presets).map((p) => p.id)).toEqual([
       "conventions",

@@ -27,8 +27,9 @@ const { client, store } = vi.hoisted(() => {
       dismissKeeperFinding: vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve()),
       getState: () => state,
       listKeepers: vi.fn<() => Promise<unknown>>(),
+      readKeeper: vi.fn<(project: string, id: string) => Promise<unknown>>(),
       refreshTaskKeepers: vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve()),
-      saveKeeperRunsOn: vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve()),
+      saveKeeper: vi.fn<(...args: unknown[]) => Promise<string>>(() => Promise.resolve("fp2")),
       sendKeeperFindings: vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve()),
       setKeeperSwitch: vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve()),
       subscribe: () => () => {},
@@ -59,14 +60,14 @@ const entry = (id: string, fields: Partial<KeeperEntry["definition"]> = {}): Kee
 });
 
 const presets: KeeperPreset[] = [
-  { id: "review", name: "Review", when: "commit" },
-  { id: "slop", name: "Slop", when: "commit" },
-  { id: "conventions", name: "Conventions", when: "commit" },
-  { id: "security", name: "Security", when: "ready" },
-  { id: "thermonuclear", name: "Thermonuclear", when: "ready" },
-  { id: "intent", name: "Intent", when: "ready" },
-  { id: "verify", name: "Verify", when: "ready" },
-  { id: "pr-ready", name: "PR-ready", when: "ready" },
+  { id: "review", name: "Review", when: "commit", prompt: "Check." },
+  { id: "slop", name: "Slop", when: "commit", prompt: "Check." },
+  { id: "conventions", name: "Conventions", when: "commit", prompt: "Check." },
+  { id: "security", name: "Security", when: "ready", prompt: "Check." },
+  { id: "thermonuclear", name: "Thermonuclear", when: "ready", prompt: "Check." },
+  { id: "intent", name: "Intent", when: "ready", prompt: "Check." },
+  { id: "verify", name: "Verify", when: "ready", prompt: "Check." },
+  { id: "pr-ready", name: "PR-ready", when: "ready", prompt: "Check." },
 ];
 
 function show(entries: KeeperEntry[], state?: Partial<KeeperTaskState>, of: TaskInfo = task) {
@@ -196,7 +197,15 @@ describe("KeepersSurface", () => {
       runs: [run({ count: 1, id: "r1", outcome: "findings" })],
     });
     const review = await card("Review");
-    expect(within(review).getByText("Precision 75% of 4 resolved")).toBeInTheDocument();
+    expect(within(review).getByRole("img", { name: "Findings · 1" })).toHaveAttribute(
+      "data-dot",
+      "red",
+    );
+    expect(within(review).queryByText(/Precision/)).toBeNull();
+    expect(within(review).getByRole("listitem", { name: /Run 1/ })).toHaveAttribute(
+      "title",
+      expect.stringContaining("Precision 75% of 4 resolved"),
+    );
     expect(within(review).getByText("high")).toBeInTheDocument();
     await user.click(within(review).getByRole("button", { name: "src/a.rs:12" }));
     expect(onOpenFile).toHaveBeenCalledWith("src/a.rs", { line: 12 });
@@ -219,7 +228,10 @@ describe("KeepersSurface", () => {
     expect(within(intent).getByText(/an older commit/)).toHaveTextContent(
       "Found on abcdef0, an older commit · Check before PR checks the current one",
     );
-    expect(within(intent).getByText("Findings · 2")).toHaveClass("text-muted-foreground");
+    expect(within(intent).getByRole("img", { name: /older commit, abcdef0/ })).toHaveAttribute(
+      "data-dot",
+      "stale",
+    );
     cleanup();
 
     show([entry("intent", { when: "ready" })], {
@@ -229,7 +241,10 @@ describe("KeepersSurface", () => {
     });
     const current = await card("Intent");
     expect(within(current).queryByText(/an older commit/)).toBeNull();
-    expect(within(current).getByText("Findings · 2")).toHaveClass("text-destructive");
+    expect(within(current).getByRole("img", { name: "Findings · 2" })).toHaveAttribute(
+      "data-dot",
+      "red",
+    );
   });
 
   it("sends open findings to the agent and toasts the daemon's refusal", async () => {
@@ -240,7 +255,15 @@ describe("KeepersSurface", () => {
       findings: [finding({ id: "f1", runId: "r1" })],
       runs: [run({ count: 1, id: "r1", outcome: "findings" })],
     });
-    await user.click(within(await card("Review")).getByRole("button", { name: "Send to agent" }));
+    const review = await card("Review");
+    const send = within(review).getByRole("button", { name: "Send to agent" });
+    const row = within(review).getByRole("switch").closest("div.group");
+    expect(row).toContainElement(send);
+    expect(send.nextElementSibling).toHaveAttribute("aria-label", "Last runs");
+    expect(within(review).getByRole("list", { name: "Review findings" }).parentElement).toHaveClass(
+      "pl-4",
+    );
+    await user.click(send);
     expect(client.sendKeeperFindings).toHaveBeenCalledWith("t1", "review");
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith("Could not send the findings", {
@@ -362,7 +385,11 @@ describe("KeepersSurface", () => {
     const ready = entry("pr-ready", { name: "PR-ready", result: "draft", when: "ready" });
     show([ready]);
     const before = await card("PR-ready");
-    expect(within(before).getByText(/runs when you check before the pull request/)).toBeVisible();
+    expect(within(before).queryByText(/No runs yet/)).toBeNull();
+    expect(within(before).getByRole("img", { name: "No runs yet" })).toHaveAttribute(
+      "data-dot",
+      "none",
+    );
     cleanup();
 
     show([ready], {
@@ -370,8 +397,7 @@ describe("KeepersSurface", () => {
     });
     const after = await card("PR-ready");
     expect(after).toHaveAttribute("data-status", "draft");
-    expect(within(after).getByText("Draft ready")).toBeInTheDocument();
-    expect(within(after).getByText("Checks before PR")).toBeInTheDocument();
+    expect(within(after).getByRole("img", { name: "Draft ready" })).toBeInTheDocument();
     expect(within(after).getByRole("region", { name: "PR-ready draft" })).toHaveTextContent(
       "Adds X.",
     );
@@ -396,45 +422,79 @@ describe("KeepersSurface", () => {
     expect(screen.queryByRole("button", { name: "Check before PR" })).toBeNull();
   });
 
-  it("shows the task's agent when a keeper names no harness", async () => {
-    show([entry("review")]);
-    const review = await card("Review");
-    expect(within(review).getByRole("button", { name: "Runs on Task's agent" })).toBeVisible();
-  });
-
-  it("sets a keeper's harness, model and effort from its card", async () => {
+  it("shows what a keeper runs on as text that opens the editor", async () => {
     store.snapshot.agents = agents;
+    client.readKeeper.mockResolvedValue({ fingerprint: "fp1", id: "slop", path: "", text: "" });
     const { user } = show([
+      entry("review"),
       entry("slop", { agent: "opencode", model: "opencode-go/deepseek-v4.1-flash" }),
     ]);
+    expect(within(await card("Review")).getByText("Task's agent")).toBeVisible();
     const slop = await card("Slop");
-    await user.click(within(slop).getByRole("button", { name: "Runs on opencode · Flash" }));
-    expect(screen.queryByRole("combobox", { name: "Effort" })).toBeNull();
-    await user.selectOptions(screen.getByRole("combobox", { name: "Harness" }), "claude");
-    expect(screen.getByRole("combobox", { name: "Model" })).toHaveValue("");
-    await user.selectOptions(screen.getByRole("combobox", { name: "Model" }), "opus");
-    await user.selectOptions(screen.getByRole("combobox", { name: "Effort" }), "high");
-    const listed = client.listKeepers.mock.calls.length;
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(client.saveKeeperRunsOn).toHaveBeenCalledWith("demo", "slop", {
-      agent: "claude",
-      effort: "high",
-      model: "opus",
-    });
-    await waitFor(() => expect(client.listKeepers.mock.calls.length).toBeGreaterThan(listed));
-    expect(screen.queryByRole("combobox", { name: "Harness" })).toBeNull();
+    expect(within(slop).queryByRole("combobox")).toBeNull();
+    await user.click(within(slop).getByTitle("opencode · Flash"));
+    expect(await screen.findByRole("dialog", { name: "Edit Slop" })).toBeVisible();
   });
 
-  it("unsets everything when the harness goes back to the task's agent", async () => {
-    store.snapshot.agents = agents;
-    const { user } = show([entry("review", { agent: "claude", effort: "high", model: "opus" })]);
+  it("opens the editor from a keeper's settings icon and from New keeper", async () => {
+    client.readKeeper.mockResolvedValue({ fingerprint: "fp1", id: "review", path: "", text: "" });
+    const { user } = show([entry("review", { preset: "review" })]);
     await user.click(
-      within(await card("Review")).getByRole("button", { name: "Runs on claude · Opus" }),
+      within(await card("Review")).getByRole("button", { name: "Edit Review keeper" }),
     );
-    expect(screen.getByRole("combobox", { name: "Effort" })).toHaveValue("high");
-    await user.selectOptions(screen.getByRole("combobox", { name: "Harness" }), "");
-    expect(screen.queryByRole("combobox", { name: "Model" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(client.saveKeeperRunsOn).toHaveBeenCalledWith("demo", "review", { agent: undefined });
+    expect(await screen.findByRole("dialog", { name: "Edit Review" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Add keeper" }));
+    await user.click(await screen.findByRole("menuitem", { name: /New keeper/ }));
+    expect(await screen.findByRole("dialog", { name: "New keeper" })).toBeVisible();
+  });
+
+  it("groups keepers by when they run and drops the repeated per-card text", async () => {
+    show([entry("review"), entry("intent", { when: "ready" }), entry("slop", { when: "ci" })], {
+      switches: { held: "the checkout is on main", overrides: {} },
+    });
+    await card("Review");
+    const commit = screen.getByRole("region", { name: "On every commit" });
+    const ready = screen.getByRole("region", { name: "Before the pull request" });
+    const after = screen.getByRole("region", { name: "After the pull request" });
+    expect(within(commit).getByRole("article", { name: "Review keeper" })).toBeVisible();
+    expect(within(ready).getByRole("article", { name: "Intent keeper" })).toBeVisible();
+    expect(within(after).getByRole("article", { name: "Slop keeper" })).toBeVisible();
+    expect(commit).toHaveTextContent("checks every commit");
+    expect(ready).toHaveTextContent("run on demand, before you open the pull request");
+    expect(within(ready).getByRole("button", { name: "Check before PR" })).toBeVisible();
+    expect(screen.queryByText(/No runs yet/)).toBeNull();
+    expect(screen.queryByText("Not checked")).toBeNull();
+    expect(screen.queryByText(/Precision/)).toBeNull();
+  });
+
+  it("skips an empty section and dims a keeper switched off for the task", async () => {
+    show([entry("review")], { switches: { overrides: { review: false } } });
+    const review = await card("Review");
+    expect(screen.queryByRole("region", { name: "Before the pull request" })).toBeNull();
+    expect(within(review).getByRole("img", { name: "Off" }).parentElement).toHaveClass(
+      "opacity-50",
+    );
+  });
+
+  it("opens the editor from the name and from the actions menu, and opens the file", async () => {
+    client.readKeeper.mockResolvedValue({
+      fingerprint: "fp1",
+      id: "review",
+      path: ".warpforge/keepers/review.yml",
+      text: "",
+    });
+    const { onOpenFile, user } = show([entry("review")]);
+    const review = await card("Review");
+    expect(within(review).queryByRole("button", { name: /^Runs on/ })).toBeNull();
+    await user.click(within(review).getByText("Review"));
+    expect(await screen.findByRole("dialog", { name: "Edit Review" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    await user.click(within(review).getByRole("button", { name: "Review keeper actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Open file" }));
+    await waitFor(() => expect(onOpenFile).toHaveBeenCalledWith(".warpforge/keepers/review.yml"));
+    await user.click(within(review).getByRole("button", { name: "Review keeper actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    expect(await screen.findByRole("dialog", { name: "Edit Review" })).toBeVisible();
   });
 });
