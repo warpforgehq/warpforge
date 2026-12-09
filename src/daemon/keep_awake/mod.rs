@@ -1,7 +1,7 @@
 //! Keeps the Mac out of idle sleep while agents work (ADR 0038, decision 7).
 //!
-//! The actor calls [`KeepAwake::sync`] on every loop turn with whether the
-//! machine needs to stay awake right now; this type owns the single
+//! The actor calls [`KeepAwake::sync`] on every config poll tick with whether
+//! the machine needs to stay awake right now; this type owns the single
 //! `caffeinate` process and the release debounce.
 
 use std::time::{Duration, Instant};
@@ -27,7 +27,7 @@ pub(crate) type Spawner = Box<dyn FnMut() -> Option<Hold> + Send + Sync>;
 pub(crate) struct KeepAwake {
     enabled: bool,
     /// Set from the first wanted sync until release, even when the spawn
-    /// failed, so a failing spawner is not retried on every loop turn.
+    /// failed, so a failing spawner is not retried on every sync.
     held: bool,
     hold: Option<Hold>,
     release_at: Option<Instant>,

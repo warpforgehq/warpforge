@@ -19,6 +19,7 @@ pub mod claude_auth;
 pub mod credential_capture;
 pub mod diff;
 pub(crate) mod explorer;
+pub mod global_config;
 pub mod handoff;
 pub mod history_config;
 pub mod html_render;

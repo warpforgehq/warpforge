@@ -191,9 +191,11 @@ impl Daemon {
                 Ok(()) = runtime_path.changed() => {
                     self.emit(Event::PathChanged(runtime_path.borrow_and_update().degraded.clone()));
                 }
-                _ = config_poll.tick() => self.handle_config_changes().await,
+                _ = config_poll.tick() => {
+                    self.handle_config_changes().await;
+                    self.sync_keep_awake();
+                }
             }
-            self.sync_keep_awake();
         };
 
         // Teardown — stop everything we started.
