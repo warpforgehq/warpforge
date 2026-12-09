@@ -104,6 +104,22 @@ pub struct KeeperPreset {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     pub when: KeeperWhen,
+    /// The preset's own `prompt`, without the preamble; what **Override
+    /// prompt** copies into a file.
+    pub prompt: String,
+}
+
+/// `keepers.save`: the whole new text of one keeper file. The daemon picks
+/// the file from `keeper_id`; `base: null` creates it and is refused when it
+/// exists.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct KeeperSave {
+    pub project: String,
+    pub keeper_id: String,
+    pub text: String,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub base: Option<String>,
 }
 
 /// One keeper file as listed for a project; an invalid file carries `error`.

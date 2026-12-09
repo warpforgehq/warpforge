@@ -193,6 +193,7 @@ impl Daemon {
                     "ports": config.ports,
                     "portforwards": config.portforwards,
                     "linked": config.linked,
+                    "keepers": config.keepers,
                     "localFields": config.local.fields
                 }
             }))
@@ -285,7 +286,7 @@ fn save(root: &Path, request: &wire::ProjectConfigWrite) -> Result<String, wire:
     Ok(fingerprint(&file.path, &request.text))
 }
 
-fn fingerprint(path: &Path, text: &str) -> String {
+pub(crate) fn fingerprint(path: &Path, text: &str) -> String {
     let mut hash = Sha256::new();
     hash.update(path.as_os_str().as_encoded_bytes());
     hash.update([0]);

@@ -61,6 +61,8 @@ pub(super) async fn dispatch(
         PeersList { .. } | PeersFeed { .. } | PeersControls {} | PeersAlerts {} | PeersSetMuted { .. } | PeersSetPaused { .. } | PeersSetStatusNote { .. } | SessionMessage { .. } | PeersUserPost { .. } | PeersUserMessage { .. } | PeersUserStarted { .. } | ChannelsList { .. } | ChannelsCreate { .. } | ChannelsRename { .. } | ChannelsDelete { .. } | ChannelsAddMember { .. } | ChannelsRemoveMember { .. } => peers::peers(handle, method).await,
         SmithsList {} | SmithsDefaults { .. } | SmithsGet { .. } | SmithsCreate(..) | SmithsUpdate { .. } | SmithsSetPaused { .. } | SmithsDelete { .. } | SmithsAcceptIdentity { .. } | SmithsRevertIdentity { .. } | SmithsStartWork { .. } | SmithsStartWorkFrom { .. } => smiths::smiths(handle, method).await,
         KeepersList { .. }
+        | KeepersRead { .. }
+        | KeepersSave(..)
         | KeepersState { .. }
         | KeepersDismiss { .. }
         | KeepersAcceptReply { .. }

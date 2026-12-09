@@ -27,6 +27,25 @@ That is a complete keeper: the built-in Review with its prompt and defaults. Com
 
 </Steps>
 
+The keeper editor in the **Keepers** tab writes these files for you and changes only the keys you edit, so comments and other keys survive a save.
+
+## Project default: `keepers.when`
+
+The project config can move every keeper that would run on each commit to before the pull request:
+
+```yaml title=".warpforge/workspace.yaml"
+keepers:
+  when: ready
+```
+
+`ready` is the only accepted value; anything else is a config error. It can also go in your [`workspace.local.yaml`](/reference/configuration/#personal-overrides-workspacelocalyaml) to apply on your machine only. A keeper's `when` is decided in this order:
+
+1. `when` written in the keeper's own file.
+2. The project's `keepers.when`.
+3. The preset's `when` (`commit` when there is no preset).
+
+The project setting only turns `commit` into `ready`. A keeper whose file sets `when: commit` stays on every commit, and `ci` and `comments` keepers are not affected.
+
 ## A file of your own
 
 Start from a preset and change what you need. Any key you set overrides the preset's value; the rest are inherited.

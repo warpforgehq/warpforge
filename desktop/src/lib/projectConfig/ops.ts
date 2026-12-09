@@ -63,7 +63,13 @@ export function sameValue(a: unknown, b: unknown): boolean {
   return keys.every((key) => key in right && sameValue(left[key], right[key]));
 }
 
-function setValue(doc: Document, path: ConfigPath, value: unknown) {
+/**
+ * Set the node at `path`, turning an empty parent into a collection first.
+ * @param doc the document
+ * @param path key path
+ * @param value the new value
+ */
+export function setValue(doc: Document, path: ConfigPath, value: unknown) {
   for (let depth = 1; depth < path.length; depth++) {
     const prefix = path.slice(0, depth);
     if (!doc.hasIn(prefix)) break;
@@ -77,7 +83,12 @@ function setValue(doc: Document, path: ConfigPath, value: unknown) {
   doc.setIn(path, value);
 }
 
-function deleteValue(doc: Document, path: ConfigPath) {
+/**
+ * Delete the node at `path` and any parent left empty by it.
+ * @param doc the document
+ * @param path key path
+ */
+export function deleteValue(doc: Document, path: ConfigPath) {
   if (!doc.hasIn(path)) return;
   doc.deleteIn(path);
   for (let depth = path.length - 1; depth > 0; depth--) {

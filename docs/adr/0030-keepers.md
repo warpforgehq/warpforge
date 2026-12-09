@@ -225,6 +225,35 @@ tasks; keepers attach to every task.
 runs. *Rejected:* built-ins on by default — unasked token spend on every commit
 of every task, the opposite of what ADR 0019 protects.
 
+**A project can move its commit keepers to "before the PR" in one place**
+(added 2026-12-02, backlog #185). `keepers: { when: ready }` in the project
+config, shared or the local overlay (ADR 0035), turns every keeper whose
+effective `when` would be `commit` into a `ready` keeper. `ready` is the only
+accepted value. Precedence: a `when` written in the keeper file → the project
+setting → the preset's `when`. A team that wants one cheap keeper to stay on
+every commit writes `when: commit` into that file. `ci` and `comments` keepers
+are untouched. The overlay makes this a per-person choice: someone who does
+not want a check on every commit sets it for themselves only.
+*Rejected:* a project default that accepts `commit` as well — it would pull
+Security and PR-ready, which are `ready` by design, onto every commit.
+*Rejected:* rewriting `when:` into every keeper file — a keeper added later
+falls back to its preset's `commit`, and the files diverge from what the team
+committed.
+
+**The UI edits keeper files through one daemon writer** (#185). Everything
+the format allows is editable in the UI: name, description, `when`, agent,
+model, effort, `paths`, `min_severity`, `instructions`, a `prompt` override,
+and a new keeper with no preset. Saves follow ADR 0035: the desktop edits a
+YAML Document and sends the whole text with the base fingerprint;
+`keepers.save` resolves the file from the keeper id, refuses on a fingerprint
+mismatch, refuses text that `parse_keeper` rejects, and writes atomically.
+`file.save` is not used for keeper files. For a preset keeper the editor shows
+the preset's prompt read-only and edits `instructions` below it; "Override
+prompt" copies the preset's text into `prompt` as a separate, explicit step,
+because an overridden keeper no longer receives preset updates.
+*Rejected:* editing the preset prompt in place by default — most users want
+to add a rule, and silently forking the prompt freezes it at today's version.
+
 **Per-task switches live on the task, in the daemon.** `Task.keepers:
 Option<TaskKeepers>` (`serde(default)`) holds overrides `{ keeper_id: on|off }`
 on top of each file's `default`. The New Task dialog and the keepers section

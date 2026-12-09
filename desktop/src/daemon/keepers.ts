@@ -1,6 +1,5 @@
-import { type KeeperRunsOn, setKeeperRunsOn } from "../lib/keeperRunsOn";
 import { type KeeperPresetId, normalizeKeeperState, presetFile } from "../lib/keepers";
-import type { FileDoc, KeeperDecision, KeeperList, KeeperTaskState } from "../protocol";
+import type { KeeperDecision, KeeperFile, KeeperList, KeeperTaskState } from "../protocol";
 import type { CoreClient } from "./client";
 import type { Constructor } from "./types";
 
@@ -102,31 +101,43 @@ export function KeeperMethods<TBase extends Constructor<CoreClient>>(Base: TBase
       };
     }
 
-    /** Write a built-in keeper's two-line file into the project's checkout. */
-    async addKeeper(project: string, preset: KeeperPresetId) {
-      await this.request("file.save", { ...presetFile(preset), project, task_id: "" });
+    /**
+     * One keeper file's raw text and fingerprint.
+     * @param project The project whose checkout holds the file.
+     * @param keeperId The keeper's file stem.
+     * @returns The file; an empty text and a null fingerprint when none has that id.
+     */
+    async readKeeper(project: string, keeperId: string): Promise<KeeperFile> {
+      return (await this.request("keepers.read", { keeper_id: keeperId, project })) as KeeperFile;
     }
 
     /**
-     * Rewrite a keeper file's `agent`, `model` and `effort`, keeping its other lines.
+     * Write a keeper file through the daemon, which refuses a stale `base` and a
+     * text that is not a valid keeper.
      * @param project The project whose checkout holds the file.
-     * @param keeperId The keeper's file stem.
-     * @param runsOn The values to write; an unset one removes its key.
+     * @param keeperId The keeper's file stem; the daemon picks the path.
+     * @param text The whole new file.
+     * @param base The fingerprint the edit started from; null creates the file.
+     * @returns The fingerprint of the written file.
      */
-    async saveKeeperRunsOn(project: string, keeperId: string, runsOn: KeeperRunsOn) {
-      const read = async (path: string) => {
-        const doc = (await this.request("file.contents", {
-          path,
-          project,
-          task_id: "",
-        })) as FileDoc;
-        return { path, text: doc.newText };
-      };
-      const yaml = await read(`.warpforge/keepers/${keeperId}.yaml`);
-      const file = yaml.text ? yaml : await read(`.warpforge/keepers/${keeperId}.yml`);
-      if (!file.text) throw new Error(`.warpforge/keepers/${keeperId}.yaml is empty or missing`);
-      const content = setKeeperRunsOn(file.text, runsOn);
-      await this.request("file.save", { content, path: file.path, project, task_id: "" });
+    async saveKeeper(
+      project: string,
+      keeperId: string,
+      text: string,
+      base: string | null,
+    ): Promise<string> {
+      const reply = (await this.request("keepers.save", {
+        base,
+        keeper_id: keeperId,
+        project,
+        text,
+      })) as { fingerprint: string };
+      return reply.fingerprint;
+    }
+
+    /** Write a built-in keeper's two-line file into the project's checkout. */
+    async addKeeper(project: string, preset: KeeperPresetId) {
+      await this.saveKeeper(project, preset, presetFile(preset).content, null);
     }
   };
 }

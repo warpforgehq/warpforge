@@ -67,6 +67,21 @@ pub struct PortForwardConfig {
     pub name: Option<String>,
 }
 
+/// Project-wide keeper defaults (ADR 0030), e.g. `keepers: { when: ready }`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct KeepersConfig {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<KeepersWhen>,
+}
+
+/// `ready` is the only value: it moves keepers that would run on every
+/// commit to before the pull request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KeepersWhen {
+    Ready,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct WorkspaceConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -81,6 +96,8 @@ pub struct WorkspaceConfig {
     pub ports: Option<PortsConfig>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktree: Option<crate::worktree_config::WorktreeConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keepers: Option<KeepersConfig>,
     /// What the local override file changed; empty when there is none.
     #[serde(skip)]
     pub local: crate::config_local::LocalOverrides,
@@ -213,6 +230,7 @@ fn auto_detect(project_path: &Path) -> Option<WorkspaceConfig> {
         portforwards: vec![],
         ports: None,
         worktree: None,
+        keepers: None,
         linked: Vec::new(),
         local: Default::default(),
         local_error: None,

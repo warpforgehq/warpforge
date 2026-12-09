@@ -5,7 +5,12 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { EffectiveProjectConfig } from "@/protocol";
 import { useUi } from "@/store/ui";
-import { settingsControl, SettingsNote, SettingsSection } from "@/views/settings/primitives";
+import {
+  settingsControl,
+  SettingsNote,
+  SettingsSection,
+  Toggle,
+} from "@/views/settings/primitives";
 
 import { clearEdits, FieldRow, setEdits, TextField, useFieldScope } from "./fields";
 import type { ConfigEdit } from "./useProjectConfig";
@@ -88,6 +93,37 @@ export function WorktreeSection(props: Props) {
         value={view.worktree?.setup ?? null}
         mono
       />
+    </SettingsSection>
+  );
+}
+
+/** `keepers.when: ready`: every keeper that would check each commit runs before the PR. */
+export function KeepersSection(props: Props) {
+  const { view, edit, readOnly } = props;
+  const path = ["keepers", "when"];
+  const on = view.keepers?.when === "ready";
+  const scope = useFieldScope(view, path, "shared", on ? "ready" : undefined, edit);
+  const write = (next: boolean) =>
+    edit(next ? setEdits(view, path, "ready", scope.target) : clearEdits(path));
+  return (
+    <SettingsSection id="config-keepers" title="Keepers" padded>
+      <FieldRow
+        label="Before the PR"
+        hint="Run all keepers before the pull request"
+        scope={scope}
+        readOnly={readOnly}
+      >
+        <Toggle
+          id="config-keepers-ready"
+          label="Run all keepers before the pull request"
+          checked={on}
+          disabled={readOnly}
+          onChange={write}
+        />
+        <span className="text-[0.75rem] text-muted-foreground">
+          A keeper whose file sets its own timing keeps it.
+        </span>
+      </FieldRow>
     </SettingsSection>
   );
 }

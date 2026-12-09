@@ -36,6 +36,17 @@ export interface KeeperPreset {
   name: string;
   description?: string;
   when: KeeperWhen;
+  /** The preset's own prompt, without the preamble. */
+  prompt: string;
+}
+
+/** The `keepers.read` reply; `fingerprint` is null when no file has the id. */
+export interface KeeperFile {
+  id: string;
+  /** Relative to the project root. */
+  path: string;
+  text: string;
+  fingerprint: string | null;
 }
 
 /** One keeper file from `keepers.list`; an invalid file carries `error`. */
