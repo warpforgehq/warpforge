@@ -135,11 +135,14 @@ task branch, so checking out one existing branch run after run cannot work.
 1. **`daemon/worktree/` — the manager is a cache, not the source of truth.** The
    persisted `task.worktree` and `git worktree list` are. Anything that removes a
    checkout must leave both consistent (clear the field or delete the row, and
-   let git drop the entry).
+   let git drop the entry). Its `<task_id>.setup.log` beside the worktree goes
+   with it, best-effort; a failed log delete never fails the removal.
 2. **A task with `worktree: None` always means the project checkout.** Do not
    add a third state (a path that may not exist); repair it at boot instead.
 3. **Boot never deletes files, and never clears a record on a git failure.** A
    `git worktree list` that did not succeed is not evidence a checkout is gone.
+   The one exception is the setup log of a worktree git no longer lists and
+   that is gone from disk — daemon output, never project files.
 4. **No git worktree work on the actor loop** (ADR 0002). Create, merge and
    remove are handed to a spawned task; the handler only edits its maps.
 5. **A checkout failure is never silent.** It blocks the task or fails the

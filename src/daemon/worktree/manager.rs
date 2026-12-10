@@ -65,6 +65,7 @@ impl WorktreeManager {
         if !status.success() {
             anyhow::bail!("git worktree remove failed (exit {status})");
         }
+        super::setup::remove_setup_log(&self.base_repo, &wt.path);
 
         if !super::owns_branch(&wt.branch) {
             return Ok(());

@@ -229,6 +229,7 @@ pub async fn remove_detached(base_repo: &Path, path: &Path, branch: &str) -> Res
     if !status.success() {
         anyhow::bail!("git worktree remove failed (exit {status})");
     }
+    super::setup::remove_setup_log(base_repo, path);
     if !super::owns_branch(branch) {
         return Ok(());
     }

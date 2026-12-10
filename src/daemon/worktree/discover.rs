@@ -9,7 +9,8 @@ impl WorktreeManager {
     /// Rebuild tracked worktrees from persisted tasks at boot (ADR 0015).
     /// `tasks` carries each recorded task's `(id, path, persisted base branch)`.
     /// `None` porcelain (git failed) adopts and clears nothing; only an
-    /// unlisted path that is also gone from disk is reported for clearing.
+    /// unlisted path that is also gone from disk is reported for clearing, and
+    /// its setup log is deleted.
     pub fn restore(
         &mut self,
         tasks: &[(String, String, Option<String>)],
@@ -48,7 +49,10 @@ impl WorktreeManager {
                     );
                 }
                 None if path.exists() => {}
-                None => missing.push(task_id.clone()),
+                None => {
+                    let _ = std::fs::remove_file(super::setup_log_path(&self.base_repo, task_id));
+                    missing.push(task_id.clone());
+                }
             }
         }
         missing

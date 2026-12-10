@@ -174,3 +174,72 @@ fn reclaim_removes_only_artifact_directories() {
     assert!(repo.path().join("pkg/dist/tracked.js").exists());
     assert!(repo.path().join("sub/node_modules/c.js").exists());
 }
+
+fn repo_with_commit() -> tempfile::TempDir {
+    let repo = tempfile::tempdir().unwrap();
+    git(repo.path(), &["init", "-q", "-b", "main"]);
+    write(repo.path(), "README.md", "init");
+    git(repo.path(), &["add", "."]);
+    git(repo.path(), &["commit", "-qm", "init"]);
+    repo
+}
+
+#[tokio::test]
+async fn removing_a_worktree_deletes_its_setup_log() {
+    let repo = repo_with_commit();
+    let wt = super::create_detached(repo.path(), "t_1", None)
+        .await
+        .unwrap();
+    let log = setup_log_path(repo.path(), "t_1");
+    let other = setup_log_path(repo.path(), "t_2");
+    write(repo.path(), ".warpforge/worktrees/t_1.setup.log", "out");
+    write(repo.path(), ".warpforge/worktrees/t_2.setup.log", "out");
+
+    super::remove_detached(repo.path(), &wt.path, &wt.branch)
+        .await
+        .unwrap();
+    assert!(!log.exists());
+    assert!(other.exists(), "another task's log is kept");
+}
+
+#[tokio::test]
+async fn manager_removal_deletes_the_setup_log() {
+    let repo = repo_with_commit();
+    let mut mgr = super::WorktreeManager::new(repo.path().to_owned());
+    mgr.create("t_1", None).await.unwrap();
+    write(repo.path(), ".warpforge/worktrees/t_1.setup.log", "out");
+    mgr.remove("t_1").await.unwrap();
+    assert!(!setup_log_path(repo.path(), "t_1").exists());
+}
+
+#[tokio::test]
+async fn a_missing_log_is_fine_and_a_failed_removal_keeps_the_log() {
+    let repo = repo_with_commit();
+    let wt = super::create_detached(repo.path(), "t_1", None)
+        .await
+        .unwrap();
+    super::remove_detached(repo.path(), &wt.path, &wt.branch)
+        .await
+        .unwrap();
+
+    write(repo.path(), ".warpforge/worktrees/t_9.setup.log", "out");
+    let gone = repo.path().join(".warpforge/worktrees/t_9");
+    assert!(
+        super::remove_detached(repo.path(), &gone, "warpforge/task/t_9")
+            .await
+            .is_err()
+    );
+    assert!(setup_log_path(repo.path(), "t_9").exists());
+}
+
+#[test]
+fn boot_restore_deletes_the_log_of_a_vanished_worktree() {
+    let repo = tempfile::tempdir().unwrap();
+    write(repo.path(), ".warpforge/worktrees/t_1.setup.log", "out");
+    let mut mgr = super::WorktreeManager::new(repo.path().to_owned());
+    let gone = repo.path().join(".warpforge/worktrees/t_1");
+    let tasks = [("t_1".to_owned(), gone.to_string_lossy().into_owned(), None)];
+    let missing = mgr.restore(&tasks, Some(""));
+    assert_eq!(missing, ["t_1"]);
+    assert!(!setup_log_path(repo.path(), "t_1").exists());
+}

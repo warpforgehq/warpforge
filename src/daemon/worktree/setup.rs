@@ -29,6 +29,21 @@ pub fn setup_log_path(base_repo: &Path, task_id: &str) -> PathBuf {
         .join(format!("{task_id}.setup.log"))
 }
 
+/// Delete the setup log of the task worktree at `path`. Best-effort: a missing
+/// log or a failed delete is ignored, and a path outside the worktrees folder
+/// has no log.
+///
+/// @param base_repo The project root.
+/// @param path The worktree being removed.
+pub(super) fn remove_setup_log(base_repo: &Path, path: &Path) {
+    if !path.parent().is_some_and(|p| p.ends_with(WORKTREES_REL)) {
+        return;
+    }
+    if let Some(name) = path.file_name() {
+        let _ = std::fs::remove_file(setup_log_path(base_repo, &name.to_string_lossy()));
+    }
+}
+
 /// Apply the project's `worktree:` section to a freshly created checkout.
 ///
 /// @param base_repo The project root, which holds the config and the files to copy.
