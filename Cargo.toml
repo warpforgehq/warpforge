@@ -63,8 +63,11 @@ tempfile = "3"
 
 # On macOS "packed" writes one .dSYM per binary instead of leaving debug info
 # in every object file; dependencies carry none, which shrinks target/ severalfold.
+# Own crates keep line tables only (panics and backtraces still have lines); set
+# `debug = true` to inspect variables in a debugger.
 [profile.dev]
 split-debuginfo = "packed"
+debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
