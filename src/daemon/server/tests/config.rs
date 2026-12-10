@@ -291,7 +291,7 @@ async fn local_writes_use_the_active_stem_and_validate_the_merge() {
     assert_eq!(effective["worktree"]["seed"], Value::Null);
     assert_eq!(
         config["worktreeDetected"],
-        json!({ "seed": [], "envFiles": [] })
+        json!({ "seed": [], "envFiles": [], "setup": null })
     );
     assert_eq!(
         effective["localFields"],

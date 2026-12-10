@@ -41,6 +41,11 @@ export function WorktreeSection(props: Props & { detected: WorktreeDetected }) {
   const seedScope = useFieldScope(view, seedPath, "shared", seed ?? undefined, edit);
   const writeSeed = (next: string[]) => edit(setEdits(view, seedPath, next, seedScope.target));
   const envFiles = copy.length ? [] : detected.envFiles;
+  const setupPath = ["worktree", "setup"];
+  const seedsNodeModules = (seed ?? detected.seed).some(
+    (dir) => dir === "node_modules" || dir.endsWith("/node_modules"),
+  );
+  const setupHint = view.worktree?.setup || !seedsNodeModules ? null : (detected.setup ?? null);
   return (
     <SettingsSection id="config-worktree" title="Worktree" padded>
       <FieldRow
@@ -121,6 +126,25 @@ export function WorktreeSection(props: Props & { detected: WorktreeDetected }) {
         value={view.worktree?.setup ?? null}
         mono
       />
+      {setupHint && (
+        <div className="flex flex-wrap items-center gap-2 py-1 pl-[9.25rem] text-[0.75rem] text-muted-foreground">
+          <span>
+            Seeded <span className="font-mono">node_modules</span> can lag the lockfile;{" "}
+            <span className="font-mono">{setupHint}</span> brings it level in seconds.
+          </span>
+          {!readOnly && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-6 text-[0.75rem]"
+              onClick={() => edit(setEdits(view, setupPath, setupHint, "shared"))}
+            >
+              Use as Setup
+            </Button>
+          )}
+        </div>
+      )}
     </SettingsSection>
   );
 }

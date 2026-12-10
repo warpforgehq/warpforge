@@ -67,6 +67,8 @@ export interface WorktreeDetected {
   seed: string[];
   /** Git-ignored `.env`-style files at the root, which are not copied. */
   envFiles: string[];
+  /** Lockfile install suggested for `worktree.setup`; absent from older daemons. */
+  setup?: string | null;
 }
 
 export interface WriteProjectConfigParams {

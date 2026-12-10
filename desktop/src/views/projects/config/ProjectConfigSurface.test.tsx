@@ -283,3 +283,39 @@ it("offers to copy the ignored env files while Copy is empty", async () => {
     "worktree:\n  copy:\n    - .env\n    - .env.local\n",
   );
 });
+
+function readSetup(shared: string) {
+  const base = readDetected(shared);
+  const setup = "bun install --frozen-lockfile && cd desktop && bun install --frozen-lockfile";
+  return { ...base, worktreeDetected: { ...base.worktreeDetected, setup } };
+}
+
+it("suggests the lockfile install while Setup is empty and writes it in one click", async () => {
+  vi.mocked(daemon.readProjectConfig).mockResolvedValue(readSetup(SHARED));
+  renderPage();
+
+  const command = "bun install --frozen-lockfile && cd desktop && bun install --frozen-lockfile";
+  expect(await screen.findByText(command)).toBeInTheDocument();
+  expect(screen.getByText(/can lag the lockfile/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Use as Setup" }));
+  expect(screen.queryByRole("button", { name: "Use as Setup" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+  expect(write.mock.calls[0]![0].text).toContain(`worktree:\n  setup: ${command}\n`);
+});
+
+it("hides the setup suggestion once Setup is set or the daemon has none", async () => {
+  vi.mocked(daemon.readProjectConfig).mockResolvedValue(
+    readSetup(`${SHARED}worktree:\n  setup: make deps\n`),
+  );
+  const { unmount } = renderPage();
+  expect(await screen.findByDisplayValue("make deps")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Use as Setup" })).not.toBeInTheDocument();
+  unmount();
+
+  vi.mocked(daemon.readProjectConfig).mockResolvedValue(readDetected(SHARED));
+  renderPage();
+  expect(await screen.findByText("Automatic:")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Use as Setup" })).not.toBeInTheDocument();
+});

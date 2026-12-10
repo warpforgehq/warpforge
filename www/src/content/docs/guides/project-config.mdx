@@ -23,7 +23,7 @@ Changes collect until you press **Save**, or **Discard** to drop them. **Open fi
 
 - **Copy** lists the files copied into each new task worktree. Nothing is copied by default. While the list is empty and the project has git-ignored `.env` files at its root, the page names them; **Add to Copy** adds them to the list.
 - **Seed** lists the dependency and build folders each new worktree starts with, cloned so they take seconds and almost no disk. Until you change it, it reads **Automatic:** followed by the folders Warpforge found, such as `node_modules` and `target`. Removing or adding a folder saves your own list; removing every folder turns seeding **Off**. **Use automatic** goes back to the detected folders. See [`seed`](/reference/configuration/#worktree) for what is detected.
-- **Setup** is the command that runs in each new worktree once the files and folders are in place.
+- **Setup** is the command that runs in each new worktree once the files and folders are in place. While it is empty and a seeded `node_modules` has a lockfile beside it, the page suggests the matching install, such as `cd desktop && bun install --frozen-lockfile`, because seeded dependencies can lag the lockfile; **Use as Setup** fills it in. See [`setup`](/reference/configuration/#worktree) for the command each lockfile gets.
 
 ## Shared or only for you
 

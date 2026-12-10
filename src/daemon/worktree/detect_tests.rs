@@ -3,7 +3,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use super::detect::{detect, env_files_in, seed_dirs_in, Detected};
+use super::detect::{detect, env_files_in, seed_dirs_in, setup_for, Detected};
 use super::setup::apply;
 use crate::worktree_config::WorktreeConfig;
 
@@ -79,7 +79,65 @@ fn detects_from_a_real_repository() {
         Detected {
             seed: entries(&["node_modules", "target", "web/node_modules"]),
             env_files: entries(&[".env", ".env.local"]),
+            setup: None,
         }
+    );
+}
+
+#[test]
+fn suggests_the_install_for_each_lockfile() {
+    let cases = [
+        ("bun.lock", "bun install --frozen-lockfile"),
+        ("bun.lockb", "bun install --frozen-lockfile"),
+        ("pnpm-lock.yaml", "pnpm install --frozen-lockfile"),
+        ("package-lock.json", "npm ci"),
+        ("yarn.lock", "yarn install --immutable"),
+    ];
+    for (lock, install) in cases {
+        let root = tempfile::tempdir().unwrap();
+        write(root.path(), lock);
+        let seed = entries(&["node_modules"]);
+        assert_eq!(
+            setup_for(root.path(), &seed).as_deref(),
+            Some(install),
+            "{lock}"
+        );
+    }
+}
+
+#[test]
+fn subfolders_change_directory_without_leaking_into_the_next_step() {
+    let root = tempfile::tempdir().unwrap();
+    write(root.path(), "package-lock.json");
+    write(root.path(), "desktop/bun.lock");
+    write(root.path(), "web/yarn.lock");
+    let seed = entries(&["web/node_modules", "node_modules", "desktop/node_modules"]);
+    assert_eq!(
+        setup_for(root.path(), &seed).as_deref(),
+        Some(
+            "npm ci && (cd desktop && bun install --frozen-lockfile) \
+             && cd web && yarn install --immutable"
+        )
+    );
+}
+
+#[test]
+fn no_suggestion_without_a_lockfile_beside_node_modules() {
+    let root = tempfile::tempdir().unwrap();
+    write(root.path(), "Cargo.lock");
+    write(root.path(), "packages/a/package.json");
+    let seed = entries(&["target", "node_modules", "packages/a/node_modules"]);
+    assert_eq!(setup_for(root.path(), &seed), None);
+}
+
+#[test]
+fn detection_reads_the_lockfile_next_to_a_seeded_folder() {
+    let root = git_repo("node_modules/\n");
+    write(root.path(), "desktop/node_modules/pkg/index.js");
+    write(root.path(), "desktop/bun.lockb");
+    assert_eq!(
+        detect(root.path()).setup.as_deref(),
+        Some("cd desktop && bun install --frozen-lockfile")
     );
 }
 

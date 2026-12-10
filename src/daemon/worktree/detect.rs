@@ -1,6 +1,7 @@
 //! What a project's worktrees get without being told: the dependency and build
 //! folders seeded when `worktree.seed` is absent, and the git-ignored `.env`
-//! files the project config page offers to add to `worktree.copy`.
+//! files the project config page offers to add to `worktree.copy`, and the
+//! install command it offers for `worktree.setup`.
 
 use std::path::Path;
 use std::process::Command;
@@ -24,17 +25,71 @@ pub struct Detected {
     pub seed: Vec<String>,
     /// Git-ignored `.env`-style files at the root.
     pub env_files: Vec<String>,
+    /// Install command that brings seeded `node_modules` level with their lockfiles.
+    pub setup: Option<String>,
 }
 
-/// Detect the default seed folders and the ignored `.env` files of a project.
+/// Lockfiles in preference order, each with the install that honours it.
+const LOCKFILE_INSTALLS: &[(&str, &str)] = &[
+    ("bun.lock", "bun install --frozen-lockfile"),
+    ("bun.lockb", "bun install --frozen-lockfile"),
+    ("pnpm-lock.yaml", "pnpm install --frozen-lockfile"),
+    ("package-lock.json", "npm ci"),
+    ("yarn.lock", "yarn install --immutable"),
+];
+
+/// Detect the default seed folders, the ignored `.env` files and the suggested
+/// setup command of a project.
 ///
 /// @param root The project root.
-/// @returns Both lists; empty when git is unavailable or the root is not a repo.
+/// @returns All empty when git is unavailable or the root is not a repo.
 pub fn detect(root: &Path) -> Detected {
     let entries = ignored_entries(root);
+    let seed = seed_dirs_in(&entries);
     Detected {
-        seed: seed_dirs_in(&entries),
+        setup: setup_for(root, &seed),
+        seed,
         env_files: env_files_in(&entries),
+    }
+}
+
+/// The install command for every seeded `node_modules` with a lockfile beside it.
+/// The root runs first; a subfolder followed by another command runs in a
+/// subshell so its `cd` does not leak into the next one.
+pub(super) fn setup_for(root: &Path, seed: &[String]) -> Option<String> {
+    let mut installs: Vec<(String, &str)> = seed
+        .iter()
+        .filter_map(|dir| match dir.as_str() {
+            "node_modules" => Some(String::new()),
+            dir => dir.strip_suffix("/node_modules").map(str::to_owned),
+        })
+        .filter_map(|dir| {
+            let (_, install) = LOCKFILE_INSTALLS
+                .iter()
+                .find(|(lock, _)| root.join(&dir).join(lock).is_file())?;
+            Some((dir, *install))
+        })
+        .collect();
+    installs.sort();
+    let last = installs.len().checked_sub(1)?;
+    let steps: Vec<String> = installs
+        .iter()
+        .enumerate()
+        .map(|(i, (dir, install))| match dir.as_str() {
+            "" => install.to_string(),
+            dir if i == last => format!("cd {} && {install}", shell_word(dir)),
+            dir => format!("(cd {} && {install})", shell_word(dir)),
+        })
+        .collect();
+    Some(steps.join(" && "))
+}
+
+fn shell_word(word: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "._-/@+".contains(c);
+    if word.chars().all(plain) {
+        word.to_owned()
+    } else {
+        format!("'{}'", word.replace('\'', "'\\''"))
     }
 }
 

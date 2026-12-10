@@ -153,7 +153,8 @@ worktree:
 
 **How `setup` behaves**
 
-- It has 10 minutes. Its output is written to a log you can read from the project's [Worktrees section](/guides/projects-and-runtime/#the-worktrees-section).
+- It has 10 minutes. Its output is written to a log you can read from the project's [Worktrees section](/guides/projects-and-runtime/#the-worktrees-section). The log is deleted along with the task's worktree.
+- Seeded `node_modules` can lag behind the lockfile, so a JavaScript project usually wants an install here; it brings them level in seconds. While `setup` is empty, the [Config section](/guides/project-config/#worktree) suggests one for each seeded `node_modules` with a lockfile beside it — `bun install --frozen-lockfile` for `bun.lock` or `bun.lockb`, `pnpm install --frozen-lockfile` for `pnpm-lock.yaml`, `npm ci` for `package-lock.json`, `yarn install --immutable` for `yarn.lock` — prefixed with `cd <folder> &&` for a subfolder such as `desktop/`. Rust's `target` needs no install: cargo catches up on its own.
 - If copying, seeding or setup fails, the task does not start its agent. It appears as blocked in the sidebar with the reason, including the last lines of the command's output, and the worktree is kept. Send a message to work in the worktree anyway, or delete the task. A [workflow](/concepts/orchestration/#workflow-pipelines) that hits the failure ends with the error.
 
 ## `keepers`
