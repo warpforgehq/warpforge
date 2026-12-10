@@ -122,7 +122,7 @@ Optional. What to carry into, and run in, every new [task worktree](/guides/task
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `copy` | string[] | no | Glob patterns, relative to the project root, of files to copy into each new worktree at the same relative path. |
-| `seed` | string[] | no | Folders, relative to the project root, that each new worktree starts with — typically dependency and build folders such as `node_modules` and `target`. |
+| `seed` | string[] | no | Folders, relative to the project root, that each new worktree starts with — typically dependency and build folders such as `node_modules` and `target`. Leave it out to seed the detected folders; set `[]` to seed nothing. |
 | `setup` | string | no | A command run in the new worktree, through `sh -c`, after the files are copied and the folders seeded. |
 
 ```yaml
@@ -134,6 +134,7 @@ worktree:
 
 **How `copy` behaves**
 
+- Nothing is copied by default, including a git-ignored `.env`. The [Config section](/guides/project-config/#worktree) names the `.env` files it finds at the project root and adds them in one click.
 - Patterns must be relative: no leading `/`, no `..`, and no `:`. A pattern that breaks this, an invalid glob, or a blank `setup` makes the whole config fail to load, with the reason.
 - `*` matches within one folder; use `**` to reach across folders.
 - Only regular files are copied. Symlinks are not followed or copied.
@@ -142,6 +143,8 @@ worktree:
 
 **How `seed` behaves**
 
+- Without a `seed` key — or without a `worktree` section at all — Warpforge seeds the git-ignored folders named `node_modules`, `target`, `Pods`, `.gradle` or `.turbo`, at the project root or up to three folders deep. Python virtual environments are left out because they point back at the project's own copy. The project's [Config section](/guides/project-config/#worktree) shows which folders that picks.
+- A `seed` list replaces the detected folders entirely; `seed: []` turns seeding off.
 - Each folder is cloned copy-on-write, so the worktree starts with your installed dependencies and build cache within seconds, even for folders many gigabytes in size, and uses almost no extra disk until files in it change.
 - Cloning needs a filesystem that supports it: APFS, the macOS default. Where it is not available, or the folder is on another disk, the folder is skipped and the worktree starts without it; Warpforge never falls back to a full copy.
 - A folder that does not exist in the project yet, or already exists in the worktree, is skipped.

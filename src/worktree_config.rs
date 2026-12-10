@@ -12,9 +12,10 @@ pub struct WorktreeConfig {
     #[serde(default)]
     pub copy: Vec<String>,
     /// Directories, relative to the project root, cloned copy-on-write into
-    /// each new worktree; skipped when the filesystem cannot clone.
+    /// each new worktree; skipped when the filesystem cannot clone. `None`
+    /// seeds the detected dependency and build folders; an empty list none.
     #[serde(default)]
-    pub seed: Vec<String>,
+    pub seed: Option<Vec<String>>,
     /// Shell command run in the new worktree once the files are copied.
     #[serde(default)]
     pub setup: Option<String>,
@@ -41,7 +42,7 @@ impl WorktreeConfig {
                 bail!("worktree.copy pattern `{pattern}` is invalid: {e}");
             }
         }
-        for dir in &self.seed {
+        for dir in self.seed.iter().flatten() {
             validate_seed(dir)?;
         }
         if self.setup.as_deref().is_some_and(|s| s.trim().is_empty()) {
@@ -51,7 +52,12 @@ impl WorktreeConfig {
     }
 }
 
-fn validate_seed(dir: &str) -> Result<()> {
+/// Reject a seed directory that is not a plain path inside the project or
+/// that would clone repository metadata.
+///
+/// @param dir The directory, relative to the project root.
+/// @returns `Ok` when the directory may be seeded.
+pub(crate) fn validate_seed(dir: &str) -> Result<()> {
     if dir.trim().is_empty() {
         bail!("worktree.seed contains an empty directory");
     }
@@ -111,7 +117,22 @@ mod tests {
     #[test]
     fn parses_seed_directories() {
         let wt = parse("name: p\nworktree:\n  seed: [target, desktop/node_modules/]\n").unwrap();
-        assert_eq!(wt.seed, vec!["target", "desktop/node_modules/"]);
+        assert_eq!(
+            wt.seed,
+            Some(vec!["target".into(), "desktop/node_modules/".into()])
+        );
+    }
+
+    #[test]
+    fn an_absent_seed_differs_from_an_empty_one() {
+        assert_eq!(
+            parse("name: p\nworktree:\n  setup: x\n").unwrap().seed,
+            None
+        );
+        assert_eq!(
+            parse("name: p\nworktree:\n  seed: []\n").unwrap().seed,
+            Some(vec![])
+        );
     }
 
     #[test]

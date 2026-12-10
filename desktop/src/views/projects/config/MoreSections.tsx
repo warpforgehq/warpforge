@@ -1,18 +1,9 @@
-import { X } from "lucide-react";
-import { useState } from "react";
-
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import type { EffectiveProjectConfig } from "@/protocol";
+import type { EffectiveProjectConfig, WorktreeDetected } from "@/protocol";
 import { useUi } from "@/store/ui";
-import {
-  settingsControl,
-  SettingsNote,
-  SettingsSection,
-  Toggle,
-} from "@/views/settings/primitives";
+import { SettingsNote, SettingsSection, Toggle } from "@/views/settings/primitives";
 
-import { clearEdits, FieldRow, setEdits, TextField, useFieldScope } from "./fields";
+import { ChipList, clearEdits, FieldRow, setEdits, TextField, useFieldScope } from "./fields";
 import type { ConfigEdit } from "./useProjectConfig";
 
 interface Props {
@@ -37,50 +28,87 @@ export function PortsSection(props: Props) {
   );
 }
 
-/** Files copied into each task worktree, and the command run after. */
-export function WorktreeSection(props: Props) {
-  const { view, edit, readOnly } = props;
+/** Files copied and folders seeded into each task worktree, and the command run after. */
+export function WorktreeSection(props: Props & { detected: WorktreeDetected }) {
+  const { view, edit, readOnly, detected } = props;
   const copy = view.worktree?.copy ?? [];
-  const path = ["worktree", "copy"];
-  const scope = useFieldScope(view, path, "shared", copy.length ? copy : undefined, edit);
-  const [glob, setGlob] = useState("");
-  const write = (next: string[]) =>
-    edit(next.length ? setEdits(view, path, next, scope.target) : clearEdits(path));
+  const copyPath = ["worktree", "copy"];
+  const copyScope = useFieldScope(view, copyPath, "shared", copy.length ? copy : undefined, edit);
+  const writeCopy = (next: string[]) =>
+    edit(next.length ? setEdits(view, copyPath, next, copyScope.target) : clearEdits(copyPath));
+  const seed = view.worktree?.seed ?? null;
+  const seedPath = ["worktree", "seed"];
+  const seedScope = useFieldScope(view, seedPath, "shared", seed ?? undefined, edit);
+  const writeSeed = (next: string[]) => edit(setEdits(view, seedPath, next, seedScope.target));
+  const envFiles = copy.length ? [] : detected.envFiles;
   return (
     <SettingsSection id="config-worktree" title="Worktree" padded>
-      <FieldRow label="Copy" hint="Globs copied into each task" scope={scope} readOnly={readOnly}>
+      <FieldRow
+        label="Copy"
+        hint="Globs copied into each task"
+        scope={copyScope}
+        readOnly={readOnly}
+      >
         <div className="flex flex-1 flex-wrap items-center gap-1">
-          {copy.map((item) => (
-            <span
-              key={item}
-              className="inline-flex h-6 items-center gap-1 rounded-control border border-border px-2 font-mono text-[0.75rem]"
-            >
-              {item}
-              {!readOnly && (
-                <button
-                  type="button"
-                  aria-label={`Remove ${item}`}
-                  className="text-muted-foreground hover:text-foreground"
-                  onClick={() => write(copy.filter((other) => other !== item))}
-                >
-                  <X className="size-3" />
-                </button>
-              )}
-            </span>
-          ))}
+          <ChipList
+            items={copy}
+            label="Add glob"
+            placeholder="e.g. .env*"
+            readOnly={readOnly}
+            onChange={writeCopy}
+          />
+        </div>
+      </FieldRow>
+      {envFiles.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 py-1 pl-[9.25rem] text-[0.75rem] text-muted-foreground">
+          <span>
+            <span className="font-mono">{envFiles.join(", ")}</span>{" "}
+            {envFiles.length > 1 ? "are" : "is"} git-ignored and not copied into new worktrees.
+          </span>
           {!readOnly && (
-            <input
-              aria-label="Add glob"
-              placeholder="e.g. .env*"
-              value={glob}
-              onChange={(event) => setGlob(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" || !glob.trim() || copy.includes(glob.trim())) return;
-                write([...copy, glob.trim()]);
-                setGlob("");
-              }}
-              className={cn(settingsControl, "w-32 font-mono text-[0.75rem]")}
-            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-6 text-[0.75rem]"
+              onClick={() => writeCopy(envFiles)}
+            >
+              Add to Copy
+            </Button>
+          )}
+        </div>
+      )}
+      <FieldRow
+        label="Seed"
+        hint="Folders cloned into each task"
+        scope={seedScope}
+        readOnly={readOnly}
+      >
+        <div className="flex flex-1 flex-wrap items-center gap-1">
+          {seed === null && (
+            <span className="text-[0.75rem] text-muted-foreground">
+              {detected.seed.length ? "Automatic:" : "Automatic: none found"}
+            </span>
+          )}
+          {seed?.length === 0 && <span className="text-[0.75rem] text-muted-foreground">Off</span>}
+          <ChipList
+            items={seed ?? detected.seed}
+            label="Add folder"
+            placeholder="e.g. node_modules"
+            readOnly={readOnly}
+            muted={seed === null}
+            onChange={writeSeed}
+          />
+          {seed !== null && !readOnly && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-6 text-[0.75rem]"
+              onClick={() => edit(clearEdits(seedPath))}
+            >
+              Use automatic
+            </Button>
           )}
         </div>
       </FieldRow>

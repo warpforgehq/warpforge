@@ -13,11 +13,17 @@ A project's setup lives in its config file, `.warpforge/workspace.yaml` (see the
 - **Services** — expand a service to change its command, port, ready pattern and timeout, health check, port fallback, the services it depends on, and its environment variables. **Add service** takes a name and a command; the trash button removes one.
 - **Port forwards** — namespace, pod, and local and remote ports. Add new ones at the foot of the list.
 - **Ports** — the port range the project's services use.
-- **Worktree** — the files copied into each task's worktree, and the setup command that runs there. The build folders a new worktree starts with ([`seed`](/reference/configuration/#worktree)) are set in the file itself; saving from the page keeps them.
+- **Worktree** — the files copied into each task's worktree, the folders it starts with, and the setup command that runs there. See [Worktree](#worktree) below.
 - **Keepers** — **Run all keepers before the pull request** moves every [keeper](/guides/keepers/#run-all-keepers-before-the-pull-request) that would check each commit to **Check before PR**.
 - **Linked repos** — listed for reference. Which repos a project works with is managed in **Settings → Spaces & repos**.
 
 Changes collect until you press **Save**, or **Discard** to drop them. **Open file** shows the raw file in Explorer.
+
+## Worktree
+
+- **Copy** lists the files copied into each new task worktree. Nothing is copied by default. While the list is empty and the project has git-ignored `.env` files at its root, the page names them; **Add to Copy** adds them to the list.
+- **Seed** lists the dependency and build folders each new worktree starts with, cloned so they take seconds and almost no disk. Until you change it, it reads **Automatic:** followed by the folders Warpforge found, such as `node_modules` and `target`. Removing or adding a folder saves your own list; removing every folder turns seeding **Off**. **Use automatic** goes back to the detected folders. See [`seed`](/reference/configuration/#worktree) for what is detected.
+- **Setup** is the command that runs in each new worktree once the files and folders are in place.
 
 ## Shared or only for you
 

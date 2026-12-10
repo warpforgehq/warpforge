@@ -36,6 +36,7 @@ function read(shared = SHARED, fingerprint = "fp1"): ReadProjectConfigResult {
     },
     localConfigError: null,
     shared: { exists: true, fingerprint, path: "/p/.warpforge/workspace.yaml", text: shared },
+    worktreeDetected: { envFiles: [], seed: [] },
   };
 }
 
@@ -227,4 +228,58 @@ it("turns on running every keeper before the PR in the shared file", async () =>
   expect(params).toMatchObject({ base: "fp1", scope: "shared" });
   expect(params.text).toContain("custom: keep-me");
   expect(params.text).toContain("keepers:\n  when: ready\n");
+});
+
+function readDetected(shared: string) {
+  return {
+    ...read(shared),
+    worktreeDetected: { envFiles: [".env", ".env.local"], seed: ["node_modules", "target"] },
+  };
+}
+
+it("shows the automatic seed and overrides it with an explicit list", async () => {
+  vi.mocked(daemon.readProjectConfig).mockResolvedValue(readDetected(SHARED));
+  renderPage();
+
+  expect(await screen.findByText("Automatic:")).toBeInTheDocument();
+  expect(screen.getByText("node_modules")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Remove target" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+  const params = write.mock.calls[0]![0];
+  expect(params.text).toContain("custom: keep-me");
+  expect(params.text).toContain("worktree:\n  seed:\n    - node_modules\n");
+});
+
+it("turns seeding off with an empty list and back to automatic", async () => {
+  vi.mocked(daemon.readProjectConfig).mockResolvedValue(
+    readDetected(`${SHARED}worktree:\n  seed: []\n  setup: bun install\n`),
+  );
+  renderPage();
+
+  expect(await screen.findByText("Off")).toBeInTheDocument();
+  expect(screen.queryByText("node_modules")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Use automatic" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+  const text = write.mock.calls[0]![0].text;
+  expect(text).toContain("setup: bun install");
+  expect(text).not.toContain("seed");
+});
+
+it("offers to copy the ignored env files while Copy is empty", async () => {
+  vi.mocked(daemon.readProjectConfig).mockResolvedValue(readDetected(SHARED));
+  renderPage();
+
+  expect(await screen.findByText(".env, .env.local")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Add to Copy" }));
+  expect(screen.queryByRole("button", { name: "Add to Copy" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+  expect(write.mock.calls[0]![0].text).toContain(
+    "worktree:\n  copy:\n    - .env\n    - .env.local\n",
+  );
 });

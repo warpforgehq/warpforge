@@ -165,7 +165,10 @@ export function ProjectConfigSurface({ project, rootPath, services }: Props) {
         <ServicesSection project={project} runtime={services} {...common} />
         <ForwardsSection data={data} {...common} />
         <PortsSection {...common} />
-        <WorktreeSection {...common} />
+        <WorktreeSection
+          {...common}
+          detected={read.worktreeDetected ?? { seed: [], envFiles: [] }}
+        />
         <KeepersSection {...common} />
         <LinkedSection linked={view.linked} />
         <p className="mt-6 px-1 text-[0.75rem] leading-relaxed text-muted-foreground">

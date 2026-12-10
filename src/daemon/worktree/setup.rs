@@ -9,6 +9,7 @@ use std::time::Duration;
 use anyhow::{bail, Context, Result};
 use walkdir::WalkDir;
 
+use super::detect::default_seed;
 use super::seed::{clone_dir, seed_dirs, Cloner};
 use super::{Worktree, WORKTREES_REL};
 use crate::daemon::diff::HEAVY_DIRS;
@@ -36,7 +37,7 @@ pub fn setup_log_path(base_repo: &Path, task_id: &str) -> PathBuf {
 /// to do or everything succeeded.
 pub async fn apply_config(base_repo: &Path, wt: &Worktree) -> Option<String> {
     let config = match crate::config::try_load_workspace_config(base_repo) {
-        Ok(config) => config?.worktree?,
+        Ok(config) => config.and_then(|c| c.worktree).unwrap_or_default(),
         Err(e) => return Some(format!("{e:#}")),
     };
     apply(
@@ -66,9 +67,13 @@ pub(super) async fn apply(
             Err(e) => return Some(format!("copying files failed: {e}")),
         }
     }
-    if !config.seed.is_empty() {
-        let (root, dest, dirs) = (base_repo.to_owned(), dest.to_owned(), config.seed.clone());
-        match tokio::task::spawn_blocking(move || seed_dirs(&root, &dest, &dirs, cloner)).await {
+    if !matches!(&config.seed, Some(dirs) if dirs.is_empty()) {
+        let (root, dest, seed) = (base_repo.to_owned(), dest.to_owned(), config.seed.clone());
+        let seed = move || {
+            let dirs = seed.unwrap_or_else(|| default_seed(&root));
+            seed_dirs(&root, &dest, &dirs, cloner)
+        };
+        match tokio::task::spawn_blocking(seed).await {
             Ok(Ok(_)) => {}
             Ok(Err(e)) => return Some(format!("seeding build directories failed: {e:#}")),
             Err(e) => return Some(format!("seeding build directories failed: {e}")),

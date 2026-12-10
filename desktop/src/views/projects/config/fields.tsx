@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useState } from "react";
 
 import type { ConfigPath } from "@/lib/projectConfig/ops";
@@ -301,5 +302,72 @@ export function TextField({
         onCommit={commit}
       />
     </FieldRow>
+  );
+}
+
+/**
+ * Removable chips with an input that adds one entry on Enter.
+ * @param items the entries
+ * @param label accessible name of the input
+ * @param placeholder input hint
+ * @param readOnly hide the remove buttons and the input
+ * @param muted show the entries as a default rather than a saved value
+ * @param onChange called with the edited list
+ */
+export function ChipList({
+  items,
+  label,
+  placeholder,
+  readOnly,
+  muted,
+  onChange,
+}: {
+  items: string[];
+  label: string;
+  placeholder: string;
+  readOnly: boolean;
+  muted?: boolean;
+  onChange: (next: string[]) => void;
+}) {
+  const [draft, setDraft] = useState("");
+  return (
+    <>
+      {items.map((item) => (
+        <span
+          key={item}
+          className={cn(
+            "inline-flex h-6 items-center gap-1 rounded-control border px-2 font-mono text-[0.75rem]",
+            muted ? "border-dashed border-border text-muted-foreground" : "border-border",
+          )}
+        >
+          {item}
+          {!readOnly && (
+            <button
+              type="button"
+              aria-label={`Remove ${item}`}
+              className="text-muted-foreground hover:text-foreground"
+              onClick={() => onChange(items.filter((other) => other !== item))}
+            >
+              <X className="size-3" />
+            </button>
+          )}
+        </span>
+      ))}
+      {!readOnly && (
+        <input
+          aria-label={label}
+          placeholder={placeholder}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            const next = draft.trim();
+            if (event.key !== "Enter" || !next || items.includes(next)) return;
+            onChange([...items, next]);
+            setDraft("");
+          }}
+          className={cn(settingsControl, "w-32 font-mono text-[0.75rem]")}
+        />
+      )}
+    </>
   );
 }

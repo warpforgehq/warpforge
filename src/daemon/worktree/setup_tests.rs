@@ -81,7 +81,7 @@ fn copy_never_follows_symlinks_out_of_the_root() {
 fn config(setup: &str) -> WorktreeConfig {
     WorktreeConfig {
         copy: Vec::new(),
-        seed: Vec::new(),
+        seed: Some(Vec::new()),
         setup: Some(setup.into()),
     }
 }

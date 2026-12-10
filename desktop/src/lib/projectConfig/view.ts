@@ -163,7 +163,11 @@ export function toEffective(
       Object.entries(asMap(merged.services)).map(([key, value]) => [key, toService(value)]),
     ),
     worktree: worktree
-      ? { copy: asList(worktree.copy).map(String), setup: asText(worktree.setup) }
+      ? {
+          copy: asList(worktree.copy).map(String),
+          seed: Array.isArray(worktree.seed) ? worktree.seed.map(String) : null,
+          setup: asText(worktree.setup),
+        }
       : null,
   };
 }

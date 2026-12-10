@@ -115,7 +115,7 @@ fn the_real_cloner_copies_a_tree_or_reports_unsupported() {
 fn seed_then_setup(seed: &[&str]) -> WorktreeConfig {
     WorktreeConfig {
         copy: Vec::new(),
-        seed: dirs(seed),
+        seed: Some(dirs(seed)),
         setup: Some("touch ran".into()),
     }
 }

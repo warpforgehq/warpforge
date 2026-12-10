@@ -41,7 +41,8 @@ export interface ProjectConfigForward {
 export interface EffectiveProjectConfig {
   name: string;
   services: Record<string, ProjectConfigService>;
-  worktree: { copy: string[]; setup: string | null } | null;
+  /** `seed` is null when the key is absent, so the detected folders are seeded. */
+  worktree: { copy: string[]; seed: string[] | null; setup: string | null } | null;
   ports: { range: string } | null;
   portforwards: ProjectConfigForward[];
   linked: string[];
@@ -57,6 +58,15 @@ export interface ReadProjectConfigResult {
   configError: ProjectConfigError | null;
   localConfigError: string | null;
   effective: EffectiveProjectConfig;
+  worktreeDetected: WorktreeDetected;
+}
+
+/** What the project root offers new worktrees without config. */
+export interface WorktreeDetected {
+  /** Dependency and build folders seeded while `worktree.seed` is absent. */
+  seed: string[];
+  /** Git-ignored `.env`-style files at the root, which are not copied. */
+  envFiles: string[];
 }
 
 export interface WriteProjectConfigParams {

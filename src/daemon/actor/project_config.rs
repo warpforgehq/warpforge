@@ -181,11 +181,13 @@ impl Daemon {
                 Err(error) => (cached, Some(error)),
             };
             let config = config.unwrap_or_default();
+            let detected = crate::daemon::worktree::detect(&root);
             Ok(json!({
                 "shared": files.shared.view().map_err(internal)?,
                 "local": files.local.view().map_err(internal)?,
                 "configError": error,
                 "localConfigError": config.local_error,
+                "worktreeDetected": detected,
                 "effective": {
                     "name": config.name.as_deref().unwrap_or(&project),
                     "services": config.services,
