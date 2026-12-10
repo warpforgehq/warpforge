@@ -10,6 +10,9 @@ import {
   SLOW_REQUEST_TIMEOUT_MS,
 } from "./types";
 
+/** Matches the quit path's cap on stopping services before the app leaves. */
+const STOP_FOR_UPDATE_TIMEOUT_MS = 15_000;
+
 export class CoreClient extends DaemonDemo {
   private ws: WebSocket | null = null;
   private nextId = 1;
@@ -170,18 +173,11 @@ export class CoreClient extends DaemonDemo {
   }
 
   async prepareUpdateHandoff(): Promise<UpdateHandoff> {
-    if (!this.handshake) {
-      throw new Error("The daemon handshake has not completed");
-    }
-    if (this.handshake.owner !== "desktop") {
-      throw new Error(
-        "This daemon was started outside the desktop app. Stop it and relaunch Warpforge before updating.",
-      );
-    }
+    const { daemonVersion } = this.assertUpdatableDaemon();
     this.reconnectSuspended = true;
     try {
       const handoff = (await this.request("update.prepareShutdown", {
-        expected_daemon_version: this.handshake.daemonVersion,
+        expected_daemon_version: daemonVersion,
         protocol_version: DAEMON_PROTOCOL_VERSION,
       })) as UpdateHandoff;
       if (!handoff.ready) {
@@ -192,6 +188,42 @@ export class CoreClient extends DaemonDemo {
       this.reconnectSuspended = false;
       throw error;
     }
+  }
+
+  /**
+   * Stop services, terminals and agent sessions and end the desktop-owned
+   * daemon, holding reconnects so the update can replace it.
+   */
+  async stopRuntimeForUpdate(): Promise<void> {
+    this.assertUpdatableDaemon();
+    this.reconnectSuspended = true;
+    let timer: number | undefined;
+    const timedOut = new Promise<"timeout">((resolve) => {
+      timer = window.setTimeout(() => resolve("timeout"), STOP_FOR_UPDATE_TIMEOUT_MS);
+    });
+    try {
+      // Like quit: a teardown still running at the deadline, or a socket the
+      // stopping daemon closed before replying, both mean it is going away.
+      await Promise.race([this.request("app.quit", {}), timedOut]);
+    } catch (error) {
+      if (this.state.connection === "disconnected") return;
+      this.reconnectSuspended = false;
+      throw error;
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
+  private assertUpdatableDaemon(): DaemonHandshake {
+    if (!this.handshake) {
+      throw new Error("The daemon handshake has not completed");
+    }
+    if (this.handshake.owner !== "desktop") {
+      throw new Error(
+        "This daemon was started outside the desktop app. Stop it and relaunch Warpforge before updating.",
+      );
+    }
+    return this.handshake;
   }
 
   waitForDisconnect(timeoutMs = 5_000): Promise<void> {

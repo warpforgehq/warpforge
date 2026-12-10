@@ -1,9 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { check, prepareUpdateHandoff, resumeAfterFailedUpdate, update } = vi.hoisted(() => ({
+const {
+  check,
+  prepareUpdateHandoff,
+  quitCheck,
+  relaunch,
+  resumeAfterFailedUpdate,
+  stopRuntimeForUpdate,
+  toastError,
+  update,
+} = vi.hoisted(() => ({
   check: vi.fn<() => Promise<unknown>>(),
   prepareUpdateHandoff: vi.fn<() => Promise<never>>(),
+  quitCheck: vi.fn<() => Promise<unknown>>(),
+  relaunch: vi.fn<() => Promise<void>>(async () => {}),
   resumeAfterFailedUpdate: vi.fn<() => void>(),
+  stopRuntimeForUpdate: vi.fn<() => Promise<void>>(async () => {}),
+  toastError: vi.fn<(message: string, options?: unknown) => void>(),
   update: {
     body: "Safer updates",
     download: vi.fn<() => Promise<void>>(async () => {}),
@@ -14,11 +27,14 @@ const { check, prepareUpdateHandoff, resumeAfterFailedUpdate, update } = vi.hois
 
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.1.0" }));
 vi.mock("@tauri-apps/plugin-updater", () => ({ check }));
-vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: async () => {} }));
+vi.mock("@tauri-apps/plugin-process", () => ({ relaunch }));
+vi.mock("sonner", () => ({ toast: { error: toastError } }));
 vi.mock("@/daemon", () => ({
   daemon: {
     prepareUpdateHandoff,
+    quitCheck,
     resumeAfterFailedUpdate,
+    stopRuntimeForUpdate,
     waitForDisconnect: vi.fn<() => Promise<void>>(async () => {}),
   },
 }));
@@ -65,6 +81,97 @@ describe("DesktopUpdater", () => {
     });
     expect(update.install).not.toHaveBeenCalled();
     expect(resumeAfterFailedUpdate).toHaveBeenCalledOnce();
+    expect(toastError).toHaveBeenCalledWith("Update not installed", {
+      description: "external daemon",
+    });
+  });
+
+  async function readyUpdater() {
+    const updater = new DesktopUpdater();
+    await updater.check();
+    await updater.download();
+    return updater;
+  }
+
+  describe("when work is running", () => {
+    beforeEach(() => {
+      prepareUpdateHandoff.mockResolvedValue({
+        ready: false,
+        blockers: ["1 agent task(s)"],
+      } as never);
+      quitCheck.mockResolvedValue({
+        blockers: ["1 agent task(s)", "2 service(s) are running"],
+        owned: true,
+      });
+    });
+
+    it("asks before stopping it, listing everything a stop would end", async () => {
+      const updater = await readyUpdater();
+
+      await updater.installAndRestart();
+
+      expect(updater.getState()).toMatchObject({
+        blockers: ["1 agent task(s)", "2 service(s) are running"],
+        status: "ready",
+      });
+      expect(stopRuntimeForUpdate).not.toHaveBeenCalled();
+      expect(update.install).not.toHaveBeenCalled();
+    });
+
+    it("stops the runtime, then installs and relaunches on confirm", async () => {
+      const updater = await readyUpdater();
+      await updater.installAndRestart();
+
+      await updater.confirmStopAndInstall();
+
+      expect(stopRuntimeForUpdate).toHaveBeenCalledOnce();
+      expect(stopRuntimeForUpdate.mock.invocationCallOrder[0]).toBeLessThan(
+        update.install.mock.invocationCallOrder[0],
+      );
+      expect(relaunch).toHaveBeenCalledOnce();
+    });
+
+    it("keeps everything running and the update ready on cancel", async () => {
+      const updater = await readyUpdater();
+      await updater.installAndRestart();
+
+      updater.cancelInstall();
+
+      expect(updater.getState().blockers).toBeUndefined();
+      expect(updater.getState().status).toBe("ready");
+      expect(stopRuntimeForUpdate).not.toHaveBeenCalled();
+      expect(update.install).not.toHaveBeenCalled();
+    });
+
+    it("says why when the runtime cannot be stopped", async () => {
+      stopRuntimeForUpdate.mockRejectedValueOnce(
+        new Error("This daemon was started outside the desktop app."),
+      );
+      const updater = await readyUpdater();
+      await updater.installAndRestart();
+
+      await updater.confirmStopAndInstall();
+
+      expect(updater.getState()).toMatchObject({
+        blockers: undefined,
+        error: "This daemon was started outside the desktop app.",
+        status: "ready",
+      });
+      expect(update.install).not.toHaveBeenCalled();
+      expect(resumeAfterFailedUpdate).toHaveBeenCalledOnce();
+      expect(toastError).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("downloads and continues into the install from one call", async () => {
+    prepareUpdateHandoff.mockResolvedValueOnce({ ready: true, blockers: [] } as never);
+    const updater = new DesktopUpdater();
+    await updater.check();
+
+    await updater.downloadAndInstall();
+
+    expect(update.download).toHaveBeenCalledOnce();
+    expect(update.install).toHaveBeenCalledOnce();
   });
 
   it("saves the release notes with the version it is about to install", async () => {

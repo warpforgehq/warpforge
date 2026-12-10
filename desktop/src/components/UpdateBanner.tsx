@@ -42,13 +42,13 @@ export function UpdateBanner() {
         type="button"
         disabled={busy}
         onClick={() => {
-          if (state.status === "available") void updater.download();
+          if (state.status === "available") void updater.downloadAndInstall();
           if (state.status === "ready") void updater.installAndRestart();
           if (state.status === "error") void updater.check();
         }}
         title={
           state.status === "available"
-            ? "Download this update now"
+            ? "Download this update and restart into it"
             : state.status === "ready"
               ? "Restart Warpforge to finish updating"
               : undefined

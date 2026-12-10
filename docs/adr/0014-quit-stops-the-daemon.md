@@ -178,3 +178,15 @@ version managers that rc files load. Only both failing marks the PATH degraded.
 Recovery can replace the PATH used for future service and agent launches
 without changing the daemon's process-wide environment after startup. Shell
 startup and recovery stay outside the actor loop.
+
+## Amendment (2026-12-10) — an update asks like a quit
+
+An update whose handoff reports blockers no longer just refuses. The UI lists
+what a quit would stop (`app.quitCheck`) in the same confirmation dialog, and
+"Stop everything and update" calls `app.quit` with reconnects held, then
+installs and relaunches as after an accepted handoff. Cancel leaves the
+runtime and the downloaded update untouched. `app.quit` stays owner-checked,
+so an external daemon still refuses the update; the refusal is shown as a
+notification, not only inside the updates dialog. The update path never calls
+`quit_app` — invariant 1 is about exiting the app, which an update does by
+relaunching.

@@ -93,8 +93,8 @@ export default function UpdateControl({ daemonConnected }: UpdateControlProps) {
               )}
               {updateReady && (
                 <p className="text-muted-foreground">
-                  Ready to install. Warpforge will only restart after the daemon confirms no agent
-                  task or runtime transition would be interrupted.
+                  Ready to install. If agents, terminals or services are running, Warpforge asks
+                  before stopping them.
                 </p>
               )}
             </div>
@@ -123,7 +123,14 @@ export default function UpdateControl({ daemonConnected }: UpdateControlProps) {
               </Button>
             )}
             {state.status === "ready" && (
-              <Button onClick={() => void updater.installAndRestart()}>Restart and update</Button>
+              <Button
+                onClick={() => {
+                  setOpen(false);
+                  void updater.installAndRestart();
+                }}
+              >
+                Restart and update
+              </Button>
             )}
             {state.status === "installing" && <Button disabled>Preparing safe restart…</Button>}
             <Button onClick={() => void openExternalLink(externalChangelogUrl)} variant="outline">

@@ -1,4 +1,5 @@
 import type { Update } from "@tauri-apps/plugin-updater";
+import { toast } from "sonner";
 
 import { daemon } from "@/daemon";
 import { useUi } from "@/store/ui";
@@ -21,6 +22,8 @@ export interface UpdaterState {
   notes?: string;
   progress?: number;
   error?: string;
+  /** What installing would stop; set while the user is asked to confirm. */
+  blockers?: string[];
 }
 
 type Listener = () => void;
@@ -148,50 +151,83 @@ export class DesktopUpdater {
     }
   }
 
+  /** Download the offered update, then install it as `installAndRestart` does. */
+  async downloadAndInstall() {
+    await this.download();
+    if (this.state.status === "ready") await this.installAndRestart();
+  }
+
   async installAndRestart() {
     if (!this.update || this.state.status !== "ready") return;
-    this.setState({ error: undefined, status: "installing" });
-    let handoffAccepted = false;
+    this.setState({ blockers: undefined, error: undefined, status: "installing" });
     try {
       const handoff = await daemon.prepareUpdateHandoff();
       if (!handoff.ready) {
+        const check = await daemon.quitCheck().catch(() => null);
         this.setState({
-          error: `Finish active work before updating: ${handoff.blockers.join(", ")}`,
+          blockers: check?.blockers.length ? check.blockers : handoff.blockers,
           status: "ready",
         });
         return;
       }
-      handoffAccepted = true;
-      useUi.getState().setPendingRelease({
-        version: this.update.version,
-        fromVersion: this.state.currentVersion,
-        notes: this.state.notes ?? "",
-      });
+    } catch (error) {
+      this.refuse(error);
+      return;
+    }
+    await this.installOverStoppedDaemon(this.update);
+  }
+
+  /** Stop everything the confirmation listed, then install and relaunch. */
+  async confirmStopAndInstall() {
+    if (!this.update || !this.state.blockers) return;
+    this.setState({ error: undefined, status: "installing" });
+    try {
+      await daemon.stopRuntimeForUpdate();
+    } catch (error) {
+      this.refuse(error);
+      return;
+    }
+    await this.installOverStoppedDaemon(this.update);
+  }
+
+  cancelInstall() {
+    this.setState({ blockers: undefined });
+  }
+
+  /** The daemon is still serving, so the verified download stays reusable. */
+  private refuse(error: unknown) {
+    daemon.resumeAfterFailedUpdate();
+    this.fail(messageOf(error), "ready");
+  }
+
+  private fail(message: string, status: UpdateStatus) {
+    this.setState({ blockers: undefined, error: message, status });
+    toast.error("Update not installed", { description: message });
+  }
+
+  private async installOverStoppedDaemon(update: Update) {
+    useUi.getState().setPendingRelease({
+      version: update.version,
+      fromVersion: this.state.currentVersion,
+      notes: this.state.notes ?? "",
+    });
+    try {
       await daemon.waitForDisconnect();
-      await this.update.install();
+      await update.install();
       const { relaunch } = await import("@tauri-apps/plugin-process");
       await relaunch();
     } catch (error) {
-      if (handoffAccepted) {
-        // The owned daemon is already gone. Relaunch even when installation
-        // fails so setup can restore the current bundled daemon and the app
-        // never remains connected to a dead runtime.
-        try {
-          const { relaunch } = await import("@tauri-apps/plugin-process");
-          await relaunch();
-          return;
-        } catch (relaunchError) {
-          this.setState({
-            error: `${messageOf(error)}; Warpforge could not relaunch: ${messageOf(relaunchError)}`,
-            status: "error",
-          });
-          return;
-        }
+      // The owned daemon is already gone. Relaunch even when installation
+      // fails so setup can restore the current bundled daemon.
+      try {
+        const { relaunch } = await import("@tauri-apps/plugin-process");
+        await relaunch();
+      } catch (relaunchError) {
+        this.fail(
+          `${messageOf(error)}; Warpforge could not relaunch: ${messageOf(relaunchError)}`,
+          "error",
+        );
       }
-      daemon.resumeAfterFailedUpdate();
-      // The downloaded and verified update is still reusable when handoff was
-      // refused (for example because an external daemon is running).
-      this.setState({ error: messageOf(error), status: "ready" });
     }
   }
 }

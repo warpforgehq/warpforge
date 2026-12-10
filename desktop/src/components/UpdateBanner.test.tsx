@@ -6,12 +6,12 @@ import type { UpdaterState } from "@/lib/updater";
 import { UpdateBanner } from "./UpdateBanner";
 
 let state: UpdaterState = { currentVersion: "0.6.7", status: "idle" };
-const download = vi.fn<() => Promise<void>>(async () => {});
+const downloadAndInstall = vi.fn<() => Promise<void>>(async () => {});
 const installAndRestart = vi.fn<() => Promise<void>>(async () => {});
 
 vi.mock("@/lib/updater", () => ({
   updater: {
-    download: () => download(),
+    downloadAndInstall: () => downloadAndInstall(),
     getState: () => state,
     installAndRestart: () => installAndRestart(),
     subscribe: () => () => {},
@@ -19,7 +19,7 @@ vi.mock("@/lib/updater", () => ({
 }));
 
 beforeEach(() => {
-  download.mockClear();
+  downloadAndInstall.mockClear();
   installAndRestart.mockClear();
 });
 
@@ -30,11 +30,11 @@ describe("UpdateBanner", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("names the version and downloads on click", () => {
+  it("names the version and downloads, then installs, on one click", () => {
     state = { currentVersion: "0.6.7", nextVersion: "0.6.8", status: "available" };
     render(<UpdateBanner />);
     fireEvent.click(screen.getByText("Update to 0.6.8"));
-    expect(download).toHaveBeenCalled();
+    expect(downloadAndInstall).toHaveBeenCalled();
   });
 
   it("shows download progress and blocks a second click", () => {

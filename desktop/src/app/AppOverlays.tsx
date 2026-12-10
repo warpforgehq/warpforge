@@ -3,6 +3,7 @@ import { toast } from "sonner";
 
 import AttentionToast from "@/components/AttentionToast";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { UpdateStopDialog } from "@/components/UpdateStopDialog";
 import { daemon } from "@/daemon";
 import { useTauriClose } from "@/hooks/useTauriClose";
 import type { Snapshot, TaskInfo } from "@/protocol";
@@ -75,6 +76,7 @@ export function AppOverlays({
           onConfirm={pendingQuit.confirm}
         />
       )}
+      <UpdateStopDialog />
       {pendingAgentSetup && (
         <AgentSetupDialog
           detected={pendingAgentSetup}
