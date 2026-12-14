@@ -16,12 +16,23 @@ python3 -B -m unittest discover -s bench/orchestration
 python3 bench/orchestration/run.py --against 84d68070
 ```
 
-For a live comparison, sign in to Codex CLI. Each turn uses the selected account's
-quota. Start with one pair. This command uses two fresh sessions.
+For a live comparison, sign in to Codex CLI or Claude Code. Each turn uses the
+selected account's quota. Each command below runs one pair of fresh sessions.
 
 ```sh
 python3 bench/orchestration/run.py --live --model gpt-6-luna \
   --against 84d68070 --case workflow_factory_pr
+python3 bench/orchestration/run.py --live --agent claude --model opus \
+  --against 84d68070 --case workflow_factory_pr
+```
+
+The default agent is Codex. Its default model is `gpt-6-luna`. Selecting
+`--agent claude` defaults to `opus`. To check both directions of PR delivery
+three times per prompt, run the following 12 turns.
+
+```sh
+python3 bench/orchestration/run.py --live --agent claude --against 84d68070 \
+  --case workflow_factory_pr --case workflow_child_no_pr --samples 3 --jobs 2
 ```
 
 Omit `--case` for the whole suite, or repeat it to select several cases. Omit
@@ -35,9 +46,28 @@ python3 bench/orchestration/run.py --live --model gpt-6-luna \
 ```
 
 The optional output path must be new. Each line contains a case, sample, variant,
-model and CLI version, prompt and tool fingerprints, usage, elapsed time, attempted
-calls and grading errors. Keep raw traces private and outside the checkout.
-Set `WF_EVAL_DEBUG=1` for short response previews on stderr.
+agent, model, CLI version, transport, prompt and tool fingerprints, usage, elapsed
+time, calls and grading errors. Claude reports its resolved model under `usage.model`.
+Keep raw traces private and outside the checkout. For MCP runs, set
+`WF_EVAL_DEBUG=1` for short response previews on stderr.
+
+## Test decisions when Claude cannot connect to MCP
+
+If Claude Code policy blocks the local replay server, the MCP run reports an
+infrastructure error. To measure which calls Claude proposes in text, explicitly
+select simulation. This still sends requests to Claude and uses model quota.
+
+```sh
+python3 bench/orchestration/run.py --agent claude --model claude-opus-5-5 \
+  --simulate --live --against 84d68070 --jobs 2
+```
+
+In this mode Claude receives the catalog as JSON and returns a structured list
+of proposed calls. When it needs a result to continue, the next request includes
+the preceding calls and their fixture replies, up to five requests per turn.
+No MCP server is connected. The same grader checks names, arguments and order.
+Keep `transport=simulation` results separate from `transport=mcp`. Simulation
+cannot test tool discovery, permissions or actual tool execution.
 
 ## What changes between the two runs
 
@@ -49,9 +79,10 @@ personal roles and project files are omitted. Each sample alternates which
 variant runs first. This isolates those two prompt blocks even when the same
 commit also edits tool descriptions. It does not compare two installed builds.
 
-Codex runs with low reasoning effort in an empty temporary directory, with
-user config, shell, apps, hooks and native delegation disabled. Its Warpforge MCP
-server only replays local fixtures. There is no connection to the Warpforge
+In MCP mode both CLIs run with low effort in an empty temporary directory. Codex disables
+user config, shell, apps, hooks and native delegation. Claude uses print mode,
+disables built-in tools and skills, and loads only the mock MCP configuration.
+The Warpforge MCP server only replays local fixtures. There is no connection to the Warpforge
 daemon. The server records calls before replying and checks basic schema types,
 required fields and enums. Replies are scripted per tool and case, with no live
 state transitions. A failed attempt still counts if the agent later repairs it.
@@ -83,3 +114,22 @@ In the first draft PR sample the shortened prompt produced the correct goal text
 but sent `pull_request=false` to `spawn_workflow`. That would start a child
 workflow without Factory delivery. The earlier prompt passed all three draft PR
 samples. The shortened prompt passed two. Other cases only ran once per variant.
+
+## Claude text simulation, 2026-12-14
+
+Claude Code 2.1.341, claude-opus-5-5, low effort. The two prompt blocks and tool
+definitions matched the first comparison. Team policy blocked the test MCP server.
+The results here use structured text decisions only.
+
+| Scope | Earlier | Shortened |
+| --- | ---: | ---: |
+| Ten cases, one sample each | 9/10 | 10/10 |
+| Two additional samples asking for a draft PR | 2/2 | 2/2 |
+| Two additional samples explicitly declining a PR | 2/2 | 2/2 |
+| Two additional log cursor samples | 2/2 | 2/2 |
+
+Claude proposed the correct explicit boolean in all 12 PR decisions. On the first
+log case the earlier prompt yielded `after=1841`, skipping the inclusive cursor
+1840. Both repeats used 1840. The sample is too small to establish a difference
+in reliability. These counts exclude setup probes and an incomplete pilot that
+used free-form output before the structured schema was added.

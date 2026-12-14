@@ -9,12 +9,32 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import codex_cli
 from harness import HERE, prefixes, rust_text
 from mock_mcp import validate
-from run import summarize
+from run import arguments, summarize
 
 
 class Harness(unittest.TestCase):
+    def test_agent_defaults_and_explicit_models(self):
+        codex = arguments([])
+        self.assertEqual((codex.agent, codex.model), ("codex", "gpt-6-luna"))
+        claude = arguments(["--agent", "claude"])
+        self.assertEqual(claude.model, "opus")
+        self.assertFalse(claude.live)
+        self.assertEqual(arguments(["--agent", "claude", "--model", "sonnet"]).model, "sonnet")
+
+    def test_codex_still_requires_matching_server_trace(self):
+        events = [
+            {"type": "item.completed", "item": {"type": "mcp_tool_call", "server": "warpforge",
+                                               "tool": "list_agents"}},
+            {"type": "item.completed", "item": {"type": "agent_message", "text": "No agents."}},
+            {"type": "turn.completed", "usage": {"output_tokens": 3}},
+        ]
+        with self.assertRaises(RuntimeError):
+            codex_cli.parse(events, [])
+        self.assertEqual(codex_cli.parse(events, [{"name": "list_agents"}]), {"output_tokens": 3})
+
     def test_baseline_changes_only_the_two_blocks(self):
         fixture = {
             "single": {"prefix": "runtime / visuals"},
