@@ -9,13 +9,13 @@ use crate::daemon::actor::advisor::prompt::EXECUTOR_NUDGE;
 use crate::daemon::actor::prompt::bridge_env;
 use crate::daemon::actor::prompt::mcp_servers;
 use crate::daemon::actor::prompt::MEMORY_SYSTEM;
-use crate::daemon::actor::prompt::ORCHESTRATOR_SYSTEM;
-use crate::daemon::actor::prompt::{RUNTIME_MCP_SYSTEM, VISUALS_SYSTEM};
 use crate::daemon::actor::PendingSessionStart;
 use crate::daemon::actor::{Daemon, Event};
 use crate::daemon::task::TaskStatus;
 use crate::daemon::worktree::{StartPoint, WorktreeManager};
 use crate::mcp::identity::BridgeMode;
+
+mod guidance;
 
 pub(crate) struct WorktreeRequest {
     pub(crate) project: String,
@@ -304,25 +304,12 @@ impl Daemon {
             String::new()
         };
         let base_prompt = if is_orchestrator {
-            let agents = self.available_agent_ids();
-            let roster = if agents.is_empty() {
-                String::new()
-            } else {
-                format!(
-                    "\n\nAgents you can pass to spawn_agent: {}.",
-                    agents.join(", ")
-                )
-            };
-            let workflows = self.available_workflow_ids(project);
-            let workflow_roster = if workflows.is_empty() {
-                String::new()
-            } else {
-                format!(
-                    "\n\nWorkflows you can pass to spawn_workflow: {}.",
-                    workflows.join(", ")
-                )
-            };
-            format!("{memory_prefix}{ORCHESTRATOR_SYSTEM}{roster}{workflow_roster}\n\n{RUNTIME_MCP_SYSTEM}\n\n{VISUALS_SYSTEM}\n\n{prompt}")
+            let lead = guidance::orchestrator(
+                &self.available_agent_ids(),
+                &self.available_workflow_ids(project),
+            );
+            let shared = guidance::shared();
+            format!("{memory_prefix}{lead}{shared}{prompt}")
         } else if mode == BridgeMode::Advisor {
             prompt.to_string()
         } else {
@@ -330,7 +317,8 @@ impl Daemon {
                 BridgeMode::Advised => format!("{EXECUTOR_NUDGE}\n\n"),
                 _ => String::new(),
             };
-            format!("{memory_prefix}{pr_assistant_prefix}{RUNTIME_MCP_SYSTEM}\n\n{VISUALS_SYSTEM}\n\n{nudge}{prompt}")
+            let shared = guidance::shared();
+            format!("{memory_prefix}{pr_assistant_prefix}{shared}{nudge}{prompt}")
         };
         let full_prompt = match self.runtime_context(project, task_id, include_runtime_context) {
             Some(ctx) => format!("{ctx}\n\n{base_prompt}"),
