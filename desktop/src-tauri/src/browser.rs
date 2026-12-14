@@ -23,10 +23,35 @@ const PICKER_SCRIPT: &str = include_str!("browser_picker.js");
 /// intercepted and blocked rather than followed.
 const ANNOTATE_SCHEME: &str = "wf-annotate:";
 
-/// Every child webview is labelled `browser:<tabId>`, so one namespace of
-/// labels belongs to the browser and nothing else collides with it.
+/// Every child webview is labelled `browser:<project>:<uuid>` with both parts
+/// escaped, so one namespace of labels belongs to the browser and nothing else
+/// collides with it. Tab ids are `<project>:<uuid>`; the uuid holds no `:`.
+/// @param tab_id the tab id the React side assigned
+/// @returns the webview label
 pub(crate) fn label_for(tab_id: &str) -> String {
-    format!("browser:{tab_id}")
+    match tab_id.rsplit_once(':') {
+        Some((project, uuid)) => format!("{}{}", project_prefix(project), escape(uuid)),
+        None => format!("browser:{}", escape(tab_id)),
+    }
+}
+
+/// The label prefix shared by every tab of `project`.
+fn project_prefix(project: &str) -> String {
+    format!("browser:{}:", escape(project))
+}
+
+/// Tauri labels allow only `[A-Za-z0-9-/:_]`. Every other byte, and `_` itself,
+/// becomes `_XX`, so distinct names stay distinct and `:` stays a separator.
+fn escape(part: &str) -> String {
+    let mut out = String::with_capacity(part.len());
+    for byte in part.bytes() {
+        if byte.is_ascii_alphanumeric() || byte == b'-' {
+            out.push(byte as char);
+        } else {
+            out.push_str(&format!("_{byte:02X}"));
+        }
+    }
+    out
 }
 
 #[derive(Clone, Serialize)]
@@ -265,14 +290,14 @@ pub fn browser_close(app: AppHandle, tab_id: String) -> Result<(), String> {
 }
 
 /// Close every tab belonging to a project, called when the project is removed so
-/// its native views do not outlive it. Tab ids are `<project>:<uuid>`, so the
-/// project's views all share the `browser:<project>:` label prefix.
+/// its native views do not outlive it. The project's views all share the
+/// `project_prefix` label prefix.
 #[tauri::command]
 pub fn browser_close_project(app: AppHandle, project: String) -> Result<(), String> {
     let Some(window) = app.get_window(HOST_WINDOW) else {
         return Ok(());
     };
-    let prefix = format!("browser:{project}:");
+    let prefix = project_prefix(&project);
     for webview in window.webviews() {
         if webview.label().starts_with(&prefix) {
             let _ = webview.close();
@@ -334,4 +359,45 @@ pub(crate) fn retain_wk_webview(
     platform: tauri::webview::PlatformWebview,
 ) -> Option<objc2::rc::Retained<objc2_web_kit::WKWebView>> {
     unsafe { objc2::rc::Retained::retain(platform.inner().cast()) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn is_valid_label(label: &str) -> bool {
+        label
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-/:_".contains(c))
+    }
+
+    #[test]
+    fn dotted_project_names_give_valid_labels() {
+        let label = label_for("ehealth.pis.web:1b2c-3d");
+        assert_eq!(label, "browser:ehealth_2Epis_2Eweb:1b2c-3d");
+        assert!(is_valid_label(&label));
+    }
+
+    #[test]
+    fn unicode_and_spaces_give_valid_labels() {
+        let label = label_for("мій проєкт:abc");
+        assert!(is_valid_label(&label));
+        assert!(label.starts_with(&project_prefix("мій проєкт")));
+    }
+
+    #[test]
+    fn similar_names_do_not_collide() {
+        assert_ne!(label_for("a.b:1"), label_for("a_b:1"));
+        assert_ne!(project_prefix("a.b"), project_prefix("a_b"));
+    }
+
+    #[test]
+    fn close_prefix_matches_only_its_own_project() {
+        let prefix = project_prefix("a");
+        assert!(label_for("a:uuid").starts_with(&prefix));
+        assert!(!label_for("a:b:uuid").starts_with(&prefix));
+        assert!(!label_for("ab:uuid").starts_with(&prefix));
+        assert!(!label_for("a.b:uuid").starts_with(&prefix));
+        assert!(!label_for("a_b:uuid").starts_with(&project_prefix("a.b")));
+    }
 }
