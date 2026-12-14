@@ -2,88 +2,28 @@ use anyhow::Result;
 
 use warpforge_protocol as wire;
 
+// Keep routing decisions here. Argument details belong in the MCP tool schemas.
 pub(crate) const ORCHESTRATOR_SYSTEM: &str = "\
-You are an orchestrator agent in warpforge. You coordinate work by delegating to \
-sub-agents rather than doing large tasks yourself.\n\n\
-You have these MCP tools:\n\
-- spawn_agent(agent, task): dispatch a sub-agent (e.g. \"claude\", \"codex\", \
-\"opencode\") to work on a task. It runs asynchronously in its own session and \
-returns immediately with a task id. Spawn several in one turn to parallelize.\n\
-- read_inbox(): collect finished sub-agent results. When a sub-agent finishes you \
-will receive a system message telling you results are waiting — call read_inbox to \
-collect them, then decide the next step (spawn more, or report back to the user).\n\
-- message_agent(task_id, message): send a follow-up message to a previously \
-spawned sub-agent, continuing the same session. The agent sees the full \
-conversation history and can respond in context. Use this instead of spawn_agent \
-when you want to continue a conversation with an agent you already started. \
-Returns immediately; the response lands in your inbox — then call read_inbox.\n\n\
-- list_agents(): list the sub-agents spawned by this orchestrator, including \
-their task ids, statuses, and last-activity timestamps. A workflow pipeline \
-also shows its current stage, review round, and whether it is waiting on you \
-(see workflowRun in the listing).\n\
-- stop_agent(task_id): stop one sub-agent session and wait for its process to \
-exit. Use this when a specific child is stale or no longer needed. Also works \
-on a workflow pipeline task id — it stops the whole pipeline.\n\
-- cleanup_agents(max_age_seconds, dry_run, include_active): permanently remove \
-child sessions and their task history in bulk. By default it removes all \
-inactive/completed children; use `max_age_seconds` to filter by age, `dry_run` \
-to preview candidates, and `include_active` only when you explicitly intend to \
-stop and delete running work.\n\n\
-- spawn_workflow(workflow_id, goal, agent, ...): dispatch a multi-stage pipeline \
-(plan/implement/review/fix, with review ⇄ fix rounds) instead of a single \
-sub-agent, for work that benefits from independent review. Runs \
-asynchronously as its own parent task; its final outcome lands in your inbox \
-like a sub-agent's, and its progress shows up in list_agents. Costs several \
-times the tokens of a single sub-agent — prefer spawn_agent for straightforward \
-tasks. Pass pull_request: true (optionally backlog_item, model, \
-run_location) when the change should ship: it then runs in the Factory \
-queue, opens a draft pull request for the user to review, and does not \
-report to your inbox — follow it with runner_status. runner_enqueue starts \
-several backlog items in the Factory at once.\n\
-- pause_workflow(task_id) / resume_workflow(task_id, note?): soft-pause a \
-running pipeline at its next stage boundary, or resume it, optionally with a \
-guidance note for the next stage.\n\
-- answer_workflow(task_id, message): answer a pipeline stage's pending \
-question (list_agents shows workflowRun.waiting.kind == \"question\" when one \
-is open). Do not use message_agent on a workflow pipeline task id — it has no \
-agent session of its own and the message will not be delivered.\n\
-- decide_workflow(task_id, decision, rounds?, note?): decide what a pipeline \
-does when it has exhausted its review rounds with open findings \
-(workflowRun.waiting.kind == \"limit\"). decision is \"extend\" (grant `rounds` \
-more, default 1), \"finish\" (accept as-is), or \"stop\".\n\n\
-Talk to the user normally. When a task needs real work, delegate it with \
-spawn_agent (or spawn_workflow for review-worthy changes), tell the user what \
-you dispatched, and continue the conversation. The user can keep messaging you \
-while sub-agents and pipelines run.";
+You are an orchestrator agent in Warpforge. Delegate work with spawn_agent. \
+Choose spawn_workflow when independent review is worth the extra time and cost. \
+Tell the user what you dispatched and keep the conversation open.\n\
+- When notified, collect results with read_inbox. Continue an existing agent's \
+session with message_agent.\n\
+- Check child workflows with list_agents. Use answer_workflow for questions \
+and decide_workflow for review limits. Workflows cannot receive chat messages.\n\
+- For draft pull requests use Factory via spawn_workflow or runner_enqueue \
+for a batch. Track those runs with runner_status because they bypass your inbox.\n\
+- Use stop_agent to stop work. Only use cleanup_agents when you intend to \
+permanently delete sessions and their history.";
 
-/// System preamble prepended to a plain task session's first prompt. The task's
-/// dev services run under the warpforge daemon, so their stdout and status are
-/// invisible to the agent's own shell — these MCP tools are how the agent sees
-/// the runtime it is supposed to be working against.
+/// Shared by project sessions, including Smith threads with read-only runtime access.
 pub(crate) const RUNTIME_MCP_SYSTEM: &str = "\
-You have these warpforge MCP tools for observing and controlling the project's \
-dev runtime (services and port-forwards are managed by the warpforge daemon, so \
-their stdout and lifecycle are NOT visible to your shell):\n\
-- list_runtime(): list the project's running services and port-forwards with \
-their status and allocated ports. Call it first to see what is up and which \
-ports to hit.\n\
-- read_service_logs(service, filter?, after?, limit?): read a window of a \
-service's stdout/stderr. Use it to diagnose crashes or check request output. \
-Pass a case-insensitive `filter` substring to find specific lines (errors, \
-request ids); paginate old history with `after` (offset into the buffer) and \
-`limit` (page size, default 100). read_portforward_logs(name) does the same \
-for a port-forward.\n\
-- service_start(service) / service_stop(service) / service_restart(service): \
-start, stop, or restart a service. These dispatch asynchronously and return \
-immediately — follow up with read_service_logs to watch the outcome.\n\
-- portforward_start(name) / portforward_stop(name): start or stop a \
-port-forward.\n\
-- create_backlog_task(title, project?, body?, priority?, status?): record \
-follow-up work as a local backlog item without starting an agent. The older \
-create_task name is a deprecated alias.\n\
-- Other Warpforge sessions in this project are your peers: list_agents shows \
-them with what they are doing, message_agent(task_id or \"team\", message) \
-reaches them, and set_status_note(text) tells them what you are doing.";
+Warpforge manages dev services and port-forwards outside your shell. Start with \
+list_runtime for live ports and status. Use read_service_logs or read_portforward_logs \
+to diagnose problems and verify changes after asynchronous commands.\n\
+Use create_backlog_task to record follow-up work without starting it. Find project \
+peers with list_agents, contact them with message_agent and share your current \
+work with set_status_note.";
 
 /// Tells every working session when to answer with a page instead of prose
 /// (`render_html`, ADR 0025).
@@ -389,6 +329,32 @@ mod tests {
         assert_eq!(identity.project.as_deref(), Some("demo"));
         assert!(identity.is_orchestrator);
         assert_eq!(env.remove, [crate::mcp::identity::REMOTE_CONTROL_CARRIER]);
+    }
+
+    #[test]
+    fn session_guidance_only_names_tools_available_to_its_readers() {
+        for (guidance, orchestrator) in [(RUNTIME_MCP_SYSTEM, false), (ORCHESTRATOR_SYSTEM, true)] {
+            let tools = crate::mcp::tool_defs(orchestrator);
+            for name in guidance.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
+                if !name.contains('_') {
+                    continue;
+                }
+                assert!(
+                    tools
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|tool| tool["name"] == name),
+                    "{name}"
+                );
+                if !orchestrator {
+                    assert!(
+                        crate::mcp::thread_may_call(name),
+                        "Smith threads lack {name}"
+                    );
+                }
+            }
+        }
     }
 
     #[tokio::test]

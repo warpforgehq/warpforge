@@ -7,12 +7,11 @@ pub(super) fn defs() -> Vec<Value> {
     vec![
         json!({
             "name": "list_agents",
-            "description": "List the other Warpforge sessions you can talk to, across every \
-                harness (Claude, Codex, …), by task title — not this harness's own built-in \
-                agents. Each entry has a relation: `child` for a sub-agent you spawned (an \
-                orchestrator only), `peer` for another session working in this project, with \
-                its status and the note it set about what it is doing, then the channels you \
-                can post to. Message any of them with message_agent.",
+            "description": "List other Warpforge sessions across harnesses by task title, status \
+                and activity note, plus channels you can post to. Peers work in this project. \
+                Orchestrators also see their children. For child workflows, workflowRun shows \
+                the stage, review round and pending questions or decisions. Use message_agent \
+                only for sessions with a chat, not workflow pipelines.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -27,9 +26,10 @@ pub(super) fn defs() -> Vec<Value> {
             "name": "message_agent",
             "description": "Send a message to another Warpforge session (any harness), named by \
                 the task id list_agents gives. A sub-agent you spawned gets it as a follow-up \
-                and its result reaches your inbox (read_inbox). A peer gets it as its next turn \
-                — a busy peer when it is free, an idle one when it is next resumed — and \
-                answers with message_agent if it wants to. task_id \"team\" posts to the \
+                in its own session, with its history, and its result reaches your inbox \
+                (read_inbox). A peer gets it as its next turn — a busy peer when it is free, \
+                an idle one when it is next resumed — and may reply with message_agent. \
+                task_id \"team\" posts to the \
                 project's team channel instead: it wakes nobody, and every peer reads it with \
                 its next prompt; a peer the post @mentions (by title or task id) is also sent it \
                 as a direct message. \"#name\" posts to a named channel you are a member of \

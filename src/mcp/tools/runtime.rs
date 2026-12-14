@@ -25,95 +25,18 @@ pub(super) fn defs() -> Vec<Value> {
                 }
             }
         }),
-        json!({
-        "name": "read_service_logs",
-             "description": "Read a window of a dev service's retained stdout/stderr log \
-                lines. Use to diagnose why a service failed, inspect request output, or \
-                tail recent output. Fetch is non-destructive. Lines carry UTC timestamps \
-                by default; filter runs over the whole buffer (grep | tail) and context \
-                adds surrounding lines (grep -C). Poll new lines cheaply by passing the \
-                previous response's nextSeq as `after`.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "project": {
-                        "type": "string",
-                        "description": "Optional project name. Defaults to the current project."
-                    },
-                    "service": {
-                        "type": "string",
-                        "description": "Service name as declared in .warpforge.yaml (see list_runtime)."
-                    },
-                    "after": {
-                        "type": "integer",
-                        "description": "Monotonic log cursor (a sequence number). Return lines with seq >= after (start from this cursor). Start with 0 to read from the oldest retained line, then pass the `nextSeq` from a previous response to cheaply poll for new lines. Stable even as the ring buffer drops old lines."
-                    },
-                    "before": {
-                        "type": "integer",
-                        "description": "Optional upper sequence bound: return only lines with seq < before. With `after` it reads an exact seq range, such as one a user attached to the chat."
-                    },
-                    "limit": {
-                        "type": "integer",
-                        "description": "Maximum number of lines to return (newest kept). Defaults to 100."
-                    },
-                    "filter": {
-                        "type": "string",
-                        "description": "Optional case-insensitive substring. Runs over the whole retained buffer, then the newest `limit` matching lines are kept (grep | tail)."
-                    },
-                    "context": {
-                        "type": "integer",
-                        "description": "Include N lines of surrounding context before and after each filter match (like grep -C). Ignored when no filter is given. Defaults to 0."
-                    },
-                    "timestamps": {
-                        "type": "boolean",
-                        "description": "Prepend a UTC timestamp to each line (like kubectl --timestamps). Defaults to true. Set false to return raw lines."
-                    }
-                },
-                "required": ["service"]
-            }
-        }),
-        json!({
-            "name": "read_portforward_logs",
-            "description": "Read a window of a port-forward's retained log lines.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "project": {
-                        "type": "string",
-                        "description": "Optional project name. Defaults to the current project."
-                    },
-                    "name": {
-                        "type": "string",
-                        "description": "Port-forward name as declared in .warpforge.yaml (see list_runtime)."
-                    },
-                    "after": {
-                        "type": "integer",
-                        "description": "Monotonic log cursor (a sequence number). Return lines with seq >= after (start from this cursor). Start with 0 to read from the oldest retained line, then pass the `nextSeq` from a previous response to cheaply poll for new lines. Stable even as the ring buffer drops old lines."
-                    },
-                    "before": {
-                        "type": "integer",
-                        "description": "Optional upper sequence bound: return only lines with seq < before. With `after` it reads an exact seq range, such as one a user attached to the chat."
-                    },
-                    "limit": {
-                        "type": "integer",
-                        "description": "Maximum number of lines to return (newest kept). Defaults to 100."
-                    },
-                    "filter": {
-                        "type": "string",
-                        "description": "Optional case-insensitive substring. Runs over the whole retained buffer, then the newest `limit` matching lines are kept (grep | tail)."
-                    },
-                    "context": {
-                        "type": "integer",
-                        "description": "Include N lines of surrounding context before and after each filter match (like grep -C). Ignored when no filter is given. Defaults to 0."
-                    },
-                    "timestamps": {
-                        "type": "boolean",
-                        "description": "Prepend a UTC timestamp to each line (like kubectl --timestamps). Defaults to true. Set false to return raw lines."
-                    }
-                },
-                "required": ["name"]
-            }
-        }),
+        log_reader(
+            "read_service_logs",
+            "Read retained stdout and stderr to diagnose failures or inspect requests.",
+            "service",
+            "Service name from list_runtime.",
+        ),
+        log_reader(
+            "read_portforward_logs",
+            "Read a port-forward's retained log lines.",
+            "name",
+            "Port-forward name from list_runtime.",
+        ),
         json!({
             "name": "service_start",
             "description": "Start a dev service (async; returns immediately, the service \
@@ -209,4 +132,46 @@ pub(super) fn defs() -> Vec<Value> {
             }
         }),
     ]
+}
+
+fn log_reader(name: &str, description: &str, key: &str, key_description: &str) -> Value {
+    json!({
+        "name": name,
+        "description": description,
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": {
+                    "type": "string",
+                    "description": "Optional project name. Defaults to the current project."
+                },
+                (key): { "type": "string", "description": key_description },
+                "after": {
+                    "type": "integer",
+                    "description": "Inclusive sequence number. Use the cursor printed in the last response or logSeq from list_runtime to read new lines. Defaults to 0."
+                },
+                "before": {
+                    "type": "integer",
+                    "description": "Optional upper sequence bound: return only lines with seq < before. With `after` it reads an exact seq range, such as one a user attached to the chat."
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Maximum number of lines to return (newest kept). Defaults to 100."
+                },
+                "filter": {
+                    "type": "string",
+                    "description": "Optional case-insensitive substring. Runs over the whole retained buffer, then the newest `limit` matching lines are kept (grep | tail)."
+                },
+                "context": {
+                    "type": "integer",
+                    "description": "Include N lines of surrounding context before and after each filter match (like grep -C). Ignored when no filter is given. Defaults to 0."
+                },
+                "timestamps": {
+                    "type": "boolean",
+                    "description": "Prepend a UTC timestamp to each line (like kubectl --timestamps). Defaults to true. Set false to return raw lines."
+                }
+            },
+            "required": [key]
+        }
+    })
 }

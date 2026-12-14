@@ -50,7 +50,8 @@ pub(super) fn defs() -> Value {
         {
             "name": "stop_agent",
             "description": "Hard-stop one sub-agent session owned by this orchestrator. \
-                The task remains in history so its result and context are not lost.",
+                The task remains in history so its result and context are not lost. On a \
+                workflow pipeline's task id it stops the whole pipeline.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
