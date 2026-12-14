@@ -71,7 +71,7 @@ pub(crate) fn service_origins(snapshot: &wire::Snapshot, project: &str) -> Vec<S
 /// @returns the URL to load and its origin, or why it is not a web page
 pub(crate) fn web_url(url: &str) -> Result<(String, String), String> {
     let trimmed = url.trim();
-    let candidate = if trimmed.contains("://") {
+    let candidate = if trimmed.contains("://") || has_scheme(trimmed) {
         trimmed.to_string()
     } else {
         format!("http://{trimmed}")
@@ -84,6 +84,19 @@ pub(crate) fn web_url(url: &str) -> Result<(String, String), String> {
             "only http and https pages can be opened, not {other}: URLs"
         )),
     }
+}
+
+/// Whether `url` opens with a scheme such as `about:` or `javascript:`, as
+/// opposed to a `host:port` shorthand, whose part after `:` is a port number.
+fn has_scheme(url: &str) -> bool {
+    let Some((scheme, rest)) = url.split_once(':') else {
+        return false;
+    };
+    let mut chars = scheme.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+        && !rest.is_empty()
+        && !rest.starts_with(|c: char| c.is_ascii_digit())
 }
 
 #[cfg(test)]
@@ -141,6 +154,35 @@ mod tests {
         );
         assert!(web_url("javascript:alert(1)").is_err());
         assert!(web_url("file:///etc/passwd").is_err());
+    }
+
+    #[test]
+    fn non_web_schemes_without_slashes_get_a_clear_error() {
+        for (url, scheme) in [
+            ("about:blank", "about"),
+            ("javascript:alert(1)", "javascript"),
+            ("file:foo", "file"),
+            ("data:text/html,hi", "data"),
+        ] {
+            assert_eq!(
+                web_url(url).unwrap_err(),
+                format!("only http and https pages can be opened, not {scheme}: URLs")
+            );
+        }
+    }
+
+    #[test]
+    fn host_port_shorthand_still_means_http() {
+        assert_eq!(
+            web_url("localhost:4200").unwrap().0,
+            "http://localhost:4200/"
+        );
+        assert_eq!(
+            web_url("127.0.0.1:8080/x").unwrap().0,
+            "http://127.0.0.1:8080/x"
+        );
+        assert_eq!(web_url("[::1]:4000").unwrap().0, "http://[::1]:4000/");
+        assert_eq!(web_url("example.com").unwrap().0, "http://example.com/");
     }
 
     #[test]
