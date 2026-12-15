@@ -64,6 +64,27 @@ def digest(data):
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:12]
 
 
+def well_formed(agent, event):
+    if not isinstance(event, dict) or not isinstance(event.get("type"), str):
+        return False
+    kind = event["type"]
+    if agent == "codex" and kind == "item.completed":
+        item = event.get("item")
+        return isinstance(item, dict) and isinstance(item.get("type"), str) and (
+            item["type"] != "agent_message" or isinstance(item.get("text"), str))
+    if agent == "opencode":
+        part = event.get("part", {})
+        if not isinstance(part, dict):
+            return False
+        if kind == "tool_use":
+            state = part.get("state")
+            return (isinstance(part.get("tool"), str) and isinstance(state, dict)
+                    and isinstance(state.get("input", {}), dict))
+        if kind == "text":
+            return isinstance(part.get("text", ""), str)
+    return True
+
+
 def invoke(directory, prefix, tools, step, model, timeout, agent, simulate_only, session):
     if simulate_only:
         calls, usage = simulate(directory, prefix, tools, step, model, timeout)
@@ -95,7 +116,7 @@ def invoke(directory, prefix, tools, step, model, timeout, agent, simulate_only,
     if proc.returncode and agent != "opencode":
         raise RuntimeError(f"{agent} exited with {proc.returncode}: {(err or output)[-650:]}")
     events = [json.loads(line) for line in output.splitlines() if line.strip()]
-    if any(not isinstance(e, dict) or not isinstance(e.get("type"), str) for e in events):
+    if not all(well_formed(agent, e) for e in events):
         raise RuntimeError(f"malformed {agent} event")
     if not (directory / "ready").exists():
         raise RuntimeError(f"{agent} did not load the mock MCP tools")

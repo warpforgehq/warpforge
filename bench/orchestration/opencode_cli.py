@@ -1,4 +1,5 @@
 """OpenCode runs in a fresh session per scenario with only the mock MCP tools allowed."""
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -58,9 +59,27 @@ def cleanup(directory):
             raise RuntimeError(f"could not clean up session {sid}")
 
 
+DENIED = re.compile(r"prevents you from using this specific tool call|"
+                    r"rejected permission to use this specific tool call", re.I)
+INVALID = re.compile(r"was called with invalid arguments|invalid input for tool", re.I)
+
+
+def refusal(state):
+    if state.get("status") != "error":
+        return None
+    error = str(state.get("error", "")).strip()
+    if error.lower() == "permission denied" or DENIED.search(error):
+        return "permission denied"
+    if error.lower() == "invalid arguments" or INVALID.search(error):
+        return "invalid arguments"
+    return None
+
+
 def parse(events, calls):
     sessions = set()
+    logged = Counter((c["name"], json.dumps(c["arguments"], sort_keys=True)) for c in calls)
     attempted = []
+    refusals = []
     rejected = []
     steps = []
     for event in events:
@@ -75,25 +94,38 @@ def parse(events, calls):
             sessions.add(event["sessionID"])
         part = event.get("part", {})
         if kind == "tool_use":
-            tool = part.get("tool", "")
-            state = part.get("state", {})
-            # Only explicit client-side refusals explain a missing server call.
-            if state.get("status") == "error" and re.search(
-                    r"permission denied|permission.*reject|invalid (?:tool )?(?:arguments|input)|schema validation",
-                    str(state.get("error", "")), re.I):
-                rejected.append(dict(name=tool.removeprefix("warpforge_"), arguments=state.get("input", {}),
-                                     errors=["tool attempt rejected by OpenCode"]))
-                continue
-            if not tool.startswith("warpforge_"):
-                raise RuntimeError("unexpected tool outside Warpforge")
-            attempted.append((tool[len("warpforge_"):], json.dumps(state.get("input", {}), sort_keys=True)))
+            tool = part["tool"]
+            state = part["state"]
+            name = tool.removeprefix("warpforge_")
+            entry = (name, json.dumps(state.get("input", {}), sort_keys=True))
+            reason = refusal(state)
+            if reason:
+                refusals.append((tool, state, entry, reason))
+            else:
+                if not tool.startswith("warpforge_"):
+                    raise RuntimeError("unexpected tool outside Warpforge")
+                attempted.append(entry)
         if kind == "step_finish":
             steps.append(part)
     if len(sessions) != 1 or not steps or steps[-1].get("reason") != "stop":
         raise RuntimeError("OpenCode did not finish in one session")
     if not any(e.get("type") == "text" and e.get("part", {}).get("text", "").strip() for e in events):
         raise RuntimeError("no final response")
-    if sorted(attempted) != sorted((c["name"], json.dumps(c["arguments"], sort_keys=True)) for c in calls):
+    attempted_counts = Counter(attempted)
+    if any(count > logged[entry] for entry, count in attempted_counts.items()):
+        raise RuntimeError("OpenCode and the mock server disagree on attempted tools")
+    remaining = logged - attempted_counts
+    for tool, state, entry, reason in refusals:
+        # A server-recorded call with a refusal-like error is an ordinary attempt.
+        if remaining[entry] > 0:
+            remaining[entry] -= 1
+            if not tool.startswith("warpforge_"):
+                raise RuntimeError("unexpected tool outside Warpforge")
+            continue
+        # Only an explicit client-side refusal explains a call the mock never received.
+        rejected.append(dict(name=entry[0], arguments=state.get("input", {}),
+                             errors=[f"{entry[0]} attempt refused by OpenCode: {reason}"]))
+    if any(remaining.values()):
         raise RuntimeError("OpenCode and the mock server disagree on attempted tools")
     # These diagnostic entries never reached MCP and always fail the scenario.
     calls.extend(rejected)

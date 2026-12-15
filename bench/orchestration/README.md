@@ -185,3 +185,29 @@ In a separate paired test of draft PR and child workflow requests, both
 four attempts each. Both scored three out of four on the full trace.
 A setup probe also showed that Flash can omit the flag on a draft PR request.
 Keep checking this choice on each model.
+
+## Full Claude simulation, 2026-12-15
+
+Claude Code 2.1.341, claude-opus-5-5, low effort, current prompt at 5412fee3.
+The team policy still blocked the mock MCP server. This run used structured
+text proposals for all 100 scenarios (121 user turns), one sample each.
+The model proposed 56 distinct tools in completed first attempts.
+
+| Selection | Passed | Extra reads only | Other failures | Incomplete |
+| --- | ---: | ---: | ---: | ---: |
+| Core | 10 | 0 | 0 | 0 |
+| Tool | 43 | 2 | 0 | 1 |
+| Decision | 21 | 2 | 0 | 0 |
+| Multi | 17 | 2 | 2 | 0 |
+| Total | 91 | 6 | 2 | 1 |
+
+The worker start case exhausted five simulation rounds. Its separate retry
+passed and proposed the remaining tool, `service_start`. The two multi-turn
+failures were a proposed API restart before clarification and repeated log
+reads beyond the expected trace. The extra-reads diagnostic keeps calls to
+tools named in the fixture, so it can miss repeated reads.
+
+All seven scenarios using `spawn_workflow` or `runner_enqueue` passed. For
+the two explicit, opposite requests in the core group, Claude proposed
+`pull_request=true` for the draft PR and `false` for the child workflow.
+These results do not test how Claude discovers tools or executes MCP calls.
