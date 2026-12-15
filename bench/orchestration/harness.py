@@ -11,9 +11,11 @@ import tempfile
 
 import claude_cli
 import codex_cli
+import opencode_cli
+from mock_mcp import Replay
 from simulation import simulate
 
-AGENTS = {"codex": codex_cli, "claude": claude_cli}
+AGENTS = {"codex": codex_cli, "claude": claude_cli, "opencode": opencode_cli}
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -62,33 +64,89 @@ def digest(data):
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:12]
 
 
-def run_turn(prefix, tools, case, model, timeout, agent="codex", simulate_only=False):
+def invoke(directory, prefix, tools, step, model, timeout, agent, simulate_only, session):
+    if simulate_only:
+        calls, usage = simulate(directory, prefix, tools, step, model, timeout)
+        return calls, usage, ""
+    adapter = AGENTS[agent]
+    for name in ("ready", "calls.jsonl"):
+        (directory / name).unlink(missing_ok=True)
+    (directory / "fixture.json").write_text(json.dumps({
+        "tools": tools, "replies": step["replies"],
+    }))
+    env = None
+    if agent == "opencode":
+        cmd = adapter.command(directory, model, session)
+        env = adapter.environment(directory)
+    else:
+        cmd = adapter.command(directory, model)
+    with subprocess.Popen(cmd, cwd=directory, env=env, text=True, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True) as proc:
+        try:
+            output, err = proc.communicate(prefix + step["prompt"], timeout=timeout)
+        except BaseException:
+            if proc.poll() is None:
+                os.killpg(proc.pid, signal.SIGKILL)
+            proc.communicate()
+            raise
+    if "MCP server blocked by enterprise policy: warpforge" in err:
+        raise RuntimeError("Claude policy blocked the mock MCP server. "
+                           "Use --simulate for a separate text-only decision test.")
+    if proc.returncode and agent != "opencode":
+        raise RuntimeError(f"{agent} exited with {proc.returncode}: {(err or output)[-650:]}")
+    events = [json.loads(line) for line in output.splitlines() if line.strip()]
+    if any(not isinstance(e, dict) or not isinstance(e.get("type"), str) for e in events):
+        raise RuntimeError(f"malformed {agent} event")
+    if not (directory / "ready").exists():
+        raise RuntimeError(f"{agent} did not load the mock MCP tools")
+    path = directory / "calls.jsonl"
+    calls = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    usage = adapter.parse(events, calls)
+    if proc.returncode:
+        raise RuntimeError(f"{agent} exited with {proc.returncode}")
+    if agent == "codex":
+        replies = [e["item"]["text"] for e in events if e["type"] == "item.completed"
+                   and e["item"]["type"] == "agent_message"]
+    else:
+        replies = [e.get("result") for e in events if e["type"] == "result"]
+    return calls, usage, replies[-1] if replies else ""
+
+
+def replay(step, calls, response):
+    results = Replay(step["replies"])
+    actions = []
+    for c in calls:
+        result = "\n".join(c["errors"]) or results.reply(c["name"], c["arguments"])
+        actions.append(dict(name=c["name"], arguments=c["arguments"], result=result))
+    return dict(user=step["prompt"], actions=actions, assistant=response)
+
+
+def run_sequence(prefix, tools, steps, model, timeout, agent, simulate_only):
+    traces, stats, history = [], [], []
+    session = None
     with tempfile.TemporaryDirectory(prefix="wf-eval-") as tmp:
-        directory = Path(tmp)
-        if simulate_only:
-            return simulate(directory, prefix, tools, case, model, timeout)
-        adapter = AGENTS[agent]
-        (directory / "fixture.json").write_text(json.dumps({
-            "tools": tools, "replies": case["replies"],
-        }))
-        with subprocess.Popen(adapter.command(directory, model), cwd=tmp, text=True,
-                              stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE, start_new_session=True) as proc:
-            try:
-                output, err = proc.communicate(prefix + case["prompt"], timeout=timeout)
-            except BaseException:
-                if proc.poll() is None:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                proc.communicate()
-                raise
-        if "MCP server blocked by enterprise policy: warpforge" in err:
-            raise RuntimeError("Claude policy blocked the mock MCP server. "
-                               "Use --simulate for a separate text-only decision test.")
-        if proc.returncode:
-            raise RuntimeError(f"{agent} exited with {proc.returncode}: {(err or output)[-650:]}")
-        events = [json.loads(line) for line in output.splitlines() if line.strip()]
-        if not (directory / "ready").exists():
-            raise RuntimeError(f"{agent} did not load the mock MCP tools")
-        path = directory / "calls.jsonl"
-        calls = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
-        return calls, adapter.parse(events, calls)
+        try:
+            for step in steps:
+                context = "" if session else prefix
+                if history:
+                    context += "\nEarlier turns (completed):\n" + json.dumps(history, ensure_ascii=False)
+                    context += "\nCurrent user message:\n"
+                calls, usage, response = invoke(Path(tmp), context, tools, step, model, timeout,
+                                                agent, simulate_only, session)
+                if agent == "opencode":
+                    if session and session != usage["session"]:
+                        raise RuntimeError("OpenCode switched sessions during a scenario")
+                    session = usage["session"]
+                else:
+                    history.append(replay(step, calls, response))
+                traces.append(calls)
+                stats.append(usage)
+        finally:
+            if agent == "opencode":
+                opencode_cli.cleanup(Path(tmp))
+    return traces, stats[0] if len(stats) == 1 else {"turns": stats}
+
+
+def run_turn(prefix, tools, case, model, timeout, agent="codex", simulate_only=False):
+    traces, stats = run_sequence(prefix, tools, [case], model, timeout, agent, simulate_only)
+    return traces[0], stats

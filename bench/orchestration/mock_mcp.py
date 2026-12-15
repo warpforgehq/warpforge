@@ -27,8 +27,37 @@ def validate(schema, value, path="arguments"):
     return errors
 
 
+class Replay:
+    """Replay only the current turn. Some actions change subsequent read results."""
+
+    def __init__(self, replies):
+        self.replies = replies
+        self.positions = {}
+        self.overrides = {}
+
+    def reply(self, name, args):
+        if name in self.overrides:
+            required, value = self.overrides[name]
+            if all(args.get(k) == v for k, v in required.items()):
+                return value
+        result = self.replies.get(name, "No additional information.")
+        if isinstance(result, list):
+            index = self.positions.get(name, 0)
+            self.positions[name] = index + 1
+            if index >= len(result):
+                return "No additional information."
+            result = result[index]
+        if isinstance(result, dict):
+            if all(args.get(k) == v for k, v in result["when"].items()):
+                self.overrides.update(result["after"])
+                return result["text"]
+            return "Target not found."
+        return result
+
+
 def serve(directory):
     fixture = json.loads((directory / "fixture.json").read_text())
+    replay = Replay(fixture["replies"])
     tools = {t["name"]: t for t in fixture["tools"]}
     for line in sys.stdin:
         request = json.loads(line)
@@ -53,7 +82,7 @@ def serve(directory):
                       if name in tools else [f"unknown tool {name}"])
             with (directory / "calls.jsonl").open("a") as out:
                 print(json.dumps({"name": name, "arguments": args, "errors": errors}), file=out)
-            text = "\n".join(errors) or fixture["replies"].get(name, "No additional information.")
+            text = "\n".join(errors) or replay.reply(name, args)
             result = {"content": [{"type": "text", "text": text}], "isError": bool(errors)}
         elif method == "ping":
             result = {}

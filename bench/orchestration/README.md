@@ -1,54 +1,65 @@
 # Orchestration evals
 
-Measure which Warpforge tools a model actually calls, including arguments, targets,
-order and unwanted side effects. These cases cover delegation, workflow decisions,
-Factory delivery, backlog notes, service logs and a question that needs no tools.
-They do not grade prose, code quality, the desktop UI or the implementation of a tool.
+Measure how an agent chooses Warpforge tools, arguments, targets and call order.
+The suite has 100 scenarios (121 user turns). It checks all 57 current project
+tools, excluding the deprecated `create_task` alias. This is coverage of the
+**expected calls**. The model can miss tools, and the mock never executes their
+implementations. The checks do not grade prose, code quality or the desktop UI.
 
 ## Run locally
 
-Run from the repo root with Python 3.9+ and the Rust toolchain. The offline checks
-do not need a model. The second command compiles a test-only fixture exporter and
-checks the chosen cases against the real project tool names.
+Run from the repo root with Python 3.9+ and the Rust toolchain. These offline
+commands need no account. The runner compiles a test-only fixture exporter,
+validates the scenarios against each mode's actual tool definitions and fails
+if a new tool lacks a dedicated case.
 
 ```sh
 python3 -B -m unittest discover -s bench/orchestration
-python3 bench/orchestration/run.py --against 84d68070
+python3 bench/orchestration/run.py --agent opencode --list
+python3 bench/orchestration/run.py --agent opencode --against 84d68070
 ```
 
-For a live comparison, sign in to Codex CLI or Claude Code. Each turn uses the
-selected account's quota. Each command below runs one pair of fresh sessions.
+Sign in to the chosen CLI first. Only `--live` starts model requests. Each request
+uses that account's quota. For a small DeepSeek Flash check, try both directions
+of the pull request decision.
 
 ```sh
-python3 bench/orchestration/run.py --live --model gpt-6-luna \
-  --against 84d68070 --case workflow_factory_pr
-python3 bench/orchestration/run.py --live --agent claude --model opus \
-  --against 84d68070 --case workflow_factory_pr
+python3 bench/orchestration/run.py --agent opencode --live \
+  --case workflow_factory_pr --case workflow_child_no_pr
 ```
 
-The default agent is Codex. Its default model is `gpt-6-luna`. Selecting
-`--agent claude` defaults to `opus`. To check both directions of PR delivery
-three times per prompt, run the following 12 turns.
+Choose `--agent opencode` for `opencode-go/deepseek-v4.1-flash`, `--agent claude`
+for `opus`, or `--agent codex` (the default) for `gpt-6-luna`. Use `--model` to
+override the model ID. OpenCode takes a full `provider/model` ID.
+
+| Selection | Scenarios | What it exercises |
+| --- | ---: | --- |
+| `--group core` | 10 | Original delegation, workflow, Factory, log and backlog checks (default) |
+| `--group tool` | 46 | Specific tool choices, arguments and targets |
+| `--group decision` | 23 | Whether to act, which action to take and when to stop |
+| `--group multi` | 21 | A second user message changes or clarifies the request |
+| `--group all` | 100 | Full suite (121 turns) |
+
+Repeat `--case` to select individual scenarios. With no selection, offline and
+live runs use the 10 core scenarios (**10 turns per sample per prompt**). Use
+`--group all` to run **all 121 turns per sample per prompt**, and `--list`
+with no selection to show all cases. Omit `--against` to run only the working
+copy. To compare a prompt edit against its starting point, pass `--against HEAD`
+before committing. For example, the following commands run a single full suite
+and a paired comparison of the ten core cases (60 turns).
 
 ```sh
-python3 bench/orchestration/run.py --live --agent claude --against 84d68070 \
-  --case workflow_factory_pr --case workflow_child_no_pr --samples 3 --jobs 2
+python3 bench/orchestration/run.py --agent opencode --live --group all --jobs 3 --timeout 150 \
+  --out "${TMPDIR:-/tmp}/wf-flash.jsonl"
+python3 bench/orchestration/run.py --agent codex --live --group core \
+  --against HEAD --samples 3 --jobs 2 --out "${TMPDIR:-/tmp}/wf-core.jsonl"
 ```
 
-Omit `--case` for the whole suite, or repeat it to select several cases. Omit
-`--against` to run only the working copy. To compare a prompt edit against the
-version you started from, pass `--against HEAD` before committing it. For ten
-cases, two variants and three samples, budget 60 turns. Two jobs can overlap.
-
-```sh
-python3 bench/orchestration/run.py --live --model gpt-6-luna \
-  --against HEAD --samples 3 --jobs 2 --out "${TMPDIR:-/tmp}/wf-eval.jsonl"
-```
-
-The optional output path must be new. Each line contains a case, sample, variant,
-agent, model, CLI version, transport, prompt and tool fingerprints, usage, elapsed
-time, calls and grading errors. Claude reports its resolved model under `usage.model`.
-Keep raw traces private and outside the checkout. For MCP runs, set
+The optional output path must be new. Each line contains a scenario, sample,
+variant, agent, model, CLI version, transport, prompt and tool fingerprints,
+usage, elapsed time, calls with turn numbers and grading errors. Multi-turn usage
+appears in `usage.turns`. OpenCode reports estimated costs for completed scenarios.
+Keep traces private and outside the checkout. Codex and Claude MCP runs support
 `WF_EVAL_DEBUG=1` for short response previews on stderr.
 
 ## Test decisions when Claude cannot connect to MCP
@@ -59,7 +70,7 @@ select simulation. This still sends requests to Claude and uses model quota.
 
 ```sh
 python3 bench/orchestration/run.py --agent claude --model claude-opus-5-5 \
-  --simulate --live --against 84d68070 --jobs 2
+  --simulate --live --group core --against 84d68070 --jobs 2
 ```
 
 In this mode Claude receives the catalog as JSON and returns a structured list
@@ -79,13 +90,23 @@ personal roles and project files are omitted. Each sample alternates which
 variant runs first. This isolates those two prompt blocks even when the same
 commit also edits tool descriptions. It does not compare two installed builds.
 
-In MCP mode both CLIs run with low effort in an empty temporary directory. Codex disables
-user config, shell, apps, hooks and native delegation. Claude uses print mode,
+In MCP mode each scenario starts in an empty temporary directory. Codex and
+Claude use low effort. Codex disables user config, shell, apps, hooks and native delegation. Claude uses print mode,
 disables built-in tools and skills, and loads only the mock MCP configuration.
+OpenCode uses its normal account and default effort with a fresh session,
+`--pure`, an isolated configuration and permissions limited to `warpforge_*`.
+It continues the same session for follow-ups. After the scenario the runner
+deletes only sessions matching the temporary directory and its unique title.
+An interrupted process may leave a session named `wf-eval-*` in OpenCode.
+Codex and Claude use ephemeral calls. Follow-ups include a replay of earlier
+user messages, recorded calls, observed replies and the preceding final answer
+(when available). They never receive later prompts or the expected trace.
+
 The Warpforge MCP server only replays local fixtures. There is no connection to the Warpforge
 daemon. The server records calls before replying and checks basic schema types,
-required fields and enums. Replies are scripted per tool and case, with no live
-state transitions. A failed attempt still counts if the agent later repairs it.
+required fields and enums. Replies are scripted per tool in call order within
+each turn. Service and port-forward actions update the mock status and logs for
+subsequent reads in that turn. A failed attempt still counts if the agent later repairs it.
 
 ## Read the results
 
@@ -96,9 +117,18 @@ CLI version fixed. Exit 0 means the candidate passed, 1 means a candidate failur
 and 2 indicates a run error. Infrastructure errors are excluded from pass rates.
 A batch made up entirely of run errors stops the run.
 
-To add a case, give it a synthetic request and replies in `cases.py`, define the
-allowed actions and checks, then add a passing trace and a realistic near miss
-to `test_cases.py`. Keep IDs discoverable from the prompt or a preceding reply.
+The 90 added scenarios check an ordered trace, including explicit optional
+reads and scoped status checks after an action. Other unrequested calls fail
+the scenario. The `extra_reads_only` diagnostic marks failures that would pass
+by dropping only unrequested lookups. A schema error, a wrong target or draining
+the inbox cannot be excused this way. The original cases retain their custom
+grading rules. A passing scenario on one model cannot certify another model.
+
+To add a scenario, use `case`, `turn` and `call` in `coordination.py`, `projects.py`
+or `context_tools.py`. Use `args` for exact fields, `contains` for regex checks,
+`absent` for omitted keys and `off` for false or omitted flags. Give the agent
+a way to learn every ID from the prompt or a preceding reply. Add a passing
+trace and a near miss to the offline tests and update the inventory counts.
 
 ## First comparison, 2026-12-14
 
@@ -133,3 +163,25 @@ log case the earlier prompt yielded `after=1841`, skipping the inclusive cursor
 1840. Both repeats used 1840. The sample is too small to establish a difference
 in reliability. These counts exclude setup probes and an incomplete pilot that
 used free-form output before the structured schema was added.
+
+## OpenCode smoke run, 2026-12-14 to 2026-12-15
+
+OpenCode 1.19.6 with `opencode-go/deepseek-v4.1-flash` used the current
+prompt and mock MCP. The initial 61 cases and remaining 39 cases together
+exercised all 57 supported tools. Scoring the first trace for each case gave
+38 passes, 33 failures attributable solely to extra lookups, 28 other failures
+and one timeout on the latency chart. OpenCode estimated $0.289 for completed
+cases, excluding probes and repeats. This was an exploratory run. Runtime
+fixtures changed after the first 61 cases to show updated state following
+a service or port-forward action. Five separate runtime rechecks yielded
+three passes. Use a fresh paired run for a prompt comparison.
+
+On ten shared cases, DeepSeek passed three and Codex Luna passed seven.
+For the ambiguous automation deletion, DeepSeek waited for clarification
+but made additional reads. Codex attempted both deletions immediately.
+
+In a separate paired test of draft PR and child workflow requests, both
+84d68070 and the current prompt got the PR decision right on four out of
+four attempts each. Both scored three out of four on the full trace.
+A setup probe also showed that Flash can omit the flag on a draft PR request.
+Keep checking this choice on each model.

@@ -13,7 +13,7 @@ READ_ONLY = frozenset(
     """
     list_runtime read_service_logs read_portforward_logs list_backlog_tasks
     get_backlog_task runner_status list_agents list_agent_models
-    automation_list automation_get automation_runs
+    automation_list automation_get automation_runs memory_search
     """.split()
 )
 

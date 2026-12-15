@@ -1,5 +1,5 @@
 """Offline checks for exporting, replaying and scoring paired runs."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
@@ -12,7 +12,8 @@ from unittest.mock import patch
 import codex_cli
 from harness import HERE, prefixes, rust_text
 from mock_mcp import validate
-from run import arguments, summarize
+from run import arguments, select_cases, summarize
+from suite import CASES
 
 
 class Harness(unittest.TestCase):
@@ -23,6 +24,18 @@ class Harness(unittest.TestCase):
         self.assertEqual(claude.model, "opus")
         self.assertFalse(claude.live)
         self.assertEqual(arguments(["--agent", "claude", "--model", "sonnet"]).model, "sonnet")
+
+    def test_default_selection_is_core_and_list_shows_all(self):
+        default = select_cases(arguments([]))
+        self.assertEqual(len(default), 10)
+        self.assertTrue(all(CASES[key]["group"] == "core" for key in default))
+        self.assertEqual(select_cases(arguments(["--list"])), list(CASES))
+        self.assertEqual(select_cases(arguments(["--list", "--group", "core"])), default)
+        self.assertEqual(select_cases(arguments(["--group", "all"])), list(CASES))
+        explicit = select_cases(arguments(["--case", "workflow_factory_pr"]))
+        self.assertEqual(explicit, ["workflow_factory_pr"])
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            arguments(["--case", "workflow_factory_pr", "--group", "all"])
 
     def test_codex_still_requires_matching_server_trace(self):
         events = [

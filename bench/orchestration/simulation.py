@@ -3,7 +3,7 @@ import json
 import subprocess
 import time
 
-from mock_mcp import validate
+from mock_mcp import Replay, validate
 
 PLAN = {
     "type": "object",
@@ -55,6 +55,7 @@ def predict(directory, model, prompt, timeout):
 def simulate(directory, prefix, tools, case, model, timeout):
     catalog = {tool["name"]: tool["inputSchema"] for tool in tools}
     transcript = []
+    replay = Replay(case["replies"])
     calls = []
     usage = {"rounds": []}
     deadline = time.monotonic() + timeout
@@ -76,7 +77,7 @@ def simulate(directory, prefix, tools, case, model, timeout):
             args = call.get("arguments")
             errors = (validate(catalog[name], args) if name in catalog else [f"unknown tool {name}"])
             calls.append(dict(name=name, arguments=args, errors=errors))
-            reply = "\n".join(errors) or case["replies"].get(name, "No additional information.")
+            reply = "\n".join(errors) or replay.reply(name, args)
             transcript.append({"name": name, "arguments": args, "result": reply})
         if plan["done"]:
             return calls, usage
