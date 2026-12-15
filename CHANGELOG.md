@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.37.3
+
+### Patch Changes
+
+- When an agent asks the browser to open a page like `about:blank`, it now gets a clear message that only web pages can be opened, instead of a confusing invalid port number error. ([#92](https://github.com/warpforgehq/warpforge/pull/92))
+
+- Browser tabs now open in projects whose names contain dots, spaces or other special characters, such as `ehealth.pis.web` — previously the tab failed to open with an error. ([#92](https://github.com/warpforgehq/warpforge/pull/92))
+
+- Agents start with shorter instructions, leaving more room for your task. Tool guidance is available where agents use it, and the updated instructions have been checked with orchestration evaluations across multiple models.
+
 ## 0.37.2
 
 ### Patch Changes
