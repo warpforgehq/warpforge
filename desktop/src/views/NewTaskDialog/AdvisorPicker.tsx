@@ -33,8 +33,8 @@ export function AdvisorPicker({
         label="Advisor"
         title={
           available
-            ? "A second agent this task can consult for advice. Read-only; it only answers when the agent asks."
-            : "An advisor is available for single-agent tasks only."
+            ? "A second agent this task can consult for advice. Read-only; it only answers when the agent asks. An advised task does not delegate."
+            : "An advisor is available in Agent mode only."
         }
         onClick={state.toggle}
       />

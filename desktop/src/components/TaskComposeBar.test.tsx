@@ -101,7 +101,7 @@ describe("TaskComposeBar — workflow picker", () => {
   });
 
   it("hides the picker outside Factory mode", () => {
-    renderBar({ mode: "single" });
+    renderBar({ mode: "agent" });
     expect(screen.queryByRole("button", { name: "Pick a pipeline" })).not.toBeInTheDocument();
   });
 });
@@ -109,33 +109,32 @@ describe("TaskComposeBar — workflow picker", () => {
 describe("TaskComposeBar — execution mode", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("offers the three modes as one exclusive choice", () => {
-    renderBar({ mode: "orchestrator" });
+  it("offers Agent and Factory as one exclusive choice", () => {
+    renderBar({ mode: "agent" });
     const group = screen.getByRole("radiogroup", { name: "Execution mode" });
     const modes = within(group).getAllByRole("radio");
-    expect(modes.map((m) => m.textContent)).toEqual(["Single", "Orchestrator", "Factory"]);
-    // Exclusivity is structural now — picking one cannot leave another checked.
+    expect(modes.map((m) => m.textContent)).toEqual(["Agent", "Factory"]);
     expect(modes.filter((m) => m.getAttribute("aria-checked") === "true")).toHaveLength(1);
-    expect(screen.getByRole("radio", { name: "Orchestrator" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Agent" })).toBeChecked();
   });
 
   it("reports the picked mode", async () => {
     const user = userEvent.setup();
-    renderBar({ mode: "single" });
-    await user.click(screen.getByRole("radio", { name: "Orchestrator" }));
-    expect(onModeChange).toHaveBeenCalledWith("orchestrator");
+    renderBar({ mode: "factory" });
+    await user.click(screen.getByRole("radio", { name: "Agent" }));
+    expect(onModeChange).toHaveBeenCalledWith("agent");
   });
 
   it("disables Factory mode when the project defines no valid pipeline", () => {
-    renderBar({ mode: "single", workflows: [] });
+    renderBar({ mode: "agent", workflows: [] });
     expect(screen.getByRole("radio", { name: "Factory" })).toBeDisabled();
   });
 
-  it("locks the worktree toggle for an orchestrator, which shares the checkout", () => {
-    renderBar({ mode: "orchestrator", useWorktree: true });
+  it("lets an agent task run in a worktree", () => {
+    renderBar({ mode: "agent", useWorktree: true });
     const worktree = screen.getByRole("button", { name: /worktree/i });
-    expect(worktree).toBeDisabled();
-    expect(worktree).toHaveAttribute("aria-pressed", "false");
+    expect(worktree).toBeEnabled();
+    expect(worktree).toHaveAttribute("aria-pressed", "true");
   });
 
   it("shows the current branch", () => {
@@ -144,8 +143,8 @@ describe("TaskComposeBar — execution mode", () => {
   });
 
   it("carries the standalone focus ring on its bare controls", () => {
-    renderBar({ mode: "single" });
-    const mode = screen.getByRole("radio", { name: "Single" });
+    renderBar({ mode: "agent" });
+    const mode = screen.getByRole("radio", { name: "Agent" });
     expect(mode.className).toContain("focus-visible:ring-2");
     expect(mode.className).toContain("focus-visible:ring-offset-1");
   });

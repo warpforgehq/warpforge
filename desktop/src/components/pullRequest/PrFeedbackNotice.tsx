@@ -15,8 +15,8 @@ const NONE: readonly string[] = [];
 /**
  * The task's pull request came back with failing checks or review comments
  * the agent has not been told about. Sending delivers them as one prompt into
- * this task's own session, or a finished pipeline's last code-changing stage;
- * a busy agent queues it (ADR 0011).
+ * this task's own session, including after a workflow ends. A busy agent
+ * queues it (ADR 0011).
  * @param props.task The open task.
  * @returns The notice, or nothing when there is nothing new.
  */
@@ -24,7 +24,7 @@ export function PrFeedbackNotice({ task }: { task: TaskInfo }) {
   const pr = useTaskPullRequest(task.id);
   const handled = usePrFeedbackStore((state) => state.handledByTask[task.id] ?? NONE);
   const record = usePrFeedbackStore((state) => state.record);
-  const { handoff, send: sendToWorkflow, undeliverable } = useWorkflowSend(task);
+  const { followUp, send: sendToWorkflow, undeliverable } = useWorkflowSend(task);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const feedback = useMemo(() => pendingPrFeedback(pr, handled), [handled, pr]);
@@ -50,8 +50,8 @@ export function PrFeedbackNotice({ task }: { task: TaskInfo }) {
   const busy = task.status === "running" || task.status === "queued";
   const hint = undeliverable
     ? `${undeliverable}.`
-    : handoff
-      ? `Goes to the ${handoff.label} stage (${handoff.agent}), the last to change the code. The pipeline does not review it again.`
+    : followUp
+      ? "Goes to this task's agent, in the run's checkout. The pipeline does not run again."
       : busy
         ? "The agent is working; this waits until its turn ends."
         : "Hand them to the agent that opened it, in this conversation.";

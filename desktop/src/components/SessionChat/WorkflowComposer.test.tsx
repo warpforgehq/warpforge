@@ -12,8 +12,11 @@ const workflowDecide = vi.fn<(...args: unknown[]) => Promise<void>>(async () => 
 
 vi.mock("../../daemon", () => ({
   daemon: {
+    getState: () => ({}),
     loadSessionHistory: async () => {},
     request: (...args: unknown[]) => request(...(args as [])),
+    runnerStatus: async () => ({ entries: [{ taskId: "t_1", state: "delivering" }] }),
+    subscribe: () => () => {},
     workflowDecide: (...args: unknown[]) => workflowDecide(...(args as [])),
     workflowReply: (...args: unknown[]) => workflowReply(...(args as [])),
     workflowResume: (...args: unknown[]) => workflowResume(...(args as [])),
@@ -107,18 +110,23 @@ describe("SessionChat workflow composer", () => {
     expect(request).toHaveBeenCalledWith("task.cancel", { task_id: "t_1" });
   });
 
-  it("keeps input disabled after the pipeline finishes, with an explanation", () => {
-    // The parent never has an agent session, so a message here could only fail
-    // with a raw daemon error.
-    renderSessionChat(task({ ...run(), stage: "done", waiting: null }));
-    const input = screen.getByRole("textbox");
-    expect(input).toBeDisabled();
-    expect(input).toHaveAttribute("placeholder", expect.stringContaining("has finished"));
+  it("waits for draft PR delivery even after the last stage ends", async () => {
+    renderSessionChat({
+      ...task({ ...run(), stage: "done", waiting: null }),
+      status: "waiting",
+      tags: ["runner"],
+    });
+    expect(await screen.findByText("Opening PR…")).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toBeDisabled();
   });
 
-  it("never prompts the session-less parent, even with no barrier pending", async () => {
+  it("takes a follow-up once the pipeline has ended", () => {
     renderSessionChat(task({ ...run(), stage: "done", waiting: null }));
-    // Disabled input cannot submit, but the routing must refuse regardless.
-    expect(request).not.toHaveBeenCalledWith("session.prompt", expect.anything());
+    const input = screen.getByRole("textbox");
+    expect(input).toBeEnabled();
+    expect(input).toHaveAttribute(
+      "placeholder",
+      expect.stringContaining("without running the pipeline again"),
+    );
   });
 });

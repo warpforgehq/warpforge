@@ -47,6 +47,7 @@ impl Daemon {
             return;
         }
         let project = entry.project.clone();
+        let entry_run_id = entry.run_id.clone();
         let mut run = entry
             .run_id
             .as_ref()
@@ -110,6 +111,7 @@ impl Daemon {
                 }
                 Err(detail) => {
                     self.runner_end_entry(task_id);
+                    self.runner_report_delivery(task_id, &Delivery::Failed(detail.clone()));
                     if let Some(mut run) = run.clone() {
                         run.outcome = wire::ItemRunOutcome::DeliveryFailed;
                         run.detail = Some(detail);
@@ -120,8 +122,9 @@ impl Daemon {
             },
         };
         self.runner_emit(&project);
-        if let Some(run) = run {
-            self.runner_spawn_wrapup(task_id.to_string(), run.id, children, job);
+        if run.is_some() || job.is_some() {
+            let run_id = run.map(|r| r.id).or(entry_run_id).unwrap_or_default();
+            self.runner_spawn_wrapup(task_id.to_string(), run_id, children, job);
         }
         self.runner_schedule_dispatch(project);
     }
@@ -235,27 +238,35 @@ impl Daemon {
         delivery: Option<Delivery>,
     ) {
         self.runner.finishing.remove(task_id);
-        let Some(mut run) = self.runner.runs.get(run_id).cloned() else {
-            return;
-        };
-        run.cost_usd = cost_usd;
-        let project = run.project.clone();
+        let mut run = self.runner.runs.get(run_id).cloned();
         let entry = self
             .runner
             .entries
             .get(task_id)
-            .filter(|e| e.run_id.as_deref() == Some(run_id))
+            .filter(|e| e.run_id.as_deref().unwrap_or_default() == run_id)
             .cloned();
+        let Some(project) = run
+            .as_ref()
+            .map(|r| r.project.clone())
+            .or_else(|| entry.as_ref().map(|e| e.project.clone()))
+        else {
+            return;
+        };
+        if let Some(run) = run.as_mut() {
+            run.cost_usd = cost_usd;
+        }
         if let Some(delivery) = delivery.as_ref() {
             self.runner_report_delivery(task_id, delivery);
         }
         match (delivery, entry) {
             (None, _) => {}
             (Some(Delivery::Opened { url, number }), Some(mut entry)) => {
-                run.outcome = wire::ItemRunOutcome::Delivered;
-                run.pr_url = Some(url.clone());
-                run.pr_number = number;
-                run.pr_opened_at = Some(now_secs());
+                if let Some(run) = run.as_mut() {
+                    run.outcome = wire::ItemRunOutcome::Delivered;
+                    run.pr_url = Some(url.clone());
+                    run.pr_number = number;
+                    run.pr_opened_at = Some(now_secs());
+                }
                 entry.state = wire::RunnerEntryState::Delivered;
                 entry.pr_url = Some(url);
                 entry.pr_number = number;
@@ -267,23 +278,32 @@ impl Daemon {
                 self.runner_watch(task_id.to_string());
             }
             (Some(Delivery::NoChanges), _) => {
-                run.outcome = wire::ItemRunOutcome::NoChanges;
-                run.detail = Some("the pipeline succeeded but changed nothing".to_string());
+                if let Some(run) = run.as_mut() {
+                    run.outcome = wire::ItemRunOutcome::NoChanges;
+                    run.detail = Some("the pipeline succeeded but changed nothing".to_string());
+                }
                 self.runner_end_entry(task_id);
             }
             (Some(Delivery::Failed(reason)), _) => {
-                run.outcome = wire::ItemRunOutcome::DeliveryFailed;
-                run.detail = Some(reason);
+                if let Some(run) = run.as_mut() {
+                    run.outcome = wire::ItemRunOutcome::DeliveryFailed;
+                    run.detail = Some(reason);
+                }
                 self.runner_end_entry(task_id);
             }
             (Some(Delivery::Opened { url, number }), None) => {
-                run.outcome = wire::ItemRunOutcome::TaskDeleted;
-                run.pr_url = Some(url);
-                run.pr_number = number;
-                run.detail = Some("the task was deleted while its pull request opened".to_string());
+                if let Some(run) = run.as_mut() {
+                    run.outcome = wire::ItemRunOutcome::TaskDeleted;
+                    run.pr_url = Some(url);
+                    run.pr_number = number;
+                    run.detail =
+                        Some("the task was deleted while its pull request opened".to_string());
+                }
             }
         }
-        self.runner_put_run(run, false);
+        if let Some(run) = run {
+            self.runner_put_run(run, false);
+        }
         self.runner_emit(&project);
         self.runner_dispatch(&project).await;
     }

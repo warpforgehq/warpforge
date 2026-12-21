@@ -180,7 +180,12 @@ impl Daemon {
             summary.push_str(&format!("\n\n{section}"));
         }
         run.report = Some(summary.clone());
-        self.deliver_child_result(parent_id, success, summary.clone());
+        // A delivering run reports once its pull request opened or failed to.
+        let delivering =
+            factory && matches!(outcome, WorkflowOutcome::Success { limit_hit: false });
+        if !delivering {
+            self.deliver_child_result(parent_id, success, summary.clone());
+        }
         self.workflow_timeline(parent_id, summary);
 
         if let Some(task) = self.tasks.get_mut(parent_id) {

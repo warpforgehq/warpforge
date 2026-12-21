@@ -10,6 +10,7 @@ use warpforge_protocol as wire;
 
 use crate::daemon::actor::keepers::KEEPER_ORIGIN;
 use crate::daemon::actor::{Command, Daemon};
+use crate::daemon::task::LEAD_TAG;
 use crate::mcp::identity::BridgeMode;
 use crate::policies::PolicyResult;
 
@@ -127,7 +128,10 @@ impl Daemon {
         let Some(task) = self.tasks.get(task_id) else {
             return BridgeMode::Single;
         };
-        if task.tags.iter().any(|tag| tag == "orchestrator-chat") {
+        // A lead in its own worktree works alone: delegated sessions would
+        // run in the project folder, not in the lead's checkout.
+        let lead = task.tags.iter().any(|tag| tag == LEAD_TAG) && task.worktree.is_none();
+        if lead || task.tags.iter().any(|tag| tag == "orchestrator-chat") {
             if task.smith.is_some() {
                 BridgeMode::SmithOrchestrator
             } else {

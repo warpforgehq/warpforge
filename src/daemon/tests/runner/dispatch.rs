@@ -174,6 +174,75 @@ async fn dispatch_follows_priority_and_holds_on_every_gate() {
     daemon.shutdown().await;
 }
 
+/// Cancelling a task from the Factory takes a queued one out of the queue and
+/// tells its parent; a started one stops through its pipeline instead.
+#[tokio::test]
+async fn cancelling_a_factory_task_dequeues_it_and_tells_its_parent() {
+    let repo = factory_repo("name: Cancel flow\n").await;
+    let lead = wf_agent(&repo.dir, "lead.state", "question");
+    let daemon = Daemon::spawn(
+        repo.projects.clone(),
+        Store::open_at(std::path::Path::new(":memory:")).ok(),
+    );
+    let parent = daemon
+        .create_task(
+            "demo",
+            "lead",
+            &lead,
+            vec![crate::daemon::task::LEAD_TAG.into()],
+            false,
+            false,
+            None,
+            Vec::new(),
+            None,
+            Default::default(),
+            None,
+        )
+        .await;
+    let first = create_item(&daemon, "first", "high").await;
+    let second = create_item(&daemon, "second", "low").await;
+    settings(&daemon, running_with(&lead)).await;
+    let queued = ask(&daemon, |reply| RunnerCommand::Enqueue {
+        project: "demo".into(),
+        item_ids: vec![first.id.clone(), second.id.clone()],
+        config: wire::FactoryConfig::default(),
+        origin_task: Some(parent.clone()),
+        reply,
+    })
+    .await
+    .expect("accepted");
+    let running_task = entry(&queued.status, &first).unwrap().task_id.clone();
+    let waiting_task = entry(&queued.status, &second).unwrap().task_id.clone();
+    assert_eq!(
+        entry(&queued.status, &second).unwrap().state,
+        wire::RunnerEntryState::Queued
+    );
+
+    daemon.cancel_task(&waiting_task).await.expect("dequeued");
+    assert!(entry(&status(&daemon).await, &second).is_none());
+    let inbox = daemon.read_inbox(&parent).await;
+    let told = inbox.iter().find(|r| r.child_id == waiting_task);
+    assert!(told.is_some_and(|r| !r.success), "parent not told");
+    timeout(Duration::from_secs(10), async {
+        while find_task(&daemon, &waiting_task).await.is_some() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("a cancelled queued task is deleted");
+
+    daemon.cancel_task(&running_task).await.expect("stopped");
+    timeout(Duration::from_secs(10), async {
+        while entry(&status(&daemon).await, &first).is_some() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("a stopped run leaves the Factory");
+    assert!(find_task(&daemon, &running_task).await.is_some());
+    daemon.shutdown().await;
+}
+
 /// A Factory run cannot start Factory tasks, and a request says item by item
 /// what it skipped and why.
 #[tokio::test]

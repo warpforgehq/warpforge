@@ -27,7 +27,8 @@ pub(super) fn defs() -> Vec<Value> {
             "description": "Send a message to another Warpforge session (any harness), named by \
                 the task id list_agents gives. A sub-agent you spawned gets it as a follow-up \
                 in its own session, with its history, and its result reaches your inbox \
-                (read_inbox). A peer gets it as its next turn — a busy peer when it is free, \
+                (read_inbox); a workflow you started that has ended continues as a session of \
+                its own, in the run's checkout. A peer gets it as its next turn — a busy peer when it is free, \
                 an idle one when it is next resumed — and may reply with message_agent. \
                 task_id \"team\" posts to the \
                 project's team channel instead: it wakes nobody, and every peer reads it with \

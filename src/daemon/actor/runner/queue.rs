@@ -29,6 +29,36 @@ impl Daemon {
         Ok(())
     }
 
+    /// Handle `task.cancel` for a Factory task the queue still owns.
+    /// @param task_id the task being cancelled
+    /// @returns Ok(true) when it was dequeued, Ok(false)
+    /// when the Factory has nothing to cancel, Err when it cannot be stopped now
+    pub(crate) fn runner_cancel_task(&mut self, task_id: &str) -> Result<bool, String> {
+        let Some(entry) = self.runner.entries.get(task_id) else {
+            return Ok(false);
+        };
+        let project = entry.project.clone();
+        match entry.state {
+            wire::RunnerEntryState::Delivering => Err(
+                "the Factory is committing and opening its pull request; it cannot be stopped"
+                    .to_string(),
+            ),
+            wire::RunnerEntryState::Queued => {
+                if self
+                    .runner
+                    .leases
+                    .get(&project)
+                    .is_some_and(|l| l.task_id == task_id)
+                {
+                    return Err("the Factory is starting this task; stop it once it runs".into());
+                }
+                self.runner_dequeue(&project, task_id)?;
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
+    }
+
     pub(super) fn runner_reorder(
         &mut self,
         project: &str,

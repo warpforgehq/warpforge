@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -199,30 +199,31 @@ describe("NewTaskDialog", () => {
     expect(screen.getByRole("button", { name: "Reasoning effort: Default" })).toBeInTheDocument();
   });
 
-  it("keeps the new-task surface focused when the mode changes", async () => {
-    const user = userEvent.setup();
+  it("offers Agent and Factory as the only modes", () => {
     renderDialog();
 
-    await user.click(screen.getByRole("radio", { name: "Orchestrator" }));
+    const group = screen.getByRole("radiogroup", { name: "Execution mode" });
     expect(
-      screen.getByPlaceholderText("What should the orchestrator coordinate?"),
-    ).toBeInTheDocument();
+      within(group)
+        .getAllByRole("radio")
+        .map((radio) => radio.textContent),
+    ).toEqual(["Agent", "Factory"]);
+    expect(screen.getByRole("radio", { name: "Agent" })).toBeChecked();
     expect(screen.queryByText("How this run works")).not.toBeInTheDocument();
   });
 
-  it("tags an orchestrator task and keeps it out of a worktree", async () => {
+  it("tags an agent task as a lead and keeps the picked worktree", async () => {
     const user = userEvent.setup();
     useUi.setState({ newTaskWorktree: true });
     renderDialog();
 
-    await user.click(screen.getByRole("radio", { name: "Orchestrator" }));
-    await user.type(screen.getByPlaceholderText("What should the orchestrator coordinate?"), "Go");
-    await user.click(screen.getByRole("button", { name: "Start orchestrator" }));
+    await user.type(screen.getByPlaceholderText("What should the agent do?"), "Go");
+    await user.click(screen.getByRole("button", { name: "Start task" }));
 
     await waitFor(() =>
       expect(daemon.request).toHaveBeenCalledWith(
         "task.create",
-        expect.objectContaining({ tags: ["orchestrator-chat"], worktree: false }),
+        expect.objectContaining({ tags: ["lead"], worktree: true }),
       ),
     );
   });
@@ -251,7 +252,7 @@ describe("NewTaskDialog", () => {
         include_runtime_context: true,
         project: "warpforge",
         prompt: "Review @src/app.ts",
-        tags: ["bug", "frontend"],
+        tags: ["bug", "frontend", "lead"],
         workflow: undefined,
         worktree: false,
       }),

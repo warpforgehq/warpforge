@@ -16,7 +16,7 @@ Start one from New Task, or straight from the backlog — for one item or a few 
 
 ## Start a Factory task
 
-In **New Task**, choose **Factory** next to *Single agent* and *Orchestrator*, write the prompt, then set up the run:
+In **New Task**, choose **Factory** next to *Agent*, write the prompt, then set up the run:
 
 | Option | What it does |
 | --- | --- |
@@ -111,6 +111,12 @@ A Factory task is a normal task in the sidebar. A chip on its row and in the tas
 | **PR #41** | Delivered — the pull request is ready for a person to review |
 
 Open the task's **Pipeline** view to watch each stage or step in.
+
+A Factory task an agent started from a conversation belongs to that conversation: it sits under it in the sidebar, its stages and questions show in the conversation, and the agent hears how it went once the pull request is open.
+
+### Follow up when it ends
+
+When a Factory task has finished or failed, write in it as in any conversation. An agent picks up in the run's checkout with the run's summary, its branch and its pull request in mind, and makes your corrections there. The pipeline does not run again and no second pull request is opened. If the task ran in your project folder, its branch is no longer checked out once the pull request opened, so the agent asks before switching to it.
 
 ### Queued tasks
 

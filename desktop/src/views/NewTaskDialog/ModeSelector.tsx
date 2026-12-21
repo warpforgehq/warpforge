@@ -3,8 +3,7 @@ import { cn } from "@/lib/utils";
 import type { TaskMode } from "../../components/TaskComposeBar";
 
 const MODES: { id: TaskMode; label: string }[] = [
-  { id: "single", label: "Single agent" },
-  { id: "orchestrator", label: "Orchestrator" },
+  { id: "agent", label: "Agent" },
   { id: "factory", label: "Factory" },
 ];
 
@@ -15,7 +14,7 @@ export function ModeSelector({
   mode,
   onChange,
 }: {
-  /** A chat without a project runs a single agent. */
+  /** A chat without a project runs the agent alone. */
   chat?: boolean;
   /** Several backlog items only start in Factory. */
   factoryOnly?: boolean;
@@ -31,7 +30,7 @@ export function ModeSelector({
     >
       {MODES.map(({ id, label }) => {
         const disabled = chat
-          ? id !== "single"
+          ? id !== "agent"
           : id === "factory"
             ? !hasValidWorkflows
             : factoryOnly;
@@ -46,7 +45,7 @@ export function ModeSelector({
               !disabled
                 ? undefined
                 : chat
-                  ? "Without a project, only a single agent runs"
+                  ? "Without a project, the agent works alone"
                   : id === "factory"
                     ? "This project has no valid workflow templates"
                     : "Several backlog items start in Factory"

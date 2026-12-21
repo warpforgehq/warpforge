@@ -49,7 +49,7 @@ async fn a_smith_can_lead_as_an_orchestrator_with_both_tool_sets() {
         .expect("the constitution");
     assert!(opening.contains("Never guesses."), "the soul");
     let orchestrator = opening
-        .find("You are an orchestrator agent")
+        .find("Do the work yourself by default")
         .expect("the orchestrator preamble");
     assert!(constitution < orchestrator, "{opening}");
     let new = &requests(&agent.log, "session/new")[0];

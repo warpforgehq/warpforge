@@ -98,18 +98,18 @@ describe("PrFeedbackNotice", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("sends a finished pipeline's feedback to the stage that changed the code", async () => {
+  it("sends a finished pipeline's feedback to the task, which continues the run", async () => {
     const request = vi.spyOn(daemon, "request").mockResolvedValue(null);
     act(() => internals.setState({ taskPullRequests: { t_wf: pr } }));
     const { container } = render(<PrFeedbackNotice task={finishedPipeline} />);
 
-    expect(screen.getByText(/Goes to the implement stage \(claude\)/)).toBeInTheDocument();
+    expect(screen.getByText(/The pipeline does not run again/)).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Send to agent" }));
 
     expect(request).toHaveBeenCalledTimes(1);
     const [method, params] = request.mock.calls[0] as [string, { task_id: string }];
     expect(method).toBe("session.prompt");
-    expect(params.task_id).toBe("t_impl");
+    expect(params.task_id).toBe("t_wf");
     expect(container).toBeEmptyDOMElement();
   });
 

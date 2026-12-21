@@ -104,7 +104,7 @@ describe("useWorkflowSend", () => {
   it("refuses a message a running pipeline has no addressee for", async () => {
     // Reporting it as handled would let a caller mark undelivered feedback sent.
     const box = send(task({ stage: "review", waiting: null }));
-    expect(box.handoff).toBeNull();
+    expect(box.followUp).toBe(false);
     expect(box.undeliverable).toMatch(/running on its own/);
     await expect(box.send(submission("hi"))).rejects.toThrow(/running on its own/);
     expect(request).not.toHaveBeenCalled();
@@ -113,47 +113,22 @@ describe("useWorkflowSend", () => {
     expect(workflowDecide).not.toHaveBeenCalled();
   });
 
-  it("hands a finished pipeline's feedback to its last code-changing stage", async () => {
-    const finished = {
-      ...task({ stage: "done", waiting: null }),
-      orchestrationGraph: {
-        goal: "Loop",
-        id: "t_1",
-        nodes: [
-          {
-            agent: "claude",
-            id: "implement",
-            kind: "implement",
-            status: "complete",
-            taskId: "t_impl",
-          },
-          { agent: "codex", id: "fix (round 1)", kind: "fix", status: "complete", taskId: "t_fix" },
-          { agent: "gemini", id: "review", kind: "review", status: "complete", taskId: "t_rev" },
-        ],
-      },
-    } satisfies TaskInfo;
-    const box = send(finished);
-    expect(box.handoff).toEqual({ agent: "codex", label: "fix (round 1)", taskId: "t_fix" });
-    expect(box.undeliverable).toBeNull();
-    expect(await box.send(submission("CI failed"))).toBe(true);
-    expect(request).toHaveBeenCalledWith("session.prompt", {
-      attachments: [],
-      task_id: "t_fix",
-      text: "CI failed",
-    });
-  });
+  it.each(["done", "failed"] as const)(
+    "lets the caller prompt the task itself once its run is %s",
+    async (stage) => {
+      const box = send({ ...task({ stage, waiting: null }), status: "waiting" });
+      expect(box.followUp).toBe(true);
+      expect(box.isWorkflow).toBe(false);
+      expect(box.disabled).toBe(false);
+      expect(box.undeliverable).toBeNull();
+      expect(await box.send(submission("CI failed"))).toBe(false);
+      expect(request).not.toHaveBeenCalled();
+    },
+  );
 
-  it("refuses a finished pipeline whose stages never changed the code", async () => {
-    const box = send(task({ stage: "failed", waiting: null }));
-    expect(box.handoff).toBeNull();
-    expect(box.undeliverable).toMatch(/ended before any stage changed the code/);
-    await expect(box.send(submission("hi"))).rejects.toThrow(/ended before/);
-    expect(request).not.toHaveBeenCalled();
-  });
-
-  it("explains why the box is disabled, differently for running vs finished", () => {
+  it("explains the box, differently for running vs finished", () => {
     expect(send(task({ stage: "review" })).placeholder).toMatch(/open a stage above/);
-    expect(send(task({ stage: "done" })).placeholder).toMatch(/has finished/);
+    expect(send(task({ stage: "done" })).placeholder).toMatch(/without running the pipeline again/);
     expect(send(task({ waiting: { kind: "question" } })).placeholder).toMatch(/Answer the stage/);
   });
 });

@@ -211,7 +211,16 @@ impl Daemon {
             }
 
             Command::CancelTask { id, reply } => {
-                let result = if self.workflow_is_active(&id) {
+                let queued = match self.runner_cancel_task(&id) {
+                    Ok(done) => done,
+                    Err(error) => {
+                        let _ = reply.send(Err(error));
+                        return;
+                    }
+                };
+                let result = if queued {
+                    Ok(())
+                } else if self.workflow_is_active(&id) {
                     // Stopping a workflow parent stops the whole pipeline.
                     self.workflow_finalize(&id, WorkflowOutcome::Stopped).await
                 } else {
@@ -229,13 +238,17 @@ impl Daemon {
                     self.pending_resume.remove(&id);
                     self.resume_replay.remove(&id);
                     self.drop_pending_permissions(&id);
-                    // A finished pipeline's parent keeps its terminal status:
-                    // cancelling it must not rewrite that back to Waiting.
+                    // Preserve the pipeline's terminal status unless cancelling
+                    // a running follow-up, including one still reconnecting.
                     let finished_workflow = self
                         .workflow_runs
                         .get(&id)
                         .is_some_and(|run| !run.is_active());
-                    if let Some(task) = self.tasks.get_mut(&id).filter(|_| !finished_workflow) {
+                    if let Some(task) = self
+                        .tasks
+                        .get_mut(&id)
+                        .filter(|t| !finished_workflow || t.status == TaskStatus::Running)
+                    {
                         task.set_status(TaskStatus::Waiting);
                         let updated = task.clone();
                         self.persist(&updated);
@@ -254,11 +267,17 @@ impl Daemon {
                     let _ = self.workflow_finalize(&id, WorkflowOutcome::Stopped).await;
                 }
                 // Collect children that reference this task as parent so we
-                // can archive them together with the leader.
+                // can archive them together with the leader. A Factory task
+                // keeps its own lifecycle: its queue entry and pull request.
                 let child_ids: Vec<String> = self
                     .tasks
                     .values()
                     .filter(|t| t.parent_task_id.as_deref() == Some(&id))
+                    .filter(|t| {
+                        !t.tags
+                            .iter()
+                            .any(|tag| tag == crate::daemon::runner::RUNNER_TAG)
+                    })
                     .map(|t| t.id.clone())
                     .collect();
 

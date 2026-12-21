@@ -1,6 +1,6 @@
 ---
 title: Agent tools (MCP)
-description: Every tool Warpforge hands your agents — what each one is for, when to reach for it, and which ones only an orchestrator gets.
+description: Every tool Warpforge hands your agents — what each one is for, when to reach for it, and which ones only an agent that can delegate gets.
 sidebar:
   order: 4
   label: Agent tools (MCP)
@@ -18,7 +18,7 @@ Warpforge exposes these over the [Model Context Protocol](https://modelcontextpr
 
 Which tools an agent sees depends on how the task was started:
 
-| | Regular task | Orchestrator task |
+| | Advised, worktree or restricted task | Agent task in the project folder |
 | --- | --- | --- |
 | Runtime, backlog, memory (24 tools) | ✅ | ✅ |
 | Automations (7 tools) | ✅ | ✅ |
@@ -26,10 +26,10 @@ Which tools an agent sees depends on how the task was started:
 | Browser (6 tools, when the task belongs to a project) | ✅ | ✅ |
 | Visual replies (2 tools) | ✅ | ✅ |
 | Peers (3 tools) | ✅ | ✅ |
-| Advisor (1 tool, when the task has an [advisor](/guides/choosing-your-mode/#add-an-advisor-to-a-single-session)) | ✅ | — |
+| Advisor (1 tool, when the task has an [advisor](/guides/choosing-your-mode/#add-an-advisor)) | ✅ | — |
 | Sub-agents and pipelines (10 tools) | — | ✅ |
 
-A regular session is one agent doing the work. An **orchestrator** session is an agent that can also *delegate* — so it gets 10 extra tools for dispatching sub-agents and driving pipelines. See [Choosing your mode](/guides/choosing-your-mode/) for which to reach for.
+An agent task started from **New Task** in your project folder can also *delegate* — so it gets 10 extra tools for dispatching sub-agents and driving pipelines, and uses them only when the work calls for it. An agent in a worktree, an advised agent, a sub-agent and a pipeline stage do the work themselves and do not get them. See [Choosing your mode](/guides/choosing-your-mode/) for which to reach for.
 
 ---
 
@@ -367,7 +367,7 @@ Anything else — a session in another project, an advisor, a pipeline stage —
 
 ## Advisor — ask a second agent
 
-Available in a regular task started with an **Advisor** picked in New Task. See [Add an advisor](/guides/choosing-your-mode/#add-an-advisor-to-a-single-session) for when that's worth it.
+Available in a regular task started with an **Advisor** picked in New Task. See [Add an advisor](/guides/choosing-your-mode/#add-an-advisor) for when that's worth it.
 
 ### `ask_advisor`
 
@@ -381,9 +381,9 @@ The advisor's own session is read-only: of these tools it gets only the ones tha
 
 ---
 
-## Orchestrator only — delegation
+## Delegation
 
-These 10 tools appear **only** in an orchestrator session. `list_agents` and `message_agent` are [in every session](#peers--talk-to-the-other-sessions) and reach an orchestrator's sub-agents too. They're what lets one agent act as a lead rather than a worker.
+These 10 tools appear **only** in a session that can delegate (see the table above). `list_agents` and `message_agent` are [in every session](#peers--talk-to-the-other-sessions) and reach an orchestrator's sub-agents too. They're what lets one agent act as a lead rather than a worker.
 
 ### `spawn_agent`
 
@@ -429,7 +429,9 @@ spawn_workflow(workflow_id, agent, goal?, model?, pull_request?, run_location?, 
 | `run_location` | `auto` (the project's Factory setting: your project folder when the template tests the running app, a background copy otherwise), `worktree` (a background copy of the repository) or `checkout` (your project folder). Defaults to `auto` with a pull request, and to your own checkout without. |
 | `backlog_item` | A backlog item number, as in #87, to link the task to. |
 
-**With `pull_request: true`** the task waits for the project's [Factory limits](/guides/factory/#factory-settings), shows *Queued* in the sidebar until then, and a successful run is committed, pushed and opened as a draft pull request for a person to review; merging it marks a linked backlog item done. It is not your child: nothing arrives in your inbox and its questions go to the person, so follow it with `runner_status`. A backlog item that already has a Factory task is refused.
+**With `pull_request: true`** the task shows *Queued* in the sidebar until the project's [Factory limits](/guides/factory/#factory-settings) allow it to start. Factory commits and pushes a successful change and opens a draft pull request for review. Merging it marks a linked backlog item done. A backlog item that already has a Factory task is refused.
+
+In either case, `list_agents` shows progress, the conversation shows the stages, and the result arrives in your inbox after the run and any delivery finish. Use `message_agent` on the completed task to ask for corrections without running the pipeline again or opening another pull request. If Factory restored the original branch in the project folder, the agent asks before switching back to the task branch.
 
 **`spawn_workflow` or `runner_enqueue`?** Use `spawn_workflow` for one goal — your own words, or one backlog item — and when you want the pipeline as your child without a pull request. Use [`runner_enqueue`](#runner_enqueue--runner_status) to start several backlog items at once with one configuration.
 
@@ -470,7 +472,7 @@ A bridge configured outside the daemon, with no project set, resolves the projec
 
 ## See also
 
-- [Choosing your mode](/guides/choosing-your-mode/) — single, orchestrator, or pipeline
+- [Choosing your mode](/guides/choosing-your-mode/) — an agent task, or a pipeline in Factory mode
 - [Automations](/guides/automations/) — what the `automation_*` tools schedule
 - [The Factory](/guides/factory/) — what `runner_enqueue` starts
 - [Cross-harness memory](/concepts/memory/) — what the `memory_*` tools write into

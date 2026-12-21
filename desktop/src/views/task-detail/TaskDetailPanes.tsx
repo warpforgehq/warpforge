@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { useTitleRow } from "@/store/titleRow";
 
 import { AgentLimitsExhaustedBanner } from "../../components/AgentLimitsExhaustedBanner";
+import { childRunsOf } from "../../components/ChildRunsDock";
 import { DiffNotesProvider } from "../../components/diffNotes/DiffNotesContext";
 import { KeepersSurface } from "../../components/keepers/KeepersSurface";
 import { ModelMismatchBanner } from "../../components/ModelMismatchBanner";
@@ -126,6 +127,8 @@ export function TaskDetailPanes({ task, onOpenTask, onOpenPush, detail }: Props)
     ],
   );
 
+  const allTasks = useDaemonSelector((state) => state.snapshot.tasks);
+  const childRuns = useMemo(() => childRunsOf(allTasks, task.id), [allTasks, task.id]);
   const collapsedDiffFiles = useMemo(
     () => new Set(taskSession.diff.collapsedFiles),
     [taskSession.diff.collapsedFiles],
@@ -205,6 +208,7 @@ export function TaskDetailPanes({ task, onOpenTask, onOpenPush, detail }: Props)
           <PrFeedbackNotice task={task} />
           <TaskConversation
             active={showChat}
+            childRuns={childRuns}
             agents={enabledAgents}
             files={mentionFiles}
             filesLoading={mentionFilesQuery.isLoading}

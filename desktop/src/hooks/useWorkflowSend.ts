@@ -5,63 +5,38 @@ import { isFactoryTask } from "@/lib/factory";
 import { daemon } from "../daemon";
 import type { PromptSubmission, TaskInfo } from "../protocol";
 
-/** The stage task of a finished pipeline that last changed the code. */
-export interface WorkflowHandoff {
-  taskId: string;
-  /** The stage's label on the timeline, e.g. "fix (round 2)". */
-  label: string;
-  agent: string;
-}
-
 export interface WorkflowSend {
-  /** True when this task is a workflow parent — it has no agent session. */
+  /** True while a pipeline (or a queued Factory task) stands in for the task's session. */
   isWorkflow: boolean;
-  /** True while the pipeline has no barrier open: the parent's composer has no addressee. */
+  /** True while the pipeline has no barrier open: the composer has no addressee. */
   disabled: boolean;
   /**
-   * For a finished pipeline, where feedback on its change goes (PR feedback,
-   * diff notes); `send` delivers there. Null while the pipeline is live.
+   * True once the run has ended: a message continues the task in its own
+   * session, in the run's checkout, and the pipeline does not run again.
    */
-  handoff: WorkflowHandoff | null;
+  followUp: boolean;
   /** Why nothing can take a message right now, or null when something can. */
   undeliverable: string | null;
   /** `undefined` keeps the composer's own default placeholder. */
   placeholder: string | undefined;
   /**
    * Deliver a composed message. Returns true when it was delivered as
-   * pipeline input, so callers must not also prompt the (nonexistent) parent
-   * session; throws when the pipeline has nowhere to take it.
+   * pipeline input, so callers must not also prompt the task's session;
+   * false hands it to the caller's `session.prompt`. Throws when the
+   * pipeline has nowhere to take it.
    */
   send: (submission: PromptSubmission) => Promise<boolean>;
 }
 
 /**
- * The last implement or fix stage of a finished pipeline. The run cannot take
- * input once it has ended, so that stage's own session is the agent that made
- * the change.
- * @param task A workflow parent task.
- * @returns The stage, or null while the run is live or no stage edited code.
- */
-export function workflowHandoff(task: TaskInfo): WorkflowHandoff | null {
-  const stage = task.workflowRun?.stage;
-  if (stage !== "done" && stage !== "failed") return null;
-  const nodes = task.orchestrationGraph?.nodes ?? [];
-  for (let index = nodes.length - 1; index >= 0; index--) {
-    const { agent, id, kind, taskId } = nodes[index];
-    if ((kind === "implement" || kind === "fix") && taskId) return { agent, label: id, taskId };
-  }
-  return null;
-}
-
-/**
- * Routing for messages typed into a workflow parent's composer.
+ * Routing for messages typed into a workflow task's composer.
  *
- * The parent task has no ACP session of its own — the daemon drives its stages
- * — so `session.prompt` would be rejected. A message is only meaningful at the
- * barriers where the pipeline is waiting for a human, and each barrier has its
- * own RPC; once the run has ended, feedback on its change goes to the stage in
- * `handoff`. Shared by every composer that can be pointed at a task, so no
- * surface can accidentally fall through to the raw prompt path.
+ * While the pipeline runs, the daemon drives its stages and the task has no
+ * session of its own: a message is only meaningful at the barriers where the
+ * pipeline waits for a human, and each barrier has its own RPC. Once the run
+ * has ended the task takes messages like any other; the daemon starts its
+ * follow-up session with the run's report. Shared by every composer that can
+ * be pointed at a task, so no surface falls through to the wrong path.
  * @param task The task a composer or notice is pointed at.
  * @returns The routing for that task.
  */
@@ -72,20 +47,18 @@ export function useWorkflowSend(task: TaskInfo): WorkflowSend {
   const notStarted = !run && isFactoryTask(task);
   const waiting = run?.waiting ?? null;
   const finished = run?.stage === "done" || run?.stage === "failed";
-  const disabled = (!!run && !waiting) || notStarted;
-  const handoff = workflowHandoff(task);
+  const live = !!run && !finished;
+  const disabled = (live && !waiting) || notStarted;
   const undeliverable = notStarted
     ? "This Factory task has not started yet"
-    : !run || waiting || handoff
-      ? null
-      : finished
-        ? "This pipeline ended before any stage changed the code"
-        : "The pipeline is running on its own; open a stage to message its agent";
+    : live && !waiting
+      ? "The pipeline is running on its own; open a stage to message its agent"
+      : null;
 
   const send = useCallback(
     async (submission: PromptSubmission): Promise<boolean> => {
       if (notStarted) throw new Error(undeliverable ?? "This Factory task has not started yet");
-      if (!run) return false;
+      if (!live) return false;
       const text = submission.text.trim();
       switch (waiting?.kind) {
         case "question":
@@ -103,18 +76,16 @@ export function useWorkflowSend(task: TaskInfo): WorkflowSend {
           });
           return true;
         default:
-          if (!handoff) throw new Error(undeliverable ?? "Nothing can take this message");
-          await daemon.request("session.prompt", { task_id: handoff.taskId, ...submission });
-          return true;
+          throw new Error(undeliverable ?? "Nothing can take this message");
       }
     },
-    [handoff, notStarted, run, task.id, undeliverable, waiting],
+    [live, notStarted, task.id, undeliverable, waiting],
   );
 
   return {
     disabled,
-    handoff,
-    isWorkflow: !!run || notStarted,
+    followUp: finished,
+    isWorkflow: live || notStarted,
     placeholder: notStarted
       ? "This Factory task starts on its own when it can — nothing to send yet."
       : waiting?.kind === "limit" && waiting.stage === "verify"
@@ -140,7 +111,7 @@ function placeholderFor(
     default:
       if (!isWorkflow) return undefined;
       return finished
-        ? "This pipeline has finished — open a stage above to continue with that agent, or start a new task."
+        ? "Follow up on this run — the agent continues in its checkout, without running the pipeline again…"
         : "The pipeline is running — open a stage above to message that agent.";
   }
 }

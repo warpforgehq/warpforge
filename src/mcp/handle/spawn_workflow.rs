@@ -92,9 +92,8 @@ pub(super) async fn spawn(
         };
         return Ok(format!(
             "Started Factory task {task} with workflow '{workflow_id}' and a draft pull request. \
-             {when}. It is not your sub-agent: nothing arrives in your inbox, a successful run \
-             ends as a draft pull request for a person to review, and its questions go to the \
-             person. Follow it with runner_status."
+             {when}. It belongs to this task: list_agents shows its progress, and its outcome \
+             arrives in your inbox once the pull request opened or the run ended."
         ));
     }
     let worktree = match location {

@@ -111,6 +111,10 @@ impl Daemon {
                 peer_message,
                 reply,
             } => {
+                if let Some(reason) = self.workflow_follow_up_refusal(&task_id) {
+                    let _ = reply.send(Err(reason));
+                    return;
+                }
                 let root = match self.tasks.get(&task_id) {
                     None => Err(format!("unknown task {task_id}")),
                     Some(task) => self
@@ -199,6 +203,10 @@ impl Daemon {
                             let _ = reply.send(Ok(()));
                         } else if let Some(started) =
                             self.smith_start_thread(&task_id, &text, attachments.clone())
+                        {
+                            let _ = reply.send(started);
+                        } else if let Some(started) =
+                            self.workflow_follow_up(&task_id, &text, attachments.clone())
                         {
                             let _ = reply.send(started);
                         } else if let Some(task) = self

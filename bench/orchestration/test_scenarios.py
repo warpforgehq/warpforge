@@ -17,7 +17,7 @@ def trace(name, **args):
 class Scenarios(unittest.TestCase):
     def test_inventory(self):
         counts = Counter(item["group"] for item in CASES.values())
-        self.assertEqual(counts, {"core": 10, "tool": 46, "decision": 23, "multi": 21})
+        self.assertEqual(counts, {"core": 10, "tool": 46, "decision": 25, "multi": 21})
         for item in CASES.values():
             self.assertEqual(item["group"] == "multi", len(item["turns"]) > 1)
             for step in item["turns"]:

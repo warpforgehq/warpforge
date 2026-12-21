@@ -173,20 +173,15 @@ describe("NewTaskDialog with a Smith", () => {
     expect(useUi.getState().newTaskSmith).toBeNull();
   });
 
-  it("starts a Smith as an orchestrator lead from Orchestrator mode", async () => {
+  it("starts a Smith as a lead that may delegate from the project folder", async () => {
     const user = userEvent.setup();
-    useUi.setState({ newTaskSmith: "sm_ada", newTaskWorktree: true });
+    useUi.setState({ newTaskSmith: "sm_ada", newTaskWorktree: false });
     renderDialog();
 
-    await user.click(screen.getByRole("radio", { name: "Orchestrator" }));
     expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("Ada");
     expect(screen.getByRole("button", { name: "Model" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText("Ada leads")).toBeTruthy();
-    await user.type(
-      screen.getByPlaceholderText("What should Ada coordinate?"),
-      "Split the migration",
-    );
-    await user.click(screen.getByRole("button", { name: "Start Ada as orchestrator" }));
+    await user.type(screen.getByPlaceholderText("What should Ada work on?"), "Split the migration");
+    await user.click(screen.getByRole("button", { name: "Start as Ada" }));
 
     await waitFor(() => expect(calls("smiths.startWork")).toHaveLength(1));
     expect(calls("smiths.startWork")[0]).toEqual({

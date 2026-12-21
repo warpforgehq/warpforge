@@ -98,19 +98,19 @@ pub(super) fn defs() -> Value {
             "description": "Start a Factory pipeline (plan? → implement → verify? → review ⇄ \
                 fix, from a workflow template) for any goal, instead of a single sub-agent. \
                 Use it for changes that benefit from an independent review pass; for \
-                straightforward tasks prefer spawn_agent — a pipeline costs several times the \
-                tokens and wall-clock. Without pull_request (the default) it is your child: it \
-                starts at once, commits nothing, its outcome is delivered to your inbox like a \
-                sub-agent's, its live progress (stage, review round, whether it waits on you) \
-                shows in list_agents under workflowRun, and you answer it with answer_workflow / \
-                decide_workflow (never message_agent: it has no session of its own). Set \
-                pull_request to true when the change should ship: the task then goes through the \
-                Factory like one started from New Task — it waits for the project's Factory \
-                limits, a successful run is committed, pushed and opened as a draft pull request \
-                for a person to review, and merging it marks a linked backlog item done. Such a \
-                task is not your child and reports nothing to your inbox; follow it with \
-                runner_status. To start several backlog items at once with one configuration, \
-                use runner_enqueue instead.",
+                straightforward tasks work directly — a pipeline costs several times the \
+                tokens and wall-clock. It is your child either way: its progress (stage, review \
+                round, whether it waits on you) shows in list_agents under workflowRun, you \
+                answer it with answer_workflow / decide_workflow, and its outcome arrives in \
+                your inbox. Without pull_request (the default) it starts at once and commits \
+                nothing. Set pull_request to true when the change should ship: the task then \
+                goes through the Factory like one started from New Task — it waits for the \
+                project's Factory limits, and a successful run is committed, pushed and opened \
+                as a draft pull request; its outcome arrives once the pull request opened, and \
+                merging it marks a linked backlog item done. After a run ends, message_agent on \
+                its task continues it with the run's context, without running the \
+                pipeline again or opening another pull request. To start several backlog items \
+                at once with one configuration, use runner_enqueue instead.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

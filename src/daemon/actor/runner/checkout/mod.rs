@@ -4,6 +4,7 @@
 //! and survives a restart. The Factory switches branches only on a clean tree.
 //! A task that opens no pull request runs in place, on whatever is checked out.
 
+mod follow_up;
 mod git;
 
 use std::path::PathBuf;
@@ -60,14 +61,22 @@ impl Daemon {
             .and_then(|_| self.runner_lease_hold(project))
     }
 
-    /// Whether `task` or one of its ancestors is a Factory pipeline.
+    /// Whether `task` or one of its ancestors is a Factory pipeline that is
+    /// running or delivering. A follow-up session of an ended run is not.
     fn runner_owns_task(&self, task: &crate::daemon::task::Task) -> bool {
         let mut current = Some(task);
         while let Some(task) = current {
-            if task
-                .tags
-                .iter()
-                .any(|t| t == crate::daemon::runner::RUNNER_TAG)
+            let active = self.runner.entries.get(&task.id).is_some_and(|e| {
+                matches!(
+                    e.state,
+                    wire::RunnerEntryState::Running | wire::RunnerEntryState::Delivering
+                )
+            });
+            if active
+                && task
+                    .tags
+                    .iter()
+                    .any(|t| t == crate::daemon::runner::RUNNER_TAG)
             {
                 return true;
             }
@@ -394,10 +403,13 @@ impl Daemon {
         else {
             return;
         };
-        let base = self
-            .tasks
-            .get(&lease.task_id)
-            .and_then(|t| t.base_branch.clone());
+        let task = self.tasks.get(&lease.task_id);
+        // A follow-up session working in the held folder must not have the
+        // branch switched under it; the hold stays until it is idle.
+        if task.is_some_and(|t| t.status == TaskStatus::Running) {
+            return;
+        }
+        let base = task.and_then(|t| t.base_branch.clone());
         self.runner_give_back(lease, base);
     }
 

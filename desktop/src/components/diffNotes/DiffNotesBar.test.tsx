@@ -103,7 +103,7 @@ describe("DiffNotesBar", () => {
     expect((request.mock.calls[1][1] as { text: string }).text).toContain("Fix a.");
   });
 
-  it("sends a finished pipeline's notes to its last code-changing stage", async () => {
+  it("sends a finished pipeline's notes to the task itself", async () => {
     useDiffNotesStore.setState({ byTask: { t_1: [note("a")] } });
     render(
       <DiffNotesProvider
@@ -135,13 +135,12 @@ describe("DiffNotesBar", () => {
       </DiffNotesProvider>,
     );
     const button = screen.getByRole("button", { name: /Send 1 note/ });
-    expect(button).toHaveAttribute("title", expect.stringContaining("fix (round 1) (codex)"));
 
     await userEvent.click(button);
 
     expect(request).toHaveBeenCalledWith(
       "session.prompt",
-      expect.objectContaining({ task_id: "t_fix" }),
+      expect.objectContaining({ task_id: "t_1" }),
     );
     expect(useDiffNotesStore.getState().byTask.t_1[0].sentAt).toEqual(expect.any(Number));
   });
