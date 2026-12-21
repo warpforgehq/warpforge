@@ -79,7 +79,7 @@ describe("New Task dictation", () => {
     const stop = vi.spyOn(dictation, "stop").mockResolvedValue("Перевір deploy");
     const user = userEvent.setup();
     renderDialog();
-    await screen.findByText("main");
+    await screen.findAllByText("main");
     await user.click(screen.getByRole("button", { name: "Dictate" }));
     await screen.findByRole("status", { name: "Recording" });
     await user.click(screen.getByRole("button", { name: "Stop dictation" }));

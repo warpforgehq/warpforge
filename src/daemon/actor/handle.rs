@@ -80,6 +80,7 @@ impl DaemonHandle {
             start: true,
             advisor: None,
             smith_id: None,
+            checkout: None,
             reply: tx,
         })
         .await;
@@ -120,6 +121,7 @@ impl DaemonHandle {
             start: false,
             advisor: None,
             smith_id: None,
+            checkout: None,
             reply: tx,
         })
         .await;

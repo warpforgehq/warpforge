@@ -9,6 +9,7 @@ import type { TaskMode } from "../../components/TaskComposeBar";
 import { daemon } from "../../daemon";
 import type {
   AdvisorPick,
+  CheckoutBranch,
   ConfigOption,
   PromptSubmission,
   WorkflowMeta,
@@ -63,6 +64,7 @@ export function useTaskCreation({
   useWorktree,
   workflow,
   worktreeBase,
+  checkoutBranch,
 }: {
   /** The advisor pick; an advised task works without delegating. */
   advisor: AdvisorPick | null;
@@ -82,6 +84,8 @@ export function useTaskCreation({
   useWorktree: boolean;
   workflow: string | null;
   worktreeBase: WorktreeBase | null;
+  /** A branch to switch the project folder to before the task starts. */
+  checkoutBranch: CheckoutBranch | null;
 }) {
   const queryClient = useQueryClient();
   const openTask = useUi((s) => s.openTask);
@@ -91,6 +95,8 @@ export function useTaskCreation({
   const textGenModel = useUi((s) => s.textGenModel);
   const [tags, setTags] = useState("");
   const [shareContext, setShareContext] = useState(true);
+
+  const branchesKey = ["branches", "project", project];
 
   const create = async (submission: PromptSubmission) => {
     if (!agent || !submission.text.trim() || (!project && !chat)) return;
@@ -129,14 +135,16 @@ export function useTaskCreation({
         backlog_item_id: backlogItemId ?? undefined,
         advisor: advised ? advisor : undefined,
         factory: delivers ? { deliver: true, runLocation: factory.location } : undefined,
+        checkout_branch: checkoutBranch ?? undefined,
       });
     } catch (error) {
-      // A workflow can fail validation daemon-side after the list loads; keep
-      // the surface open so the prompt is not lost.
+      if (checkoutBranch) void queryClient.invalidateQueries({ queryKey: branchesKey });
+      // A workflow can fail validation daemon-side after the list loads, and a
+      // branch switch can be refused; rethrowing keeps the prompt in the composer.
       toast.error("Could not start the task", {
         description: error instanceof Error ? error.message : String(error),
       });
-      return;
+      throw error;
     }
 
     const taskId =
@@ -149,6 +157,7 @@ export function useTaskCreation({
     }
     const queued = (response as { started?: boolean } | null)?.started === false;
     if (delivers) void queryClient.invalidateQueries({ queryKey: runnerStatusKey(project) });
+    if (checkoutBranch) void queryClient.invalidateQueries({ queryKey: branchesKey });
     if (backlogItemId && !delivers) {
       try {
         await daemon.linkWorkItemTask(backlogItemId, taskId);

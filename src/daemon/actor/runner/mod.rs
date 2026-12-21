@@ -28,6 +28,7 @@ use crate::daemon::actor::{Daemon, Event};
 use crate::daemon::runtime::Write as PersistWrite;
 
 pub(crate) use boot::load_state;
+pub(crate) use checkout::{switch_folder, FolderStart};
 pub use command::RunnerCommand;
 #[cfg(test)]
 pub(crate) use deliver::PrOpener;
@@ -59,6 +60,10 @@ pub(crate) struct RunnerState {
     checkout_blocks: HashMap<String, wire::RunnerWait>,
     /// Tasks a person started now whose project folder is being prepared.
     forced: HashSet<String>,
+    /// Project folders New Task is switching to another branch.
+    folder_switching: HashSet<String>,
+    /// New folder tasks whose first turn waits for such a switch.
+    folder_held: HashSet<String>,
     /// Stored entries still keyed by backlog item, rewritten at restore.
     legacy: Vec<(String, wire::RunnerEntry)>,
     /// Task ids for the pull request bridge to watch.
@@ -90,6 +95,8 @@ impl RunnerState {
             leases: leases.into_iter().map(|l| (l.project.clone(), l)).collect(),
             checkout_blocks: HashMap::new(),
             forced: HashSet::new(),
+            folder_switching: HashSet::new(),
+            folder_held: HashSet::new(),
             legacy: Vec::new(),
             watch_tx: None,
             open_pr: deliver::default_opener(),
@@ -155,6 +162,14 @@ impl Daemon {
             RunnerCommand::Retry { task_id, reply } => {
                 let result = self.runner_retry(&task_id).await;
                 let _ = reply.send(result);
+            }
+            RunnerCommand::FolderReserve { project, reply } => {
+                let _ = reply.send(self.runner_folder_reserve(&project));
+            }
+            RunnerCommand::FolderRelease { project } => {
+                self.runner_folder_release(&project);
+                self.runner_dispatch(&project).await;
+                self.runner_emit(&project);
             }
             RunnerCommand::RetryCheckout { project, reply } => {
                 let result = self.runner_require_project(&project).map(|()| {

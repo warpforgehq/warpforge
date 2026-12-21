@@ -28,6 +28,7 @@ async fn successful_update_safety_check_stops_commands_queued_behind_it() {
             start: true,
             advisor: None,
             smith_id: None,
+            checkout: None,
             reply: task_tx,
         })
         .await;

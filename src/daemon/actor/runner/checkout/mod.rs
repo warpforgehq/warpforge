@@ -4,6 +4,7 @@
 //! and survives a restart. The Factory switches branches only on a clean tree.
 //! A task that opens no pull request runs in place, on whatever is checked out.
 
+mod folder;
 mod follow_up;
 mod git;
 
@@ -11,6 +12,7 @@ use std::path::PathBuf;
 
 use warpforge_protocol as wire;
 
+pub(crate) use folder::{switch_folder, FolderStart};
 pub use git::{GiveBack, ReturnPoint};
 
 use super::{now_secs, RunnerCommand};
@@ -99,6 +101,12 @@ impl Daemon {
         use wire::CheckoutBusyCause as Cause;
         if let Some(hold) = self.runner_lease_hold(project) {
             return Some(hold);
+        }
+        if self.runner_folder_switching(project) {
+            return Some(wire::RunnerWait::CheckoutBusy {
+                cause: Cause::InUse,
+                detail: None,
+            });
         }
         let in_place = self.runner.entries.values().any(|e| {
             e.project == project

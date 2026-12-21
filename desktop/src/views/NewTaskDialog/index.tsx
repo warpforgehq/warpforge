@@ -13,7 +13,13 @@ import type { ComposerHandle } from "../../components/Composer";
 import { Composer } from "../../components/Composer";
 import { RunPreview } from "../../components/RunPreview";
 import { type TaskMode, WorkflowPicker } from "../../components/TaskComposeBar";
-import type { GitBranchList, ProjectFile, Snapshot, WorktreeBase } from "../../protocol";
+import type {
+  CheckoutTarget,
+  GitBranchList,
+  ProjectFile,
+  Snapshot,
+  WorktreeBase,
+} from "../../protocol";
 import { daemonQuery } from "../../query";
 import { scopeProjects, useUi } from "../../store/ui";
 import { AdvisorPicker } from "./AdvisorPicker";
@@ -23,6 +29,7 @@ import { ComposerHeading } from "./ComposerHeading";
 import { FactoryItems, type FactorySeed } from "./FactoryItems";
 import { FactoryLocationNote, FactoryOptions } from "./FactoryOptions";
 import { ModeSelector } from "./ModeSelector";
+import { StartBranchPicker, startBranchLabel } from "./StartBranchPicker";
 import { useAdvisorPick } from "./useAdvisorPick";
 import { useFactoryOptions } from "./useFactoryOptions";
 import { useSmithStart } from "./useSmithStart";
@@ -134,6 +141,7 @@ export default function NewTaskDialog({
   const useWorktree = useUi((s) => s.newTaskWorktree);
   const setUseWorktree = useUi((s) => s.setNewTaskWorktree);
   const [worktreeBase, setWorktreeBase] = useState<WorktreeBase | null>(null);
+  const [startBranch, setStartBranch] = useState<CheckoutTarget | null>(null);
   const composerRef = useRef<ComposerHandle>(null);
 
   useEffect(() => {
@@ -146,8 +154,11 @@ export default function NewTaskDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on each request
   }, [noProjectRequest]);
 
-  // A base names a branch of one repo; it means nothing in another project.
-  useEffect(() => setWorktreeBase(null), [project]);
+  // A base or branch names a branch of one repo; it means nothing in another project.
+  useEffect(() => {
+    setWorktreeBase(null);
+    setStartBranch(null);
+  }, [project]);
 
   const branchQuery = useQuery({
     enabled: open && !!project,
@@ -156,12 +167,14 @@ export default function NewTaskDialog({
   });
   const isolated = inFactory ? factory.resolved === "worktree" : useWorktree && !chat;
   const picksBase = isolated && !(inFactory && factory.deliver);
+  const picksStart = !isolated && !inFactory && !chat && !smith && !factorySeed && !!project;
+  const currentBranch = branchQuery.data?.current ?? null;
   const branch =
     inFactory && factory.deliver
       ? null
-      : ((picksBase ? worktreeBaseBranch(worktreeBase) : null) ??
-        branchQuery.data?.current ??
-        null);
+      : picksStart && startBranch
+        ? startBranchLabel(startBranch, currentBranch)
+        : ((picksBase ? worktreeBaseBranch(worktreeBase) : null) ?? currentBranch);
   const filesQuery = useQuery({
     enabled: !!project,
     queryFn: daemonQuery<ProjectFile[]>("file.list", { project }),
@@ -187,6 +200,7 @@ export default function NewTaskDialog({
     useWorktree,
     workflow,
     worktreeBase,
+    checkoutBranch: picksStart && startBranch ? { from: currentBranch, to: startBranch } : null,
   });
 
   const startAsSmith = useSmithStart({
@@ -290,6 +304,14 @@ export default function NewTaskDialog({
           label="Worktree"
           title="Run in an isolated git worktree, where the agent works without delegating. Remembered for the next task."
           onClick={() => setUseWorktree(!useWorktree)}
+        />
+      )}
+      {picksStart && (
+        <StartBranchPicker
+          branches={branchQuery.data}
+          project={project}
+          value={startBranch}
+          onChange={setStartBranch}
         />
       )}
       {picksBase && !factorySeed && (

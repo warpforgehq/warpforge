@@ -22,6 +22,13 @@ impl Daemon {
                 backlog_item_id,
                 reply,
             } => {
+                if let Some(reason) = (!worktree)
+                    .then(|| self.runner_folder_busy(&project))
+                    .flatten()
+                {
+                    let _ = reply.send(Err(reason));
+                    return;
+                }
                 let result = self
                     .workflow_create(
                         project,

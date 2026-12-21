@@ -48,6 +48,14 @@ pub enum RunnerCommand {
         task_id: String,
         reply: Reply<wire::EnqueueResult>,
     },
+    /// Reserve the project folder for New Task's branch switch; replies with
+    /// its path, or why it is busy.
+    FolderReserve {
+        project: String,
+        reply: Reply<String>,
+    },
+    /// The branch switch reserved by `FolderReserve` is over.
+    FolderRelease { project: String },
     /// Try again to give back a held project checkout.
     RetryCheckout {
         project: String,

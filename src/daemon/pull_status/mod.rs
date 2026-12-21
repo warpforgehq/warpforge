@@ -170,6 +170,14 @@ impl PullWatch {
         entries.get(task_id)?.pull.as_ref()?.head_oid.clone()
     }
 
+    /// Ask GitHub for the pull request whose head is `target.head`, outside
+    /// the per-task cache.
+    /// @param target where to look
+    /// @returns the open one if there is one, else the latest
+    pub(crate) async fn lookup(&self, target: PullTarget) -> Result<Option<wire::TaskPullRequest>> {
+        Ok((self.fetch)(target).await?.map(|listed| listed.pull))
+    }
+
     fn open_task_ids(&self) -> Vec<String> {
         self.entries
             .lock()

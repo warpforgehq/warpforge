@@ -29,8 +29,16 @@ pub(super) async fn task_create(
     start: bool,
     advisor: Option<wire::AdvisorPick>,
     factory: Option<wire::FactoryCreate>,
+    checkout_branch: Option<wire::CheckoutBranch>,
 ) -> Result<serde_json::Value, wire::RpcError> {
     let chat = kind == wire::TaskKind::Chat;
+    if checkout_branch.is_some() && (chat || worktree || workflow.is_some()) {
+        return Err(wire::RpcError {
+            code: wire::ErrorCode::InvalidRequest,
+            message: "a starting branch applies only to an agent task in your project folder"
+                .into(),
+        });
+    }
     if chat {
         super::chats::check_create(workflow.is_some() || factory.is_some())?;
     }
@@ -118,6 +126,15 @@ pub(super) async fn task_create(
             });
         }
     }
+    // The reservation is released once the task exists, so nothing else
+    // starts in the folder between the switch and the task.
+    let (checkout, reserved) = match checkout_branch {
+        Some(pick) => {
+            let (start, reserved) = super::folder::switch_for_task(handle, &project, pick).await?;
+            (Some(start), Some(reserved))
+        }
+        None => (None, None),
+    };
     // Sent as one command rather than through `handle.create_task` /
     // `queue_task`: those are the board's own entry points and carry
     // no origin, and `start` is the only thing that differed between
@@ -142,10 +159,14 @@ pub(super) async fn task_create(
             start,
             advisor,
             smith_id: None,
+            checkout,
             reply: tx,
         })
         .await;
     let id = rx.await.unwrap_or_default();
+    if let Some(reserved) = reserved {
+        reserved.release().await;
+    }
     Ok(json!({ "taskId": id }))
 }
 

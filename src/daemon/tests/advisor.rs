@@ -89,6 +89,7 @@ async fn advised_task(limits: Vec<wire::AgentAccountLimits>) -> Setup {
                 model: None,
             }),
             smith_id: None,
+            checkout: None,
             reply: tx,
         })
         .await;

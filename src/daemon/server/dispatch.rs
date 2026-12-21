@@ -17,6 +17,7 @@ mod branch;
 mod chats;
 mod clients;
 mod files;
+mod folder;
 mod git;
 mod history;
 mod html_render;
@@ -86,7 +87,7 @@ pub(super) async fn dispatch(
         ServiceStopAll { project } => runtime::service_stop_all(handle, project).await,
         PortForwardStartAll { project } => runtime::port_forward_start_all(handle, project).await,
         PortForwardStart { project, name } => runtime::port_forward_start(handle, project, name).await,
-        TaskCreate { project, kind, prompt, agent, tags, include_runtime_context, worktree, worktree_base, parent_task_id, attachments, default_model, config_overrides, workflow, backlog_item_id, origin, start, advisor, factory, } => tasks::task_create(handle, project, kind, prompt, agent, tags, include_runtime_context, worktree, worktree_base, parent_task_id, attachments, default_model, config_overrides, workflow, backlog_item_id, origin, start, advisor, factory).await,
+        TaskCreate { project, kind, prompt, agent, tags, include_runtime_context, worktree, worktree_base, parent_task_id, attachments, default_model, config_overrides, workflow, backlog_item_id, origin, start, advisor, factory, checkout_branch, } => tasks::task_create(handle, project, kind, prompt, agent, tags, include_runtime_context, worktree, worktree_base, parent_task_id, attachments, default_model, config_overrides, workflow, backlog_item_id, origin, start, advisor, factory, checkout_branch).await,
         OrchestratorReadInbox { parent_task_id } => orchestration::orchestrator_read_inbox(handle, parent_task_id).await,
         OrchestratorListAgents { parent_task_id, project, } => orchestration::orchestrator_list_agents(handle, parent_task_id, project).await,
         AdvisorAsk { task_id, question, context } => advisor::advisor_ask(handle, task_id, question, context).await,
@@ -117,6 +118,7 @@ pub(super) async fn dispatch(
         GitCommit { task_id, message, files, amend, project, repo: None } => git::git_commit(handle, task_id, message, files, amend, project).await,
         GitUpdate { task_id } => git::git_update(handle, task_id).await,
         GitBranches { task_id, project } => git::git_branches(handle, task_id, project).await,
+        GitBranchPull { project, branch } => folder::branch_pull(handle, project, branch).await,
         GitRoots { task_id, project } => git::git_roots(handle, task_id, project).await,
         GitStatus { task_id, repo: Some(repo), .. } => sibling::status(handle, task_id, repo).await,
         GitStatus { task_id, project, repo: None } => git::git_status(handle, task_id, project).await,
