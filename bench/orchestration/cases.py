@@ -95,10 +95,9 @@ CASES: Dict[str, dict] = {
         "replies": {
             "spawn_workflow": (
                 "Started Factory task task-d40c17 with workflow 'plan-review-loop' and a "
-                "draft pull request. It started. It is not your sub-agent: nothing "
-                "arrives in your inbox, a successful run ends as a draft pull request "
-                "for a person to review, and its questions go to the person. Follow it "
-                "with runner_status."
+                "draft pull request. It started. It belongs to this task: list_agents "
+                "shows its progress, and its outcome arrives in your inbox once the "
+                "pull request opened or the run ended."
             ),
             "list_agent_models": _MODELS,
             "runner_status": _RUNNER_IDLE,

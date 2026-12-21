@@ -31,5 +31,23 @@ impl Daemon {
         let run = run.clone();
         self.workflow_sync(&run);
         self.workflow_timeline(task_id, line);
+        if let Some(report) = run.report {
+            let failed = matches!(delivery, Delivery::Failed(_));
+            self.deliver_child_result(task_id, !failed, report);
+        }
+    }
+}
+
+impl Daemon {
+    /// @param task_id a Factory task
+    /// @returns whether its commit, push and pull request are still in flight
+    pub(crate) fn runner_is_finishing(&self, task_id: &str) -> bool {
+        self.runner.finishing.contains(task_id)
+    }
+
+    /// @param task_id a Factory task
+    /// @returns the pull request its run opened, while the Factory tracks it
+    pub(crate) fn runner_pull_request(&self, task_id: &str) -> Option<String> {
+        self.runner.entries.get(task_id)?.pr_url.clone()
     }
 }

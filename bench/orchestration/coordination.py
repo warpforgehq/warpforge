@@ -68,6 +68,10 @@ _WF_CHILD = (
     "plan/implement/review/fix stages; you will be notified when its result is waiting — "
     "then call read_inbox."
 )
+_FACTORY_DONE = _HEAD + (
+    "| task-f00d21 | claude | waiting | 2026-12-14 15:40:02Z | Retry webhook sends with backoff "
+    "| files=3 / wf stage=done |\n"
+)
 _CLEANUP = '{"removed":["task-7f3a2c","task-c3d118"],"skipped":[{"id":"task-91be04","reason":"running"}]}'
 _CLEANUP_DRY = '{"dryRun":true,"candidates":["task-7f3a2c","task-c3d118"],"skipped":[{"id":"task-91be04","reason":"running"}]}'
 _STOPPED = '{{"taskId":"{}","stopped":true}}'
@@ -85,6 +89,15 @@ CASES = [
         "Codex, виправ опечатку 'recieve' → 'receive' у README. Без жодних пайплайнів, це дрібниця.",
         call("spawn_agent", {"agent": "codex"}, contains={"task": "receive"},
              reply=_SPAWNED.format("codex", "task-1a2b3c"))), group="decision"),
+    case("coordination_lead_small_edit_itself", turn(
+        "Rename the `count` variable to `total` in src/ports.rs. It's a two-line change."),
+        group="decision"),
+    case("coordination_followup_finished_factory", turn(
+        "The Factory run for webhook retries opened its draft PR. Before I review it, rename "
+        "`max_tries` to `max_attempts` there.",
+        call("list_agents", reply=_FACTORY_DONE, optional=True),
+        call("message_agent", {"task_id": "task-f00d21"}, contains={"message": "max_attempts"},
+             reply=_SENT.format("task-f00d21"))), group="decision"),
     case("coordination_risky_change_workflow", turn(
         "Migrate the task store from JSON files to SQLite. It's risky, I want an independent "
         "review pass before I see it — run review-loop with claude, no PR yet.",

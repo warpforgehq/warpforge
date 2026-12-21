@@ -1,29 +1,24 @@
 ---
 title: Choosing your mode
-description: When to run one agent, when to put a lead in charge, and when a task deserves a full review pipeline in Factory mode.
+description: When an agent task is enough, when it delegates on its own, and when a task deserves a full review pipeline in Factory mode.
 sidebar:
   order: 2
   label: Choosing your mode
 ---
 
-Warpforge gives you three ways to start work: **Single agent**, **Orchestrator** and **Factory**. Picking the right one is most of the difference between an agent that saves you an afternoon and one that burns your quota producing a diff you throw away.
+Warpforge gives you two ways to start work: **Agent** and **Factory**. Picking the right one is most of the difference between an agent that saves you an afternoon and one that burns your quota producing a diff you throw away.
 
-All three start from the same place: the **New Task** composer, which is also the screen Warpforge opens on. Its title names the project the task runs in — click the name to switch projects, search them, or **Add project** without losing what you typed. **New task** at the top of the rail or <kbd>⌘N</kbd> brings it back, and your recent tasks stay one click away in the sidebar.
+Both start from the same place: the **New Task** composer, which is also the screen Warpforge opens on. Its title names the project the task runs in — click the name to switch projects, search them, or **Add project** without losing what you typed. **New task** at the top of the rail or <kbd>⌘N</kbd> brings it back, and your recent tasks stay one click away in the sidebar.
 
-You don't have to guess which is which: the composer **draws what pressing Start will actually do** — a strip of blocks showing the shape of the run. For Factory that's the selected template's real stages and round limit, not a stock illustration. For an orchestrator it's explicitly an example, staffed from your own enabled harnesses, because the lead decides the split once it has read the prompt.
+You don't have to guess which is which: the composer **draws what pressing Start will actually do** — a strip of blocks showing the shape of the run. For Factory that's the selected template's real stages and round limit, not a stock illustration. For an agent task it's one session, because the agent decides for itself whether anything is worth delegating.
 
 The short version:
 
 <CardGrid>
-  <Card title="Single agent" icon="ph:chat-circle">
-    **Most work.** One agent, one conversation, full runtime and memory access.
+  <Card title="Agent" icon="ph:chat-circle">
+    **Most work.** One agent, one conversation, full runtime and memory access. It does the work itself, and delegates or starts a review pipeline only when that helps.
 
     *Default to this.*
-  </Card>
-  <Card title="Orchestrator" icon="ph:tree-structure">
-    **Work that splits.** A lead agent delegates bounded pieces to sub-agents — across different harnesses.
-
-    *When the task has independent parts.*
   </Card>
   <Card title="Factory" icon="ph:flow-arrow">
     **Work that must be reviewed.** Fixed `plan → implement → review ⇄ fix` stages, driven by Warpforge — optionally ending in a draft pull request.
@@ -34,23 +29,24 @@ The short version:
 
 ---
 
-## Start with a single agent
+## Start with an agent
 
-A regular task is one agent in one conversation. It still gets the [runtime tools](/reference/mcp-tools/#runtime--see-and-drive-the-running-app), [memory](/concepts/memory/), and `create_task` — so "single" is not "limited," it's *undivided*.
+A regular project task has one agent, one conversation, [runtime tools](/reference/mcp-tools/#runtime--see-and-drive-the-running-app), [memory](/concepts/memory/), and `create_backlog_task`. In your project folder the agent can also use [delegation tools](/reference/mcp-tools/#delegation). In a worktree or with an advisor, it handles the work itself. Pick its harness and model as usual.
+
+**It works alone by default.** Most changes are one coherent piece of work, and the agent is told to do those itself. Delegation has real overhead: the agent has to describe the work well enough for another one with none of its context to do it. For a change it could have made directly, that description costs more than it saves.
 
 **Reach for it when:**
 
 - The work is one coherent change, however large — a feature, a refactor, a bug hunt.
 - You want to steer as it goes. A conversation you're watching beats a pipeline you're waiting on.
 - You don't yet know the shape of the problem. Exploration is a conversation, not a plan.
-
-**This is the right answer far more often than it feels like it should be.** Delegation has real overhead: the lead has to describe the work well enough for an agent with none of its context to do it. For a change one agent could have made directly, that description costs more than it saves.
+- The work splits into parts — the agent can hand those out itself, as described [below](#when-the-agent-delegates).
 
 ---
 
-## Add an advisor to a single session
+## Add an advisor
 
-A single session can bring a second opinion along without turning into a pipeline. In New Task, turn on **Advisor** and pick its harness and model — usually the *other* one: Claude Code does the work and Codex advises, or the reverse, or a fast model works while a stronger one advises.
+An agent task can bring a second opinion along without turning into a pipeline. In New Task, turn on **Advisor** and pick its harness and model — usually the *other* one: Claude Code does the work and Codex advises, or the reverse, or a fast model works while a stronger one advises.
 
 The agent doing the work gets one extra tool, [`ask_advisor`](/reference/mcp-tools/#ask_advisor), and is told to use it at three moments: **before a big design decision**, **when it's stuck after a couple of failed attempts**, and **before it declares the task done**. It asks, the advisor answers, and the working agent decides what to do with the answer.
 
@@ -72,7 +68,7 @@ The agent doing the work gets one extra tool, [`ask_advisor`](/reference/mcp-too
 
 **Limits:**
 
-- Single sessions only — not orchestrators or pipelines.
+- Agent tasks only — not pipelines. An advised agent works alone: it does not delegate or start workflows.
 - Three questions per turn of the working agent; a fourth is refused until its next turn.
 - An answer that takes longer than 15 minutes is given up on, and the working agent carries on without it.
 - If the advisor's account is known to be out of quota, the question is refused rather than left to fail.
@@ -80,23 +76,27 @@ The agent doing the work gets one extra tool, [`ask_advisor`](/reference/mcp-too
 
 ---
 
-## Use an orchestrator when the work genuinely splits
+## When the agent delegates
 
-Enabling **Orchestrator** turns the agent into a lead with [10 extra tools](/reference/mcp-tools/#orchestrator-only--delegation): it can `spawn_agent`, follow up with `message_agent`, and drain results with `read_inbox` — while you keep talking to it.
+An agent task in your project folder has [extra tools](/reference/mcp-tools/#delegation) for delegating: it can `spawn_agent`, follow up with `message_agent`, drain results with `read_inbox`, and `spawn_workflow` a review pipeline — while you keep talking to it. It uses them only when the work calls for it, and tells you what it dispatched. Ask for it outright ("split this across three agents", "send this through review") when you want it.
 
-**Reach for it when at least one is true:**
+**Delegation pays off when at least one is true:**
 
 - **The parts are independent.** Three endpoints, three files, three services — work that won't collide.
-- **Different pieces want different harnesses.** This is the one thing nothing else does: a Claude Code lead can put a Codex sub-agent on one piece and an opencode sub-agent on another, in the same task, and reconcile their results.
+- **Different pieces want different harnesses.** A Claude Code agent can put a Codex sub-agent on one piece and an opencode sub-agent on another, in the same task, and reconcile their results.
 - **The task is bigger than one context window.** The lead spends its context coordinating; each sub-agent gets a fresh one for its own slice.
 
-**Don't reach for it when:**
+**It doesn't pay off when:**
 
 - The parts touch the same code. Parallel agents editing one file is a merge conflict you asked for.
 - You could have described the whole thing to one agent in a sentence. If the delegation prompt is longer than the change, delegate nothing.
 
-<Aside type="tip" title="Orchestration stays a conversation">
-  Sub-agents show up as normal Warpforge tasks linked to the parent — you can open any of them, see what it changed, and answer its permission prompts. Delegation doesn't mean losing sight of the work.
+<Aside type="tip" title="Delegated work stays in the task">
+  Sub-agents show up as normal Warpforge tasks linked to the parent — you can open any of them, see what it changed, and answer its permission prompts. A pipeline or Factory run the agent starts shows its stages right in the conversation, and you can answer its questions there.
+</Aside>
+
+<Aside type="note" title="In a worktree, the agent works alone">
+  With **Worktree** on, the agent works in its own isolated copy of the repository, and sub-agents it started would work in your project folder instead. So an agent in a worktree does the work itself and does not delegate.
 </Aside>
 
 ---
@@ -114,16 +114,18 @@ Choose **Factory** in New Task, or start it from a backlog item — or from many
 - **The change is risky enough to be worth several times the cost.** Which brings us to the tradeoff.
 
 <Aside type="caution" title="A pipeline is expensive">
-  Several sessions, several review rounds, several times the tokens of a single agent. Warpforge tells its own orchestrator this in the `spawn_workflow` tool description: for straightforward tasks, prefer a single sub-agent. Reserve pipelines for changes where an independent review pass genuinely earns its cost.
+  Several sessions, several review rounds, several times the tokens of a single agent. Warpforge tells its own agents this in the `spawn_workflow` tool description: for straightforward tasks, prefer a single sub-agent. Reserve pipelines for changes where an independent review pass genuinely earns its cost.
 </Aside>
 
 **Commit or not is your choice.** With **Open a draft PR when done** off, a finished Factory task commits nothing: it lands in **Needs review** with its chats, timeline, and diff intact. With it on, Warpforge commits the change on a fresh branch and opens a draft pull request for a person to review — it never merges. Either way it never loops forever: when it exhausts its review rounds with findings open, it stops and asks. See [The Factory](/guides/factory/) for everything the mode does.
+
+**Follow up when it ends.** Once a pipeline has finished or failed, write in its task as in any conversation. An agent picks up in the run's checkout with its summary, its branch and its pull request in mind, and makes your corrections there. The pipeline does not run again, and no second pull request is opened.
 
 ---
 
 ## Combining them
 
-These aren't exclusive. An orchestrator can `spawn_workflow`, so a lead handling a large feature can send the one risky piece through a full review pipeline while dispatching the routine parts as plain sub-agents.
+These aren't exclusive. An agent can `spawn_workflow`, so an agent handling a large feature can send the one risky piece through a full review pipeline while dispatching the routine parts as plain sub-agents.
 
 That's usually the shape of a big task done well: **one lead, mostly single sub-agents, a pipeline where it matters.**
 
@@ -133,21 +135,21 @@ That's usually the shape of a big task done well: **one lead, mostly single sub-
 
 | If… | Use |
 | --- | --- |
-| One coherent change | Single agent |
-| You want to steer turn by turn | Single agent |
-| One agent should do it, but you want a second opinion on the way | Single agent + advisor |
-| You're still exploring the problem | Single agent |
-| Independent parts that won't collide | Orchestrator |
-| You want different harnesses on different pieces | Orchestrator |
-| Bigger than one context window | Orchestrator |
+| One coherent change | Agent |
+| You want to steer turn by turn | Agent |
+| One agent should do it, but you want a second opinion on the way | Agent + advisor |
+| You're still exploring the problem | Agent |
+| Independent parts that won't collide | Agent — ask it to split the work |
+| You want different harnesses on different pieces | Agent — name the harnesses |
+| Bigger than one context window | Agent — it hands out slices |
 | An independent reviewer is the point | Factory |
 | The process should repeat across the team | Factory |
 | You want a reviewed draft pull request for each backlog item | Factory with **Open a draft PR when done** |
-| Large feature, one risky piece | Orchestrator + `spawn_workflow` |
+| Large feature, one risky piece | Agent + `spawn_workflow` |
 
 ## See also
 
-- [Agent tools (MCP)](/reference/mcp-tools/) — exactly which tools each mode gets
+- [Agent tools (MCP)](/reference/mcp-tools/) — exactly which tools each kind of task gets
 - [Orchestration and workflows](/concepts/orchestration/) — how delegation and pipelines work
 - [The Factory](/guides/factory/) — everything Factory mode does, from the backlog to the draft pull request
 - [Tasks and backlog](/guides/tasks-and-backlog/) — where the work comes from in the first place

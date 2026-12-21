@@ -111,19 +111,28 @@ describe("NewTaskDialog advisor", () => {
     await waitFor(() => expect(createParams().advisor).toEqual({ agent: "codex", model: "gpt-5" }));
   });
 
-  it("leaves the advisor out of an orchestrator run", async () => {
+  it("starts an advised task without the lead's delegation", async () => {
     const user = userEvent.setup();
     renderDialog();
 
     await user.click(screen.getByRole("button", { name: "Advisor" }));
-    await user.click(screen.getByRole("radio", { name: "Orchestrator" }));
-    expect(screen.getByRole("button", { name: "Advisor" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Advisor harness" })).not.toBeInTheDocument();
+    await user.type(screen.getByPlaceholderText("What should the agent do?"), "Go");
+    await user.click(screen.getByRole("button", { name: "Start task" }));
 
-    await user.type(screen.getByPlaceholderText("What should the orchestrator coordinate?"), "Go");
-    await user.click(screen.getByRole("button", { name: "Start orchestrator" }));
+    await waitFor(() => expect(createParams().prompt).toBe("Go"));
+    expect(createParams().advisor).toEqual(expect.objectContaining({ agent: "codex" }));
+    expect(createParams().tags).not.toContain("lead");
+  });
+
+  it("starts a lead when no advisor is picked", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+
+    await user.type(screen.getByPlaceholderText("What should the agent do?"), "Go");
+    await user.click(screen.getByRole("button", { name: "Start task" }));
 
     await waitFor(() => expect(createParams().prompt).toBe("Go"));
     expect(createParams().advisor).toBeUndefined();
+    expect(createParams().tags).toContain("lead");
   });
 });

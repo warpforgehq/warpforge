@@ -238,6 +238,18 @@ pub(super) async fn dispatch(
                     continue;
                 };
                 let age_seconds = now.saturating_sub(updated_at);
+                let factory = agent
+                    .get("tags")
+                    .and_then(Value::as_array)
+                    .is_some_and(|tags| tags.iter().any(|t| t == "runner"));
+                if factory {
+                    skipped.push(json!({
+                        "taskId": task_id,
+                        "status": status,
+                        "reason": "factory_task",
+                    }));
+                    continue;
+                }
 
                 let eligible_status = INACTIVE_AGENT_STATUSES.contains(&status)
                     || (include_active && ACTIVE_AGENT_STATUSES.contains(&status));

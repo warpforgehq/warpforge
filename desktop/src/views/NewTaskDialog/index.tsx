@@ -154,9 +154,7 @@ export default function NewTaskDialog({
     queryFn: daemonQuery<GitBranchList>("git.branches", { project }),
     queryKey: ["branches", "project", project],
   });
-  const isolated = inFactory
-    ? factory.resolved === "worktree"
-    : useWorktree && mode !== "orchestrator" && !chat;
+  const isolated = inFactory ? factory.resolved === "worktree" : useWorktree && !chat;
   const picksBase = isolated && !(inFactory && factory.deliver);
   const branch =
     inFactory && factory.deliver
@@ -195,7 +193,7 @@ export default function NewTaskDialog({
     backlogItemId,
     close,
     onCreated,
-    orchestrator: mode === "orchestrator",
+    orchestrator: !useWorktree,
     project,
     smith,
     useWorktree,
@@ -230,19 +228,13 @@ export default function NewTaskDialog({
     ? `Start ${factoryItems.length} in Factory`
     : inFactory
       ? "Start in Factory"
-      : mode === "orchestrator"
-        ? smith
-          ? `Start ${smith.name} as orchestrator`
-          : "Start orchestrator"
-        : smith
-          ? `Start as ${smith.name}`
-          : "Start task";
+      : smith
+        ? `Start as ${smith.name}`
+        : "Start task";
   const workspaceLine = chat ? (
     CHAT_LINE
   ) : inFactory ? (
     <FactoryLocationNote options={factory} />
-  ) : mode === "orchestrator" ? (
-    "Lead and workers share your current checkout."
   ) : useWorktree ? (
     worktreeLine(worktreeBase)
   ) : (
@@ -287,25 +279,16 @@ export default function NewTaskDialog({
       {!factorySeed && !smith && (
         <>
           <ChipDivider />
-          <AdvisorPicker
-            agents={agentChoices}
-            available={mode === "single" && !!agent}
-            state={advisor}
-          />
+          <AdvisorPicker agents={agentChoices} available={!inFactory && !!agent} state={advisor} />
         </>
       )}
       <ChipDivider />
       {!inFactory && !chat && (
         <ToggleChip
-          active={useWorktree && mode !== "orchestrator"}
-          disabled={mode === "orchestrator"}
+          active={useWorktree}
           icon={GitBranch}
           label="Worktree"
-          title={
-            mode === "orchestrator"
-              ? "An orchestrator and its workers share your current checkout."
-              : "Run in an isolated git worktree. Remembered for the next task."
-          }
+          title="Run in an isolated git worktree, where the agent works without delegating. Remembered for the next task."
           onClick={() => setUseWorktree(!useWorktree)}
         />
       )}
@@ -392,13 +375,9 @@ export default function NewTaskDialog({
                 placeholder={
                   selectedWorkflow
                     ? "What should the " + selectedWorkflow.name + " Factory task work on?"
-                    : mode === "orchestrator"
-                      ? smith
-                        ? `What should ${smith.name} coordinate?`
-                        : "What should the orchestrator coordinate?"
-                      : smith
-                        ? `What should ${smith.name} work on?`
-                        : "What should the agent do?"
+                    : smith
+                      ? `What should ${smith.name} work on?`
+                      : "What should the agent do?"
                 }
               />
             )}
@@ -477,6 +456,7 @@ export default function NewTaskDialog({
               workflow={selectedWorkflow}
               deliver={inFactory && factory.deliver}
               smith={smith}
+              canDelegate={!chat && !isolated && (!!smith || !advisor.pick)}
             />
           </div>
         </div>

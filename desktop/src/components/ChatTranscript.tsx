@@ -29,6 +29,8 @@ interface Props {
   onOpenTask: (id: string) => void;
   /** Transcript only, no composer — see `SessionChatProps.readOnly`. */
   readOnly?: boolean;
+  /** See `SessionChatProps.childRuns`. */
+  childRuns?: TaskInfo[];
 }
 
 export function ChatTranscript(props: Props) {

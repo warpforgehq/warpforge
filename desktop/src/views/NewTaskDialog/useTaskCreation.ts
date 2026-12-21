@@ -64,7 +64,7 @@ export function useTaskCreation({
   workflow,
   worktreeBase,
 }: {
-  /** The advisor pick; sent only for a single-agent task. */
+  /** The advisor pick; an advised task works without delegating. */
   advisor: AdvisorPick | null;
   agent: string;
   agentOptions: ConfigOption[];
@@ -106,12 +106,10 @@ export function useTaskCreation({
     );
     const inFactory = mode === "factory";
     const delivers = inFactory && factory.deliver;
-    const isolated =
-      chat || mode === "orchestrator"
-        ? false
-        : inFactory
-          ? factory.resolved === "worktree"
-          : useWorktree;
+    const isolated = chat ? false : inFactory ? factory.resolved === "worktree" : useWorktree;
+    const advised = !inFactory && advisor != null;
+    // The daemon gives a lead its delegation tools only in the project folder.
+    const lead = !inFactory && !chat && !advised;
 
     let response: unknown;
     try {
@@ -121,7 +119,7 @@ export function useTaskCreation({
         prompt: submission.text.trim(),
         attachments: submission.attachments,
         agent,
-        tags: mode === "orchestrator" ? [...userTags, "orchestrator-chat"] : userTags,
+        tags: lead ? [...userTags, "lead"] : userTags,
         include_runtime_context: shareContext && !chat,
         worktree: isolated,
         worktree_base: isolated && !delivers ? (worktreeBase ?? undefined) : undefined,
@@ -129,7 +127,7 @@ export function useTaskCreation({
         config_overrides: configOverrides,
         workflow: workflow ?? undefined,
         backlog_item_id: backlogItemId ?? undefined,
-        advisor: mode === "single" ? (advisor ?? undefined) : undefined,
+        advisor: advised ? advisor : undefined,
         factory: delivers ? { deliver: true, runLocation: factory.location } : undefined,
       });
     } catch (error) {
@@ -176,9 +174,7 @@ export function useTaskCreation({
             ? selectedWorkflow.name + " running in " + project
             : chat
               ? "Runs in its own folder, outside any project."
-              : (mode === "orchestrator" ? "Orchestrator" : "Agent") +
-                " session created for " +
-                project,
+              : "Agent session created for " + project,
         action: {
           label: "Open task",
           onClick: () => openTask(taskId),

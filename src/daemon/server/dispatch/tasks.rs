@@ -38,11 +38,14 @@ pub(super) async fn task_create(
         true => (String::new(), false, false),
         false => (project, worktree, include_runtime_context),
     };
-    let orchestrated = workflow.is_some() || tags.iter().any(|tag| tag == "orchestrator-chat");
+    let orchestrated = workflow.is_some()
+        || tags
+            .iter()
+            .any(|tag| tag == "orchestrator-chat" || tag == crate::daemon::task::LEAD_TAG);
     if advisor.is_some() && orchestrated {
         return Err(wire::RpcError {
             code: wire::ErrorCode::InvalidRequest,
-            message: "an advisor is only available to a single-agent task".into(),
+            message: "an advisor works with a task that does not delegate or run a workflow".into(),
         });
     }
     // Resolved before the task exists, so a branch that cannot be used is a

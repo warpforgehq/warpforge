@@ -31,7 +31,7 @@ const fallbackAgent: AgentConfig = {
 export function useTaskSelection({
   defaultProject,
   snapshot,
-  initialMode = "single",
+  initialMode = "agent",
 }: {
   defaultProject: string | null;
   snapshot: Snapshot;
@@ -132,7 +132,7 @@ export function useTaskSelection({
     if (mode !== "factory" || workflow !== null || workflows.length === 0) return;
     const first = factoryDefault();
     if (first) setWorkflow(first.id);
-    else setMode("single");
+    else setMode("agent");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the list or mode changes
   }, [mode, workflow, workflows]);
 
@@ -155,21 +155,21 @@ export function useTaskSelection({
 
   const changeSmith = (id: string) => setStoredSmith(id);
 
-  /** A chat runs one agent: no workflow, orchestrator or Smith. */
+  /** A chat runs one agent: no workflow or Smith. */
   const chooseNoProject = () => {
     setChat(true);
     setWorkflow(null);
-    setMode("single");
+    setMode("agent");
     setStoredSmith(null);
   };
 
   const changeWorkflow = (nextWorkflow: string | null) => {
     setWorkflow(nextWorkflow);
-    setMode(nextWorkflow ? "factory" : "single");
+    setMode(nextWorkflow ? "factory" : "agent");
   };
 
   const changeMode = (next: string) => {
-    if (next !== "single" && next !== "orchestrator" && next !== "factory") return;
+    if (next !== "agent" && next !== "factory") return;
     if (next === "factory") {
       const first = factoryDefault();
       if (!first) return;

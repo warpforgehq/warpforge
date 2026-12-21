@@ -238,6 +238,17 @@ impl Daemon {
         let Some(parent_id) = child.parent_task_id.clone() else {
             return;
         };
+        // Even a session without read_inbox can queue backlog items. Keep its
+        // Factory runs visible in chat without prompting it to call a missing tool.
+        if child
+            .tags
+            .iter()
+            .any(|tag| tag == crate::daemon::runner::RUNNER_TAG)
+            && self.tasks.contains_key(&parent_id)
+            && !self.session_bridge_mode(&parent_id).is_orchestrator()
+        {
+            return;
+        }
         let result = ChildResult {
             child_id: child_id.to_string(),
             agent: child.agent.clone(),

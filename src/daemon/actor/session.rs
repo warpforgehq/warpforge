@@ -324,7 +324,12 @@ impl Daemon {
             Some(ctx) => format!("{ctx}\n\n{base_prompt}"),
             None => base_prompt,
         };
-        let full_prompt = format!("{smith_prefix}{full_prompt}");
+        let follow_up = if resume.is_none() {
+            self.workflow_follow_up_preface(task_id)
+        } else {
+            String::new()
+        };
+        let full_prompt = format!("{smith_prefix}{follow_up}{full_prompt}");
         let prepared_prompt = match crate::daemon::prompt::prepare_prompt(
             std::path::Path::new(&cwd),
             full_prompt,

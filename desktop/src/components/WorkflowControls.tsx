@@ -9,16 +9,27 @@ import { verifyBarrier, workflowStageLabel } from "@/lib/workflow";
 
 import { daemon } from "../daemon";
 import type { TaskInfo, WorkflowRunInfo } from "../protocol";
+import { WorkflowStageTrail } from "./WorkflowStageTrail";
 
 /**
- * Pipeline status strip + controls for a workflow parent task.
+ * Pipeline status strip, stages and controls for a workflow task.
  *
- * A workflow parent has no agent session of its own — the daemon drives its
- * stages — so this bar (not the composer) is where the pipeline is steered.
- * The composer takes over only when a stage asks a question; see
- * `SessionChat`.
+ * While the pipeline runs the task has no agent session of its own — the
+ * daemon drives its stages — so this bar (not the composer) is where the
+ * pipeline is steered. The composer takes over when a stage asks a question
+ * and once the run has ended; see `useWorkflowSend`.
  */
-export const WorkflowControls = memo(function WorkflowControls({ task }: { task: TaskInfo }) {
+export const WorkflowControls = memo(function WorkflowControls({
+  task,
+  onOpenTask,
+  inParentChat = false,
+}: {
+  task: TaskInfo;
+  /** The composer below addresses the parent agent, not this run. */
+  inParentChat?: boolean;
+  /** Opens a stage's task from the stage trail. */
+  onOpenTask?: (taskId: string) => void;
+}) {
   const run = task.workflowRun;
   const [busyAction, setBusyAction] = useState<string | null>(null);
   if (!run) return null;
@@ -107,6 +118,7 @@ export const WorkflowControls = memo(function WorkflowControls({ task }: { task:
           )}
         </span>
       </div>
+      <WorkflowStageTrail nodes={task.orchestrationGraph?.nodes ?? []} onOpenTask={onOpenTask} />
 
       {waiting?.kind === "limit" && (
         <LimitDecision
@@ -114,13 +126,16 @@ export const WorkflowControls = memo(function WorkflowControls({ task }: { task:
           summary={waiting.question ?? ""}
           busyAction={busyAction}
           act={act}
+          inParentChat={inParentChat}
         />
       )}
 
       {waiting?.kind === "paused" && (
         <p className="mt-1.5 text-[13px] text-muted-foreground">
-          Paused before the {workflowStageLabel(run.stage)} stage. Type a message to resume with it
-          as guidance, or press Resume.
+          Paused before the {workflowStageLabel(run.stage)} stage.{" "}
+          {inParentChat
+            ? "Open the run to resume with guidance, or press Resume here."
+            : "Type a message to resume with it as guidance, or press Resume."}
         </p>
       )}
     </div>
@@ -169,8 +184,10 @@ function LimitDecision({
   summary,
   busyAction,
   act,
+  inParentChat,
 }: {
   task: TaskInfo;
+  inParentChat: boolean;
   summary: string;
   busyAction: string | null;
   act: (label: string, fn: () => Promise<void>) => Promise<void>;
@@ -270,8 +287,9 @@ function LimitDecision({
       </div>
 
       <p className="mt-2 text-[11px] text-muted-foreground">
-        These buttons continue without guidance. To add guidance, type it below and press Send
-        instead — that runs one more round with your note.
+        {inParentChat
+          ? "Open the run to add guidance for another round."
+          : "These buttons continue without guidance. To add guidance, type it below and press Send instead — that runs one more round with your note."}
       </p>
     </section>
   );

@@ -1,6 +1,9 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 use uuid::Uuid;
 
+/// Tag of a task from New Task's Agent mode: it works itself and may delegate.
+pub(crate) const LEAD_TAG: &str = "lead";
+
 pub fn now_secs() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)

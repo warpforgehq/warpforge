@@ -66,25 +66,11 @@ describe("RunPreview", () => {
     expect(logos.size).toBeGreaterThan(1);
   });
 
-  it("labels the orchestrator fan as an example so it is not read as a plan", () => {
-    const { container } = render(
-      <RunPreview agent="claude" agents={agents} mode="orchestrator" workflow={null} />,
-    );
-
-    expect(screen.getByText("Claude Code leads")).toBeInTheDocument();
-    expect(screen.getByText("Review pipeline")).toBeInTheDocument();
-    expect(screen.getByText(/example split/i)).toBeInTheDocument();
-
-    // Workers are staffed from the user's own harnesses, so the fan must not be
-    // four copies of the lead's icon.
-    const logos = new Set([...container.querySelectorAll("img")].map((img) => img.src));
-    expect(logos.size).toBeGreaterThan(1);
-  });
-
-  it("shows the picked harness in the single-agent run", () => {
-    render(<RunPreview agent="codex" agents={agents} mode="single" workflow={null} />);
+  it("shows the picked harness in an agent run that delegates only when it helps", () => {
+    render(<RunPreview agent="codex" agents={agents} mode="agent" workflow={null} />);
 
     expect(screen.getByText("Codex")).toBeInTheDocument();
     expect(screen.getByText("Changes to review")).toBeInTheDocument();
+    expect(screen.getByText(/delegates or starts a review workflow only when/)).toBeInTheDocument();
   });
 });

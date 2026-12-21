@@ -13,6 +13,7 @@ use crate::daemon::diff::testsupport::git;
 mod checkout;
 mod delivery;
 mod dispatch;
+mod follow_up;
 mod lead;
 mod location;
 mod orchestrator;

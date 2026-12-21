@@ -50,8 +50,7 @@ export function useSmithStart({
         brief,
         orchestrator,
         project,
-        // A lead and its workers share the checkout, as for any orchestrator.
-        worktree: orchestrator ? false : useWorktree,
+        worktree: useWorktree,
       });
     } catch (error) {
       toast.error(`Could not start ${smith.name}'s work`, {

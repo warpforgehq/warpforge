@@ -114,6 +114,7 @@ impl Daemon {
         tags.push(format!("workflow:{workflow}"));
         let mut task = self.new_task(&new.project, &prompt, &agent, tags);
         task.write_limit = self.inherited_write_limit(new.origin_task.as_deref());
+        task.parent_task_id = new.origin_task.clone();
         task.title = match item {
             Some(item) => item.title.trim().to_string(),
             None => derive_title(&new.prompt),
@@ -295,6 +296,11 @@ impl Daemon {
 
     /// Drop a queued entry and delete its task, which never ran.
     pub(super) fn runner_discard_queued(&mut self, task_id: &str) {
+        self.deliver_child_result(
+            task_id,
+            false,
+            "Removed from the Factory queue before it started.".to_string(),
+        );
         self.runner_drop_entry(task_id);
         let cmd_tx = self.cmd_tx.clone();
         let id = task_id.to_string();
@@ -312,10 +318,11 @@ impl Daemon {
         if task.status != TaskStatus::Queued {
             return;
         }
-        task.blocked_reason = Some(reason);
+        task.blocked_reason = Some(reason.clone());
         task.set_status(TaskStatus::Blocked);
         let updated = task.clone();
         self.persist(&updated);
         self.emit(Event::TaskUpdated(updated));
+        self.deliver_child_result(task_id, false, reason);
     }
 }

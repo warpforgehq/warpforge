@@ -7,6 +7,7 @@ import { ContinueSessionDialog } from "@/components/ContinueSessionDialog";
 import type { FileOpenHandler } from "@/components/Markdown";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useFactoryEntry } from "@/hooks/useRunner";
 import { useSessionHistory } from "@/hooks/useSessionHistory";
 import { isDesktopShell } from "@/lib/dictation";
 import type { SessionActivity } from "@/lib/sessionActivity";
@@ -39,6 +40,7 @@ import type {
 import { daemonQuery } from "../../query";
 import { AgentActivityIndicator } from "../AgentActivityIndicator";
 import { AgentConfigBar } from "../AgentConfigBar";
+import { ChildRunsDock } from "../ChildRunsDock";
 import type { ComposerHandle } from "../Composer";
 import { Composer } from "../Composer";
 import { FactoryStrip } from "../FactoryStrip";
@@ -82,6 +84,8 @@ export interface SessionChatProps {
    * that would steer a session they are not in.
    */
   readOnly?: boolean;
+  /** The workflows and Factory runs this task started, shown above the composer. */
+  childRuns?: TaskInfo[];
 }
 
 export function SessionChat({
@@ -100,6 +104,7 @@ export function SessionChat({
   agents,
   onOpenTask,
   readOnly = false,
+  childRuns,
 }: SessionChatProps) {
   // The transcript is fetched per task on open and the list mounts only once
   // it has resolved in full — a mounted transcript is only ever appended to
@@ -283,6 +288,8 @@ export function SessionChat({
   });
 
   const workflow = useWorkflowSend(task);
+  const { entry } = useFactoryEntry(task);
+  const delivering = entry?.state === "delivering";
 
   const onSend = useCallback(
     async (submission: PromptSubmission) => {
@@ -383,7 +390,8 @@ export function SessionChat({
       {!readOnly && task.status === "blocked" && task.blockedKind === "checkout_held" && (
         <CheckoutRecovery key={task.id} project={task.project} reason={task.blockedReason} />
       )}
-      {task.workflowRun && !readOnly && <WorkflowControls task={task} />}
+      {!readOnly && childRuns && <ChildRunsDock runs={childRuns} onOpenTask={onOpenTask} />}
+      {task.workflowRun && !readOnly && <WorkflowControls task={task} onOpenTask={onOpenTask} />}
       {!readOnly && (
         <div>
           <Composer
@@ -400,10 +408,14 @@ export function SessionChat({
             files={files}
             filesLoading={filesLoading}
             imageSupported={imageSupported}
-            disabled={task.status === "done" || workflow.disabled}
+            disabled={task.status === "done" || workflow.disabled || delivering}
             onSend={onSend}
             onCancel={isRunning && !workflow.isWorkflow ? onCancel : undefined}
-            placeholder={workflow.placeholder ?? "Steer this session..."}
+            placeholder={
+              delivering
+                ? "You can follow up once Factory finishes opening the pull request."
+                : (workflow.placeholder ?? "Steer this session...")
+            }
             toolbar={
               task.configOptions && task.configOptions.length > 0 ? (
                 <AgentConfigBar

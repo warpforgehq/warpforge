@@ -1,5 +1,6 @@
 // ACP agent for backlog-runner tests: every prompt writes one file into the
 // session's checkout and ends the turn, so the pipeline leaves a change to deliver.
+// A prompt that carries a run's follow-up preface is also answered with FOLLOW-UP.
 //
 // Usage: node mock-acp-factory.mjs
 import { writeFileSync } from "node:fs";
@@ -64,6 +65,21 @@ function handle(msg) {
         },
       },
     });
+    const text = msg.params.prompt.map((block) => block.text ?? "").join("\n");
+    if (text.includes("[Warpforge] This task ran the workflow")) {
+      const pr = text.match(/https:\/\/github\.com\/\S+\/pull\/\d+/);
+      send({
+        jsonrpc: "2.0",
+        method: "session/update",
+        params: {
+          sessionId: SID,
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: `FOLLOW-UP cwd=${cwd} pr=${pr ? pr[0] : "none"}` },
+          },
+        },
+      });
+    }
     send({ jsonrpc: "2.0", id: msg.id, result: { stopReason: "end_turn" } });
   } else if (msg.id !== undefined && msg.method) {
     send({ jsonrpc: "2.0", id: msg.id, result: {} });

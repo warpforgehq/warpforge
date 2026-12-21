@@ -24,14 +24,11 @@ import type { AgentConfig, ProjectInfo, ServiceInfo, WorkflowMeta } from "../pro
 import { AgentLogo } from "./AgentLogo";
 
 /**
- * How a task executes. `single` and `orchestrator` differ in *who decides* the
- * plan; `factory` replaces the decision with a fixed pipeline (a workflow
- * template) and can open a draft PR when it succeeds. They are one three-way
- * choice rather than independent toggles because a task runs exactly one of
- * them. (An orchestrator can still spawn a pipeline mid-run — that is the
- * lead's runtime call, not this pre-flight choice.)
+ * How a task executes. `agent` works itself and delegates or starts a
+ * workflow only when that helps; `factory` runs a fixed pipeline (a workflow
+ * template) from the start and can open a draft PR when it succeeds.
  */
-export type TaskMode = "single" | "orchestrator" | "factory";
+export type TaskMode = "agent" | "factory";
 
 /**
  * Every control in this bar is one shape at one height. The bar mixes single
@@ -146,11 +143,8 @@ export function TaskComposeBar({
         <Divider />
 
         <div role="radiogroup" aria-label="Execution mode" className={GROUP}>
-          <ModeButton mode="single" current={mode} onSelect={onModeChange}>
-            Single
-          </ModeButton>
-          <ModeButton mode="orchestrator" current={mode} onSelect={onModeChange}>
-            Orchestrator
+          <ModeButton mode="agent" current={mode} onSelect={onModeChange}>
+            Agent
           </ModeButton>
           <ModeButton
             mode="factory"
@@ -189,16 +183,11 @@ export function TaskComposeBar({
             }
           />
           <PillToggle
-            active={useWorktree && mode !== "orchestrator"}
-            disabled={mode === "orchestrator"}
+            active={useWorktree}
             onClick={() => onUseWorktreeChange(!useWorktree)}
             icon={<GitBranch className="size-3.5 shrink-0" />}
             label="Worktree"
-            tooltip={
-              mode === "orchestrator"
-                ? "An orchestrator and its workers share your current checkout."
-                : "Run in an isolated git worktree. Remembered for the next task."
-            }
+            tooltip="Run in an isolated git worktree. Remembered for the next task."
           />
         </div>
       </div>
@@ -212,11 +201,9 @@ export function TaskComposeBar({
           </span>
         )}
         <span>
-          {mode === "orchestrator"
-            ? "The lead and its workers all run in your current checkout."
-            : useWorktree
-              ? "Runs in an isolated git worktree, so your current checkout stays untouched."
-              : "Runs in your current checkout."}
+          {useWorktree
+            ? "Runs in an isolated git worktree, so your current checkout stays untouched."
+            : "Runs in your current checkout."}
         </span>
       </p>
     </div>

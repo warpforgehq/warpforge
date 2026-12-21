@@ -50,3 +50,4 @@ stale and then misleads.
 | [0036](0036-dictation-engine.md) | Dictation runs every model through one GGUF engine, Parakeet Ultra by default |
 | [0037](0037-settings-bundle.md) | Settings move between Macs as one versioned bundle, with no secrets in it |
 | [0038](0038-remote-control.md) | Remote control is the orchestrator MCP over HTTP, behind OAuth and an access level |
+| [0039](0039-unified-task-modes.md) | One Agent mode that delegates when it helps; runs belong to the task that started them |

@@ -105,7 +105,7 @@ When the agent rewrites the code around a note, the note follows its lines. If t
 
 The strip's note count opens a list of every note, with a link to its file — handy when a note's file has left the diff or its lines are folded away.
 
-On a finished [workflow pipeline](/concepts/orchestration/#workflow-pipelines), the notes go to the last stage that changed the code, as they would for [pull request feedback](/guides/git-in-warpforge/#when-the-pull-request-comes-back).
+On a finished [workflow pipeline](/concepts/orchestration/#workflow-pipelines), the notes go to the task itself: an agent picks up in the run's checkout, as it would for [pull request feedback](/guides/git-in-warpforge/#when-the-pull-request-comes-back), and the pipeline does not run again.
 
 <Aside type="note">
   Notes are kept on this device, per task, until you resolve them. In split view they go on the new version of the file, on the right.
@@ -204,5 +204,5 @@ Replace <kbd>⌘</kbd> with <kbd>Ctrl</kbd> throughout — for example <kbd>Ctrl
 - [Git in Warpforge](/guides/git-in-warpforge/) — the branch tree, context menus, and commit surface
 - [Keepers](/guides/keepers/) — agents that check every commit and hand the fixes back to the task
 - [Tasks and backlog](/guides/tasks-and-backlog/) — where a task comes from and how it ends
-- [Choosing your mode](/guides/choosing-your-mode/) — single agent, orchestrator, or Factory
+- [Choosing your mode](/guides/choosing-your-mode/) — an agent task, or Factory
 - [Agent tools (MCP)](/reference/mcp-tools/) — what the agent can reach for on its own side

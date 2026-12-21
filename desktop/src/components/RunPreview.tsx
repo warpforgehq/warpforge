@@ -14,10 +14,8 @@ import type { TaskMode } from "./TaskComposeBar";
  * a paragraph: the mode toggle names the shape of the run, this draws it.
  *
  * Factory is drawn from the selected template's real stages, pinned agents and
- * round limit — never from a canned picture. Orchestrator is explicitly an example, because
- * the lead decides the split at runtime and no honest preview exists before
- * the prompt is read; it is staffed from the user's own enabled harnesses so
- * the icons match what they will see in the sidebar.
+ * round limit — never from a canned picture. Agent mode draws one session:
+ * whether it delegates is the agent's call at runtime, not a pre-flight plan.
  *
  * Every mode draws a single row of equal-height blocks. That is a layout
  * constraint, not a coincidence: the preview sits under a vertically centred
@@ -30,6 +28,7 @@ export function RunPreview({
   mode,
   workflow,
   deliver = false,
+  canDelegate = true,
   smith,
 }: {
   agent: string;
@@ -38,6 +37,8 @@ export function RunPreview({
   workflow: WorkflowMeta | null;
   /** Factory mode opens a draft PR when the run succeeds. */
   deliver?: boolean;
+  /** Delegation is available only in the project folder without an advisor. */
+  canDelegate?: boolean;
   /** The Smith the session runs as, in place of the agent's name and logo. */
   smith?: { id: string; name: string; color?: number };
 }) {
@@ -107,36 +108,14 @@ export function RunPreview({
     );
   }
 
-  if (mode === "orchestrator") {
-    // Rotate through the enabled harnesses so the fan shows that workers are
-    // not all the lead. With one harness installed they correctly all match.
-    const pool = agents.length > 0 ? agents.map((a) => a.id) : [agent];
-    return (
-      <Preview note="Example split — the lead reads your prompt and decides the real one.">
-        {/* `flex-none` beats the Node's own `flex-1` through twMerge: the lead is
-            a fixed anchor and the fan divides whatever is left. */}
-        <Node
-          className="w-56 flex-none"
-          lead
-          icon={leadIcon ?? logo(agent)}
-          title={agentName + " leads"}
-          caption="your conversation"
-        />
-        <Arrow />
-        {WORKER_EXAMPLE.map((worker, index) => (
-          <Node
-            key={worker.title}
-            icon={logo(pool[(index + 1) % pool.length])}
-            title={worker.title}
-            caption={worker.caption}
-          />
-        ))}
-      </Preview>
-    );
-  }
-
   return (
-    <Preview note="One session, no delegation and no review stage.">
+    <Preview
+      note={
+        canDelegate
+          ? "One session. It delegates or starts a review workflow only when that helps."
+          : "The agent works on this task without delegating."
+      }
+    >
       <Node
         icon={<MessageSquare aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
         title="Your prompt"
@@ -174,13 +153,6 @@ const STAGE_COPY: Record<string, { title: string; caption: string }> = {
   verify: { caption: "tests the running app", title: "Verify in browser" },
 };
 
-const WORKER_EXAMPLE = [
-  { caption: "worker", title: "Explore the codebase" },
-  { caption: "worker", title: "Implement the change" },
-  { caption: "worker", title: "Update the docs" },
-  { caption: "child workflow", title: "Review pipeline" },
-];
-
 function Preview({ children, note }: { children: React.ReactNode; note: string }) {
   return (
     <section aria-label="Run preview" className="flex flex-col gap-2">
@@ -190,27 +162,9 @@ function Preview({ children, note }: { children: React.ReactNode; note: string }
   );
 }
 
-function Node({
-  caption,
-  className,
-  icon,
-  lead = false,
-  title,
-}: {
-  caption: string;
-  className?: string;
-  icon: React.ReactNode;
-  lead?: boolean;
-  title: string;
-}) {
+function Node({ caption, icon, title }: { caption: string; icon: React.ReactNode; title: string }) {
   return (
-    <div
-      className={cn(
-        "flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg bg-card px-3 py-2",
-        lead && "ring-1 ring-primary/30",
-        className,
-      )}
-    >
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg bg-card px-3 py-2">
       <span className="flex items-center gap-1.5">
         {icon}
         <span className="truncate text-[13px] font-medium text-foreground">{title}</span>
