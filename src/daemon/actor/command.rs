@@ -205,6 +205,9 @@ pub enum Command {
         advisor: Option<wire::AdvisorPick>,
         /// The Smith the task runs as (ADR 0027).
         smith_id: Option<String>,
+        /// Set when New Task switched the project folder for this task: its
+        /// id, and the branch it starts on.
+        checkout: Option<crate::daemon::actor::runner::FolderStart>,
         reply: oneshot::Sender<String>,
     },
     /// Create a workflow-pipeline parent task and start its first stage.

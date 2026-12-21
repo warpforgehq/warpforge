@@ -320,6 +320,7 @@ async fn linked_task(daemon: &DaemonHandle, item_id: &str) -> String {
             start: false,
             advisor: None,
             smith_id: None,
+            checkout: None,
             reply: tx,
         })
         .await;

@@ -34,6 +34,28 @@ pub struct GitOpResult {
     pub branch: Option<String>,
 }
 
+/// A switch of the project folder's branch before a task starts there
+/// (`task.create`'s `checkout_branch`). Absent keeps the current branch.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckoutBranch {
+    /// The branch New Task showed as current; `None` for a detached HEAD. The
+    /// switch is refused when the folder is no longer on it.
+    #[serde(default)]
+    pub from: Option<String>,
+    pub to: CheckoutTarget,
+}
+
+/// The branch a [`CheckoutBranch`] switches the project folder to.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum CheckoutTarget {
+    /// An existing local branch.
+    Existing { branch: String },
+    /// A new task branch from origin's default branch, fetched first.
+    Fresh,
+}
+
 /// Result of `git.branches`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]

@@ -30,7 +30,7 @@ pub enum GiveBack {
     Held(String),
 }
 
-async fn git(repo: &Path, args: &[&str]) -> Result<String, String> {
+pub(super) async fn git(repo: &Path, args: &[&str]) -> Result<String, String> {
     let out = Process::new("git")
         .arg("-C")
         .arg(repo)
@@ -57,7 +57,7 @@ async fn git(repo: &Path, args: &[&str]) -> Result<String, String> {
     }
 }
 
-async fn current_branch(repo: &Path) -> Option<String> {
+pub(super) async fn current_branch(repo: &Path) -> Option<String> {
     git(repo, &["symbolic-ref", "--quiet", "--short", "HEAD"])
         .await
         .ok()
@@ -65,14 +65,14 @@ async fn current_branch(repo: &Path) -> Option<String> {
 }
 
 /// Why the checkout's working tree cannot be switched now, if it cannot.
-enum Busy {
+pub(super) enum Busy {
     /// Tracked edits or untracked files: they would follow the switch, and
     /// delivery would commit them.
     Changes,
     Operation(&'static str),
 }
 
-async fn busy(repo: &Path) -> Result<Option<Busy>, String> {
+pub(super) async fn busy(repo: &Path) -> Result<Option<Busy>, String> {
     for (marker, what) in [
         ("MERGE_HEAD", "a merge"),
         ("rebase-merge", "a rebase"),

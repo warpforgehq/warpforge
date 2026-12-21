@@ -104,6 +104,20 @@ Not every question belongs to a codebase. Pick **No project** in the project pic
 
 ## Tasks and git
 
+### The branch a task starts on
+
+Without **Worktree**, a task works in your project folder, on the branch it has checked out. New Task shows that branch on the **Starting branch** chip before you start, and the chip lets you pick another:
+
+| Pick | What happens when you press **Start task** |
+| --- | --- |
+| **Current branch** (the default) | Nothing is switched; the task works on the branch you see. |
+| **New branch from origin** | Warpforge fetches origin's default branch and switches your project folder to a new task branch from it. The task owns that branch from the start, so it picks up no pull request or old commits from the branch you were on. |
+| Another local branch | Warpforge switches your project folder to it. |
+
+When the branch you would start on has a merged pull request, a **PR #12 merged · Start fresh** warning appears next to the chip — a new task there would carry on work that already shipped. The warning never blocks you; click it to start on a new branch from origin instead.
+
+Warpforge switches your project folder only when you pick a branch, and only when it is safe. It refuses, and says why, while the folder has uncommitted changes or untracked files, while a merge or rebase is in progress, while an agent or a workflow is working there, while the Factory is using it, or when the folder is no longer on the branch New Task showed. Nothing is stashed, reset or discarded, and your prompt stays in the composer so you can fix the cause and start again. While the switch runs, a new task in that folder waits for it, and a message to a task working there asks you to try again in a moment.
+
 ### Isolated worktrees
 
 A task can run in **its own git worktree** while staying attached to the same project. Two agents on two tasks then edit two checkouts — no stashing, no branch juggling, no collisions. Worktrees live in `.warpforge/worktrees/` inside the project, alongside its committed config, and a `.gitignore` in that folder keeps them out of `git status` and `git add .` — your own `.gitignore` and `.git` are never touched. (Tasks created by older versions keep their checkouts where they were; Warpforge still uses and hides those.)

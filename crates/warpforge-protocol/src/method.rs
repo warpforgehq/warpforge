@@ -5,9 +5,9 @@
 
 use crate::{
     default_true, AdvisorPick, AgentConfig, AutomationPatch, AutomationTrigger, BacklogStorageMode,
-    BootstrapAnswers, EntryRunLocation, FactoryCreate, HunkResolution, OrchestratorConfigDto,
-    PermissionOutcome, PromptAttachment, RunnerSettingsPatch, SmithCreate, SmithPatch, TaskKind,
-    TextGenKind, WorkItemPriority, WorkflowDecision, WorktreeBase,
+    BootstrapAnswers, CheckoutBranch, EntryRunLocation, FactoryCreate, HunkResolution,
+    OrchestratorConfigDto, PermissionOutcome, PromptAttachment, RunnerSettingsPatch, SmithCreate,
+    SmithPatch, TaskKind, TextGenKind, WorkItemPriority, WorkflowDecision, WorktreeBase,
     DEFAULT_MISSED_RUN_GRACE_MINUTES,
 };
 use serde::{Deserialize, Serialize};
@@ -330,6 +330,10 @@ pub enum Method {
         /// then also carries `started`.
         #[serde(default)]
         factory: Option<FactoryCreate>,
+        /// Switch the project folder to another branch before the task starts
+        /// there. Refused for a chat, a worktree, a workflow or a busy folder.
+        #[serde(default)]
+        checkout_branch: Option<CheckoutBranch>,
     },
     #[serde(rename = "task.cancel")]
     TaskCancel { task_id: String },
@@ -937,6 +941,10 @@ pub enum Method {
         #[serde(default)]
         project: Option<String>,
     },
+    /// The latest pull request whose head is `branch` in `project`, or null
+    /// when there is none or GitHub cannot be asked. New Task warns with it.
+    #[serde(rename = "git.branchPull")]
+    GitBranchPull { project: String, branch: String },
     /// List this repo's root plus any nested git repos under it (one entry
     /// each), with each root's current branch and configured remotes. A repo
     /// with no nested checkouts returns exactly one root.

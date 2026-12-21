@@ -26,6 +26,7 @@ impl Daemon {
                 start,
                 advisor,
                 smith_id,
+                checkout,
                 reply,
             } => {
                 // Conversation branches tag the source task they were forked
@@ -35,6 +36,10 @@ impl Daemon {
                     .find_map(|t| t.strip_prefix("branched-from:"))
                     .map(str::to_string);
                 let mut task = self.new_task(&project, &prompt, &agent, tags);
+                let switched = checkout.is_some();
+                if let Some(start) = checkout {
+                    Self::start_on_folder_branch(&mut task, start);
+                }
                 if kind == warpforge_protocol::TaskKind::Chat {
                     Self::make_chat(&mut task);
                 }
@@ -139,7 +144,12 @@ impl Daemon {
                                     .await;
                             });
                         }
-                        None => self.start_pending_session(&id, start),
+                        None if switched => self.start_pending_session(&id, start),
+                        None => {
+                            if let Some(start) = self.runner_folder_hold_start(&id, start) {
+                                self.start_pending_session(&id, start);
+                            }
+                        }
                     }
                 }
             }

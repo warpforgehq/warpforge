@@ -259,3 +259,14 @@ export type WorktreeBase =
   | { kind: "origin" }
   | { kind: "existing"; branch: string }
   | { kind: "pullRequest"; number: number };
+
+/** The branch New Task switches the project folder to before a task starts. */
+export type CheckoutTarget = { kind: "existing"; branch: string } | { kind: "fresh" };
+
+/** `task.create`'s `checkout_branch`. Absent keeps the folder's current branch. */
+export interface CheckoutBranch {
+  /** The current branch New Task showed; null for a detached HEAD. The daemon
+   *  refuses the switch when the folder has moved since. */
+  from: string | null;
+  to: CheckoutTarget;
+}

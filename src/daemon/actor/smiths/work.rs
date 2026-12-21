@@ -80,6 +80,7 @@ impl Daemon {
             start: true,
             advisor: None,
             smith_id: Some(smith.id.clone()),
+            checkout: None,
             reply: tx,
         })
         .await;

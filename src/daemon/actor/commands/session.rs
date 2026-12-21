@@ -111,6 +111,10 @@ impl Daemon {
                 peer_message,
                 reply,
             } => {
+                if let Some(reason) = self.runner_folder_busy_for(&task_id) {
+                    let _ = reply.send(Err(reason));
+                    return;
+                }
                 if let Some(reason) = self.workflow_follow_up_refusal(&task_id) {
                     let _ = reply.send(Err(reason));
                     return;

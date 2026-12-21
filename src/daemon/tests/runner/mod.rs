@@ -19,6 +19,7 @@ mod location;
 mod orchestrator;
 mod recovery;
 mod retry;
+mod start_branch;
 
 const FACTORY_FIXTURE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
