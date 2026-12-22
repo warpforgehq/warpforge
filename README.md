@@ -28,9 +28,14 @@
   <img src="docs/images/task-detail.png" alt="Warpforge task view: agent conversation, live diff, and staged changes" width="100%">
 </p>
 
-Warpforge is an **agentic development environment (ADE)**: the operating layer around your coding agents. Agent conversations, project runtime, isolated worktrees, live services, configurable multi-agent workflows, and human review live in one place — so running several agents does not turn into managing several terminals.
+Warpforge is an **agentic development environment (ADE)**: a desktop app that brings your coding agents, the projects they work on, and the review of their changes into one window. Claude Code, Codex, and OpenCode still do the coding. With Warpforge, you can:
 
-It does not replace Claude Code, Codex, or OpenCode; those tools still do the coding. Warpforge gives them shared project context, parallel execution, runtime visibility, and a reviewable path from prompt to commit. Everything runs on your machine: there is no separate Warpforge account or API key, and your existing agent authentication stays with the underlying CLI.
+- **Run tasks in parallel.** Give each task its own git worktree to keep its edits out of your main checkout.
+- **Hand off bigger work.** Run a workflow where one agent implements, another reviews, and fixes loop back until the review passes or the workflow needs your input.
+- **Show agents the running app.** Give them live service URLs, logs, and restart controls instead of pasting terminal output into chat.
+- **Review before you ship.** Read the diff, revert individual hunks, commit, push, and open a pull request without leaving the task.
+- **Explain things once.** Let agents share a local memory, so what Claude Code saves is there for Codex too.
+- **Keep your current setup.** Work on your own machine with the agent logins you already have. You don't need a Warpforge account or an extra API key.
 
 ## Install
 
@@ -113,7 +118,7 @@ Details in **[Orchestration and workflows](https://warpforge.app/concepts/orches
 
 ## One memory, every harness
 
-Claude Code reads `CLAUDE.md`, Codex reads `AGENTS.md`, opencode reads its own — teach one, and the other two still don't know. Warpforge gives them a single local store instead, with global and per-project scopes, full-text plus optional local-embedding search, and a **dreaming** pass that reviews stored facts against the codebase and *proposes* merges and corrections for you to approve — it never rewrites memory on its own.
+Claude Code reads `CLAUDE.md`, Codex reads `AGENTS.md`, OpenCode reads its own — teach one, and the other two still don't know. Warpforge gives them a single local store instead, with global and per-project scopes, full-text plus optional local-embedding search, and a **dreaming** pass that reviews stored facts against the codebase and *proposes* merges and corrections for you to approve — it never rewrites memory on its own.
 
 Agents reach it through the same tool surface they use for everything else: **[38 MCP tools](https://warpforge.app/reference/mcp-tools/)** covering the runtime (read a service's logs, restart it), the board (file a task), memory, scheduled automations, and — for orchestrators — sub-agents and pipelines.
 
