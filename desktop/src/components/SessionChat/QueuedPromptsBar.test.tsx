@@ -46,9 +46,21 @@ describe("QueuedPromptsBar", () => {
         queued={[waiting("q1", "rebase onto main"), waiting("q2", "and run the tests")]}
       />,
     );
-    expect(screen.getByText("2 messages waiting for the agent")).toBeInTheDocument();
+    expect(screen.getByText("2 queued")).toBeInTheDocument();
     const texts = screen.getAllByRole("listitem").map((item) => item.textContent);
     expect(texts).toEqual(["rebase onto main", "and run the tests"]);
+  });
+
+  it("keeps a single follow-up editable from the keyboard without hovering", async () => {
+    const user = userEvent.setup();
+    render(<QueuedPromptsBar taskId="t1" queued={[waiting("q1", "run the tests")]} />);
+    expect(screen.getByRole("region", { name: "Queued messages" })).toHaveTextContent("Queued");
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Send now" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Edit queued message" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("textbox")).toHaveValue("run the tests");
   });
 
   it("names the sender of a message nobody typed", () => {
