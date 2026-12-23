@@ -190,15 +190,7 @@ async fn merge_removes_the_worktree_by_default() {
         .expect("merge succeeds");
     wait_for_agent_exit(&mut events, &terminal).await;
 
-    let mut gone = false;
-    for _ in 0..200 {
-        if !Path::new(&path).exists() {
-            gone = true;
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(25)).await;
-    }
-    assert!(gone, "the worktree must be removed after the merge");
+    crate::daemon::worktree::wait_for_cleanup(dir.path(), Path::new(&path), &id).await;
     let task = task_now(&handle, &id).await;
     assert_eq!(task.worktree, None, "task clears its worktree");
     assert_eq!(task.base_branch, None, "task clears its base branch");

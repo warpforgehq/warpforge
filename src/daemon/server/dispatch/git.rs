@@ -47,6 +47,7 @@ pub(super) async fn git_branches(
         for held in &mut list.worktrees {
             held.task_id = tasks
                 .iter()
+                .filter(|t| !t.borrows_worktree())
                 .find(|t| {
                     t.worktree
                         .as_deref()

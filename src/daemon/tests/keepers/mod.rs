@@ -73,7 +73,7 @@ fn task(id: &str, worktree: Option<&str>) -> Task {
 async fn setup(keepers: &[(&str, &str)], tasks: impl Fn(&str) -> Vec<Task>) -> Setup {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("repo");
-    let worktree = dir.path().join("wt").to_string_lossy().into_owned();
+    let worktree = dir.path().join("t_a").to_string_lossy().into_owned();
     std::fs::create_dir_all(root.join(".warpforge/keepers")).unwrap();
     std::fs::create_dir_all(&worktree).unwrap();
     for (id, yaml) in keepers {
@@ -324,22 +324,24 @@ async fn a_commit_runs_one_read_only_checker_that_is_re_prompted_after_a_resume(
 #[tokio::test]
 async fn only_eligible_tasks_are_polled_and_no_keeper_file_spawns_nothing() {
     let off = "version: 1\npreset: review\nagent: mockkeep\ndefault: off\n";
+    let own = |wt: &str, id: &str| Path::new(wt).with_file_name(id).display().to_string();
     let setup = setup(&[("review", off)], |wt| {
-        let mut on = task("t_on", Some(wt));
+        let mut on = task("t_a", Some(wt));
         on.keepers = Some(wire::TaskKeepers {
             overrides: [("review".to_string(), true)].into(),
             ..Default::default()
         });
-        let mut done = task("t_done", Some(wt));
+        let mut done = task("t_done", Some(&own(wt, "t_done")));
         done.status = TaskStatus::Done;
         done.keepers = on.keepers.clone();
-        let mut factory = task("t_factory", Some(wt));
+        let mut factory = task("t_factory", Some(&own(wt, "t_factory")));
         factory.tags = vec!["workflow:default".into()];
         factory.keepers = on.keepers.clone();
-        let mut hidden = task("t_hidden", Some(wt));
+        let mut hidden = task("t_hidden", Some(&own(wt, "t_hidden")));
         hidden.origin = Some("pr-review".into());
         hidden.keepers = on.keepers.clone();
-        vec![on, done, factory, hidden, task("t_default_off", Some(wt))]
+        let unset = task("t_default_off", Some(&own(wt, "t_default_off")));
+        vec![on, done, factory, hidden, unset]
     })
     .await;
     setup
@@ -357,7 +359,7 @@ async fn only_eligible_tasks_are_polled_and_no_keeper_file_spawns_nothing() {
     assert_eq!(
         setup.script.lock().unwrap().head_reads,
         vec![setup.worktree.clone()],
-        "one read, for t_on only"
+        "one read, for t_a only"
     );
     assert!(checkers(&setup.daemon).await.is_empty(), "not settled yet");
     setup.daemon.shutdown().await;

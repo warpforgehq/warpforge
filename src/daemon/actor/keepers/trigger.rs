@@ -57,11 +57,12 @@ pub(crate) fn spawn_poll(cmd_tx: mpsc::Sender<Command>) {
 
 impl Daemon {
     /// Tasks that are not finished, hidden, chats or Factory work (Factory
-    /// tasks are out of v1).
+    /// tasks are out of v1). A borrowed worktree's branch is its owner's.
     pub(super) fn keeper_candidate(&self, task: &Task) -> bool {
         task.kind.is_task()
             && task.status != TaskStatus::Done
             && task.origin.is_none()
+            && !task.borrows_worktree()
             && task.workflow_run.is_none()
             && !task
                 .tags

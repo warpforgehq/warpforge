@@ -1,5 +1,8 @@
 use crate::daemon::actor::{Command, Daemon};
 
+const LOCAL_RUN_BORROWS: &str = "this task works in its own worktree, and a workflow without a \
+pull request runs there too; omit run_location, or set pull_request to use the Factory";
+
 impl Daemon {
     pub(crate) async fn handle_workflow_command(&mut self, cmd: Command) {
         match cmd {
@@ -19,7 +22,12 @@ impl Daemon {
                 backlog_item_id,
                 reply,
             } => {
-                if let Some(reason) = (!worktree)
+                let borrowed = self.delegated_worktree(&project, parent_task_id.as_deref(), &tags);
+                if worktree && borrowed.is_some() {
+                    let _ = reply.send(Err(LOCAL_RUN_BORROWS.into()));
+                    return;
+                }
+                if let Some(reason) = (!worktree && borrowed.is_none())
                     .then(|| self.runner_folder_busy(&project))
                     .flatten()
                 {
@@ -42,6 +50,7 @@ impl Daemon {
                         parent_task_id,
                         backlog_item_id,
                         None,
+                        borrowed,
                     )
                     .await;
                 let _ = reply.send(result);

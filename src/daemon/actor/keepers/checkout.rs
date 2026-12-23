@@ -233,26 +233,23 @@ impl Daemon {
     /// another session works in the same shared checkout.
     pub(super) fn keepers_checkout_busy(&self, task_id: &str) -> Option<String> {
         let task = self.tasks.get(task_id)?;
-        if task.worktree.is_some() {
-            return None;
-        }
+        let folder = task.worktree.is_none();
         if let Some(held) = task.keepers.as_ref().and_then(|k| k.held.clone()) {
-            return Some(held);
+            if folder {
+                return Some(held);
+            }
         }
         self.keepers_shared_checkout_busy(task_id)
     }
 
-    /// Another folder session of the project is mid-turn in the checkout a
-    /// folder task shares (invariant 20).
+    /// Another session of the project is mid-turn in the task's checkout: the
+    /// project folder, or a worktree it lends (invariant 20).
     pub(super) fn keepers_shared_checkout_busy(&self, task_id: &str) -> Option<String> {
         let task = self.tasks.get(task_id)?;
-        if task.worktree.is_some() {
-            return None;
-        }
         let shared = self.tasks.values().any(|other| {
             other.id != task.id
                 && other.project == task.project
-                && other.worktree.is_none()
+                && other.worktree == task.worktree
                 && other.kind.is_task()
                 && other.origin.is_none()
                 && other.status == TaskStatus::Running

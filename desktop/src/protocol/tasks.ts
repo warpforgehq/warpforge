@@ -60,6 +60,9 @@ export interface TaskInfo {
   configOptions?: ConfigOption[];
   /** Path to the git worktree for this task, if isolated. */
   worktree?: string | null;
+  /** `worktree` belongs to the task that started this one, which alone can
+   *  merge or remove it. */
+  borrowsWorktree?: boolean;
   /** Branch this task's worktree merges back into, when it is isolated. */
   baseBranch?: string | null;
   /** Orchestration graph for parent orchestrator tasks, and for workflow parents. */

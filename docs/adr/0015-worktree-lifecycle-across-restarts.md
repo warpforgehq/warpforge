@@ -139,6 +139,8 @@ task branch, so checking out one existing branch run after run cannot work.
    with it, best-effort; a failed log delete never fails the removal.
 2. **A task with `worktree: None` always means the project checkout.** Do not
    add a third state (a path that may not exist); repair it at boot instead.
+   The exception is a task that borrows its lead's worktree: it keeps the path
+   and is refused once the checkout is gone (0041).
 3. **Boot never deletes files, and never clears a record on a git failure.** A
    `git worktree list` that did not succeed is not evidence a checkout is gone.
    The one exception is the setup log of a worktree git no longer lists and

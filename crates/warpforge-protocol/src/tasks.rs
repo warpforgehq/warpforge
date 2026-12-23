@@ -56,6 +56,10 @@ pub struct TaskInfo {
     /// `null` / omitted when the task runs in the project's main working dir.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktree: Option<String>,
+    /// `worktree` belongs to the task that started this one, so this task can
+    /// neither remove nor merge it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub borrows_worktree: bool,
     /// The branch this task's worktree merges back into, when it runs
     /// isolated: the base it forked from, or — for a checked-out existing
     /// branch — the pull request's base or the project checkout's branch.

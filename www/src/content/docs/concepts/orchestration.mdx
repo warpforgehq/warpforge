@@ -10,7 +10,7 @@ Warpforge supports two complementary ways to coordinate agents.
 
 ## An agent that delegates
 
-A regular Warpforge task is one conversation with one coding agent. It does the work itself by default; started in your project folder, it also has tools for delegating when the work splits:
+A regular Warpforge task is one conversation with one coding agent. It does the work itself by default, and has tools for delegating when the work splits:
 
 - `spawn_agent` — dispatch a bounded task to Claude Code, Codex, OpenCode, or any configured harness, and return immediately;
 - `message_agent` — send a follow-up into an existing sub-agent's session, in context;
@@ -20,6 +20,8 @@ A regular Warpforge task is one conversation with one coding agent. It does the 
 The distinctive part: **sub-agents don't have to be the same harness as the lead.** A Claude Code agent can put a Codex sub-agent on one piece and an opencode sub-agent on another, in the same task, and reconcile what comes back.
 
 Orchestration stays inside a real conversation you can keep steering while child agents work. Sub-agents appear as normal Warpforge tasks linked to their parent, so you can see which harness is running, what it changed, and where human attention is needed instead of sending work into a black box.
+
+Sub-agents work in the lead's checkout: your project folder, or the lead's own worktree with its uncommitted changes. The worktree stays the lead's, so clearing up a sub-agent never removes it.
 
 If the account a sub-agent would run on is out of quota, `spawn_agent` is refused with the reason, so the lead can pick another agent instead of starting one that fails on its first message.
 
@@ -47,7 +49,7 @@ See the [workflow file reference](/reference/workflow-files/) for every key, the
 
 An agent can dispatch a whole pipeline instead of a single sub-agent (`spawn_workflow`), and then drive it: `pause_workflow` holds it at the next stage boundary, `resume_workflow` continues with optional extra context, `answer_workflow` answers a stage's question, and `decide_workflow` settles what happens when the review rounds run out with findings still open.
 
-By default that pipeline is the agent's own child: it starts at once, commits nothing, and its outcome comes back to the agent. Asked to ship the change, the agent passes `pull_request: true` instead, and the pipeline runs as a [Factory](/guides/factory/) task like one you start from **New Task**: it waits for the project's Factory limits, opens a draft pull request for you to review when it succeeds, and marks a linked backlog item done when you merge it. Either way the run belongs to the task that started it: its stages and questions show in that task's conversation, and its outcome — with the pull request, once it is open — comes back to the agent. The agent can pick the lead agent and model, where it runs, and a backlog item to work from; to start several backlog items at once it uses `runner_enqueue` — see the [MCP tools reference](/reference/mcp-tools/#spawn_workflow).
+By default that pipeline is the agent's own child: it starts at once in the agent's own checkout, commits nothing, and its outcome comes back to the agent. Asked to ship the change, the agent passes `pull_request: true` instead, and the pipeline runs as a [Factory](/guides/factory/) task like one you start from **New Task**: it waits for the project's Factory limits, opens a draft pull request for you to review when it succeeds, and marks a linked backlog item done when you merge it. Either way the run belongs to the task that started it: its stages and questions show in that task's conversation, and its outcome — with the pull request, once it is open — comes back to the agent. The agent can pick the lead agent and model, where it runs, and a backlog item to work from; to start several backlog items at once it uses `runner_enqueue` — see the [MCP tools reference](/reference/mcp-tools/#spawn_workflow).
 
 That combination is how a large task usually gets done well — one lead, mostly single sub-agents, and a full review pipeline on the one piece that warrants it.
 

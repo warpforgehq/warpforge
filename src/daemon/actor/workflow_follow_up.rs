@@ -95,8 +95,14 @@ impl Daemon {
         let pr = self.runner_pull_request(task_id);
         let task_branch = format!("{TASK_BRANCH_PREFIX}{task_id}");
         let place = if task.worktree.is_some() {
-            let mut place =
-                "\n\nYou are in the run's own worktree; its changes are here.".to_string();
+            let mut place = if task.borrows_worktree() {
+                "\n\nYou are in the worktree of the task that started the run, where the run \
+                 worked; its changes are here beside that task's own. Do not discard changes \
+                 you did not make."
+                    .to_string()
+            } else {
+                "\n\nYou are in the run's own worktree; its changes are here.".to_string()
+            };
             if let Some(branch) = self.task_branch_name(task_id) {
                 place.push_str(&format!(" Branch: {branch}."));
             }
@@ -149,11 +155,11 @@ impl Daemon {
         preface
     }
 
-    /// The branch of the task's own worktree, when it has one.
+    /// The branch of the worktree the task works in, when it has one.
     fn task_branch_name(&self, task_id: &str) -> Option<String> {
         let task = self.tasks.get(task_id)?;
-        task.worktree.as_ref()?;
+        let owner = task.worktree_owner()?;
         let manager = self.worktrees.get(&task.project)?;
-        manager.get(task_id).map(|wt| wt.branch.clone())
+        manager.get(owner).map(|wt| wt.branch.clone())
     }
 }

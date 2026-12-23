@@ -1,9 +1,22 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
+use tokio::sync::oneshot;
 
 use warpforge_protocol as wire;
 
 use crate::daemon::actor::{Command, Daemon, Event};
 use crate::daemon::task::TaskStatus;
+
+pub enum Cleanup {
+    Settled {
+        project: Option<String>,
+        kind: Option<wire::TaskKind>,
+        reply: oneshot::Sender<wire::DeleteSettledResult>,
+    },
+    Candidate {
+        id: String,
+        reply: oneshot::Sender<Result<(), String>>,
+    },
+}
 
 pub(crate) fn is_acp_replay_update(update: &wire::SessionUpdate) -> bool {
     match update {
@@ -256,10 +269,10 @@ impl Daemon {
                     }
                     let (tx, rx) = tokio::sync::oneshot::channel();
                     if cmd_tx
-                        .send(Command::DeleteTask {
+                        .send(Command::Cleanup(Cleanup::Candidate {
                             id: task_id.clone(),
                             reply: tx,
-                        })
+                        }))
                         .await
                         .is_err()
                     {
@@ -267,6 +280,8 @@ impl Daemon {
                     }
                     if rx.await.map(|r| r.is_ok()).unwrap_or(false) {
                         expired += 1;
+                    } else {
+                        kept += 1;
                     }
                 }
             }
@@ -281,35 +296,34 @@ impl Daemon {
         });
     }
 
-    /// The shelf's "N done" clear-all action: bulk-delete every settled task
-    /// (`status == "done"` or manually marked handled), scoped to `project`
-    /// when given.
-    ///
-    /// Candidates come from the store, off the actor loop — same shape as
-    /// `history_sweep`'s expiry step. Running tasks and tasks with a pending
-    /// permission request are excluded up front from *this* live state (the
-    /// store's `status` column can lag a moment behind it). A candidate is
-    /// otherwise kept only when it still has a worktree holding unmerged
-    /// changes — `files_changed` alone is a stale count from the task's last
-    /// run, not a live check, and without a worktree there is nothing left to
-    /// lose regardless of what it once recorded. Every survivor is driven
-    /// through the real `DeleteTask` path one at a time, so worktree cleanup,
-    /// backlog refs and workflow runs are handled exactly as they are for a
-    /// manual delete.
+    /// Called on the actor immediately before deletion. A borrower may have
+    /// started a turn or edited the worktree since the store selected the row.
+    pub(super) fn can_clean_up(&self, id: &str) -> bool {
+        let Some(task) = self.tasks.get(id) else {
+            // Old settled tasks may only be present in the store.
+            return true;
+        };
+        let settled = task.status == TaskStatus::Done || task.settled_override == Some(true);
+        let busy = self.pending_permissions.has_pending(id)
+            || task.status == TaskStatus::Running
+            || (task.worktree.is_some()
+                && crate::daemon::task_owner::checkout_busy(task, self.tasks.values()).is_some());
+        settled
+            && settled_candidate_is_deletable(
+                task.files_changed.into(),
+                task.worktree.is_some(),
+                busy,
+            )
+    }
+
+    /// The shelf's clear-all action. The store finds candidates off the actor
+    /// loop, then each passes the same live check as history expiry.
     pub(crate) fn delete_settled_tasks(
         &self,
         project: Option<String>,
         kind: Option<wire::TaskKind>,
         reply: tokio::sync::oneshot::Sender<wire::DeleteSettledResult>,
     ) {
-        let unsafe_ids: HashSet<String> = self
-            .tasks
-            .values()
-            .filter(|task| {
-                task.status == TaskStatus::Running || self.pending_permissions.has_pending(&task.id)
-            })
-            .map(|task| task.id.clone())
-            .collect();
         let store = self.store.clone();
         let cmd_tx = self.cmd_tx.clone();
         tokio::spawn(async move {
@@ -326,21 +340,17 @@ impl Daemon {
             for (task_id, files_changed, has_worktree, chat) in rows {
                 // A bulk delete never takes files, so a chat holding some stays
                 // where its own delete can still offer them.
-                if !settled_candidate_is_deletable(
-                    files_changed,
-                    has_worktree,
-                    unsafe_ids.contains(&task_id),
-                ) || (chat && chat_holds_files(&task_id).await)
+                if (has_worktree && files_changed > 0) || (chat && chat_holds_files(&task_id).await)
                 {
                     kept += 1;
                     continue;
                 }
                 let (tx, rx) = tokio::sync::oneshot::channel();
                 if cmd_tx
-                    .send(Command::DeleteTask {
+                    .send(Command::Cleanup(Cleanup::Candidate {
                         id: task_id,
                         reply: tx,
-                    })
+                    }))
                     .await
                     .is_err()
                 {

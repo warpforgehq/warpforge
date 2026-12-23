@@ -24,9 +24,12 @@ pub(super) async fn orchestrator_list_agents(
             message: "parent_task_id must not be empty".into(),
         });
     }
-    let agents: Vec<wire::TaskInfo> = handle
-        .tasks()
-        .await
+    let tasks = handle.tasks().await;
+    let worktree = tasks
+        .iter()
+        .find(|task| task.id == parent_task_id)
+        .and_then(|task| task.worktree.clone());
+    let agents: Vec<wire::TaskInfo> = tasks
         .into_iter()
         .filter(|task| {
             task.parent_task_id.as_deref() == Some(parent_task_id.as_str())
@@ -36,5 +39,5 @@ pub(super) async fn orchestrator_list_agents(
         })
         .map(|task| wireconv::task_info(&task))
         .collect();
-    Ok(json!({ "agents": agents }))
+    Ok(json!({ "agents": agents, "worktree": worktree }))
 }

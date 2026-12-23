@@ -69,6 +69,37 @@ pub use start::{create_started, fetch_origin_default, ExistingBranch, RemoteBran
 /// Prefix of the branches Warpforge creates for task worktrees.
 pub(crate) const TASK_BRANCH_PREFIX: &str = "warpforge/task/";
 
+/// Keep the test repository alive until detached removal finishes its last
+/// git command. The directory disappears before the branch is deleted.
+#[cfg(test)]
+pub(crate) async fn wait_for_cleanup(repo: &Path, path: &Path, task_id: &str) {
+    use tokio::time::{sleep, timeout, Duration};
+    let branch = format!("{TASK_BRANCH_PREFIX}{task_id}");
+    timeout(Duration::from_secs(20), async {
+        loop {
+            if !path.exists() {
+                let out = tokio::process::Command::new("git")
+                    .current_dir(repo)
+                    .args(["branch", "--list", &branch])
+                    .output()
+                    .await
+                    .unwrap();
+                assert!(
+                    out.status.success(),
+                    "{}",
+                    String::from_utf8_lossy(&out.stderr)
+                );
+                if out.stdout.is_empty() {
+                    return;
+                }
+            }
+            sleep(Duration::from_millis(25)).await;
+        }
+    })
+    .await
+    .expect("the worktree and its task branch must both be removed");
+}
+
 /// Whether removing a task's worktree may delete `branch`. Only branches the
 /// daemon created are; a checked-out existing branch or pull request branch is
 /// the user's and outlives the task.

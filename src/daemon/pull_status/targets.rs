@@ -17,11 +17,16 @@ pub(crate) fn targets(
         .filter(|task| task.status != crate::daemon::task::TaskStatus::Done || is_factory(task))
         .filter_map(|task| {
             let target = match task.worktree.clone() {
-                Some(worktree) => PullTarget {
-                    worktree,
-                    base_branch: task.base_branch.clone(),
-                    head: None,
-                },
+                Some(worktree) => {
+                    let owner = crate::daemon::task_owner::root_owner(task, |id| {
+                        tasks.iter().find(|t| t.id == id)
+                    });
+                    PullTarget {
+                        worktree,
+                        base_branch: owner.base_branch.clone(),
+                        head: None,
+                    }
+                }
                 None if is_factory(task) && task.base_branch.is_some() => PullTarget {
                     worktree: paths.get(&task.project)?.clone(),
                     base_branch: task.base_branch.clone(),

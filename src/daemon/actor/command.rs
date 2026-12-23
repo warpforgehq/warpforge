@@ -353,14 +353,8 @@ pub enum Command {
         id: String,
         reply: oneshot::Sender<Result<(), String>>,
     },
-    /// Bulk-delete every settled task, scoped to `project` when given. Drives
-    /// each survivor through the same `DeleteTask` path one at a time.
-    DeleteSettledTasks {
-        project: Option<String>,
-        /// `chat` for the Chats shelf, whose tasks have no project.
-        kind: Option<wire::TaskKind>,
-        reply: oneshot::Sender<wire::DeleteSettledResult>,
-    },
+    /// Scan settled tasks or check a candidate against live checkout use.
+    Cleanup(super::transcript::Cleanup),
     /// Override a task's title, persist, and emit TaskUpdated.
     SetTaskTitle {
         id: String,

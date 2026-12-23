@@ -208,6 +208,7 @@ impl Daemon {
         parent_task_id: Option<String>,
         backlog_item_id: Option<String>,
         task_id: Option<String>,
+        borrowed_worktree: Option<String>,
     ) -> Result<String, String> {
         let path = self
             .project_path(&project)
@@ -246,6 +247,9 @@ impl Daemon {
         });
         task.tags = tags;
         task.agent = agent.clone();
+        if borrowed_worktree.is_some() {
+            task.worktree = borrowed_worktree;
+        }
         if task.write_limit.is_none() {
             task.write_limit = self.inherited_write_limit(parent_task_id.as_deref());
         }

@@ -67,7 +67,8 @@ pub struct Task {
     /// Latest session selectors (model/mode/…) from the ACP session. Persisted
     /// so resumed/interrupted tasks keep the last known controls after restart.
     pub config_options: Vec<warpforge_protocol::ConfigOption>,
-    /// Path to the git worktree for this task, if it runs isolated.
+    /// Path to the git worktree this task runs in: its own, or the one of the
+    /// task that started it (`borrows_worktree`).
     /// `None` = run in the project's main working directory.
     pub worktree: Option<String>,
     /// Sibling main checkouts captured once at task creation (ADR 0034).
@@ -232,6 +233,21 @@ impl Task {
         self.session_id = Some(session_id);
         self.status = TaskStatus::Running;
         self.updated_at = now_secs();
+    }
+
+    /// The task a recorded worktree belongs to. Every worktree directory is
+    /// named after its owner's id, legacy `.worktrees/` ones included.
+    /// @returns the owner's task id, or None without a worktree
+    pub(crate) fn worktree_owner(&self) -> Option<&str> {
+        std::path::Path::new(self.worktree.as_deref()?)
+            .file_name()?
+            .to_str()
+    }
+
+    /// Works in another task's worktree, which it must never remove or merge.
+    /// @returns whether the recorded worktree belongs to another task
+    pub(crate) fn borrows_worktree(&self) -> bool {
+        self.worktree.is_some() && self.worktree_owner() != Some(self.id.as_str())
     }
 
     pub fn set_status(&mut self, status: TaskStatus) {

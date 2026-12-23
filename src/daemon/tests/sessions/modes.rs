@@ -1,6 +1,6 @@
-//! Which tools and guidance a session starts with: a lead in the project
-//! folder may delegate, a lead in its own worktree and a plain task work
-//! alone, and a task from the old Orchestrator mode keeps its tools.
+//! Which tools and guidance a session starts with: a lead may delegate, in
+//! the project folder or its own worktree, a plain task works alone, and a
+//! task from the old Orchestrator mode keeps its tools.
 
 use crate::daemon::diff::testsupport::{git, init_repo};
 
@@ -46,7 +46,7 @@ async fn first_reply(daemon: &DaemonHandle, tags: &[&str], worktree: bool) -> St
 }
 
 #[tokio::test]
-async fn a_lead_delegates_only_from_the_project_folder() {
+async fn a_lead_delegates_from_the_project_folder_and_from_a_worktree() {
     let dir = tempfile::tempdir().unwrap();
     init_repo(dir.path()).await;
     std::fs::write(dir.path().join("README.md"), "init\n").unwrap();
@@ -65,9 +65,9 @@ async fn a_lead_delegates_only_from_the_project_folder() {
 
     let cases: [(&[&str], bool, &str); 4] = [
         (&["lead"], false, "mode:orchestrator lead:true"),
-        (&["lead"], true, "mode:single lead:false"),
+        (&["lead"], true, "mode:orchestrator lead:true"),
         (&["orchestrator-chat"], false, "mode:orchestrator lead:true"),
-        (&[], false, "mode:single lead:false"),
+        (&[], true, "mode:single lead:false"),
     ];
     for (tags, worktree, expected) in cases {
         assert_eq!(

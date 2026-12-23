@@ -157,6 +157,26 @@ async fn automatic_without_a_pull_request_follows_the_template_and_links_the_ite
 }
 
 #[tokio::test]
+async fn automatic_from_a_worktree_stays_in_it_whatever_the_factory_setting() {
+    let daemon = FakeDaemon::at("ws://a");
+    script(
+        &daemon,
+        "orchestrator.listAgents",
+        vec![json!({ "agents": [], "worktree": "/work/.warpforge/worktrees/t_chat" })],
+    );
+    script(&daemon, "task.create", vec![json!({ "taskId": "t_wf" })]);
+    spawn(
+        &daemon,
+        json!({ "workflow_id": "plain", "goal": "Tidy up", "agent": "claude",
+                "run_location": "auto" }),
+    )
+    .await;
+
+    assert_eq!(methods(&daemon), ["orchestrator.listAgents", "task.create"]);
+    assert_eq!(sent(&daemon, "task.create")["worktree"], false);
+}
+
+#[tokio::test]
 async fn a_goal_or_an_item_and_a_known_location_are_required() {
     let daemon = FakeDaemon::at("ws://a");
     let text = spawn(&daemon, json!({ "workflow_id": "w", "agent": "claude" })).await;

@@ -97,7 +97,7 @@ export function TaskPullRequestChip({ task }: { task: TaskInfo }) {
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>
-      {pr.state === "merged" && task.worktree && (
+      {pr.state === "merged" && task.worktree && !task.borrowsWorktree && (
         <>
           <button type="button" onClick={() => setConfirming(true)} className={CHIP}>
             <Archive aria-hidden className="size-3 shrink-0" />

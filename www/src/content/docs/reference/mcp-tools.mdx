@@ -18,7 +18,7 @@ Warpforge exposes these over the [Model Context Protocol](https://modelcontextpr
 
 Which tools an agent sees depends on how the task was started:
 
-| | Advised, worktree or restricted task | Agent task in the project folder |
+| | Advised or restricted task | Agent task |
 | --- | --- | --- |
 | Runtime, backlog, memory (24 tools) | ✅ | ✅ |
 | Automations (7 tools) | ✅ | ✅ |
@@ -29,7 +29,7 @@ Which tools an agent sees depends on how the task was started:
 | Advisor (1 tool, when the task has an [advisor](/guides/choosing-your-mode/#add-an-advisor)) | ✅ | — |
 | Sub-agents and pipelines (10 tools) | — | ✅ |
 
-An agent task started from **New Task** in your project folder can also *delegate* — so it gets 10 extra tools for dispatching sub-agents and driving pipelines, and uses them only when the work calls for it. An agent in a worktree, an advised agent, a sub-agent and a pipeline stage do the work themselves and do not get them. See [Choosing your mode](/guides/choosing-your-mode/) for which to reach for.
+An agent task started from **New Task** can also *delegate* — so it gets 10 extra tools for dispatching sub-agents and driving pipelines, and uses them only when the work calls for it. An advised agent, a sub-agent and a pipeline stage do the work themselves and do not get them. See [Choosing your mode](/guides/choosing-your-mode/) for which to reach for.
 
 ---
 
@@ -395,6 +395,8 @@ spawn_agent(agent, task)
 
 **The point:** the lead keeps its context for coordinating instead of burning it on implementation detail, and you can put the right harness on each piece of work in the same task.
 
+**Where it works:** in the lead's own checkout, uncommitted changes included — the project folder, or the lead's worktree. `cleanup_agents` never removes that worktree.
+
 **Refused on an exhausted account.** If the agent's account is known to be out of quota, the call fails with the reason — which account, and when it resets — so the lead can choose another agent. A low or unchecked account is never refused.
 
 ### `read_inbox`
@@ -426,7 +428,7 @@ spawn_workflow(workflow_id, agent, goal?, model?, pull_request?, run_location?, 
 | `agent` / `model` | The lead agent and its model, for every stage the template does not give its own agent. The model must be one of the agent's models (`list_agent_models`); a stage on another agent uses that agent's own default. |
 | `goal` | What to build. May be left out when `backlog_item` is given: the item's brief is used. |
 | `pull_request` | `false` (the default): the pipeline is your child, as before — it starts at once, commits nothing, and its outcome arrives in your inbox. `true`: it runs as a Factory task, like one started from **New Task** — see below. |
-| `run_location` | `auto` (the project's Factory setting: your project folder when the template tests the running app, a background copy otherwise), `worktree` (a background copy of the repository) or `checkout` (your project folder). Defaults to `auto` with a pull request, and to your own checkout without. |
+| `run_location` | `auto` (the project's Factory setting: your project folder when the template tests the running app, a background copy otherwise), `worktree` (a background copy of the repository) or `checkout` (your project folder). Defaults to `auto` with a pull request, and to your own checkout without. From a worktree, a run without a pull request always uses that worktree, and `worktree` is refused. |
 | `backlog_item` | A backlog item number, as in #87, to link the task to. |
 
 **With `pull_request: true`** the task shows *Queued* in the sidebar until the project's [Factory limits](/guides/factory/#factory-settings) allow it to start. Factory commits and pushes a successful change and opens a draft pull request for review. Merging it marks a linked backlog item done. A backlog item that already has a Factory task is refused.

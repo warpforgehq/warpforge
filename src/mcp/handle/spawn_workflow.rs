@@ -6,7 +6,7 @@ use anyhow::{anyhow, Result};
 use serde_json::{json, Value};
 
 use super::backlog::find;
-use crate::mcp::agents::validate_model;
+use crate::mcp::agents::{list_owned_agents, validate_model};
 use crate::mcp::daemon_client::DaemonClient;
 
 /// Start the pipeline `args` describe.
@@ -97,7 +97,10 @@ pub(super) async fn spawn(
         ));
     }
     let worktree = match location {
-        Some("default") => automatic_location(client, project, &workflow_id).await? == "worktree",
+        Some("default") => {
+            !works_in_worktree(client, parent_task, project).await?
+                && automatic_location(client, project, &workflow_id).await? == "worktree"
+        }
         Some(value) => value == "worktree",
         None => false,
     };
@@ -136,6 +139,17 @@ async fn check_model(client: &mut DaemonClient, agent: &str, model: &str) -> Res
         .cloned()
         .unwrap_or_default();
     validate_model(&models, model, agent)
+}
+
+/// Whether the asking session works in a worktree; its local pipelines then
+/// run there too, whatever the Factory setting says.
+async fn works_in_worktree(
+    client: &mut DaemonClient,
+    parent_task: &str,
+    project: &str,
+) -> Result<bool> {
+    let own = list_owned_agents(client, parent_task, Some(project)).await?;
+    Ok(own["worktree"].is_string())
 }
 
 /// Where Automatic runs a pipeline: the project's Factory setting, else the

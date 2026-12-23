@@ -713,6 +713,8 @@ daemon reads only HEAD, not the log between.
     parent chain when attributing a branch claim; children with their own
     worktree keep independent ownership. Unrelated folder tasks still
     transfer ownership normally.
+    A child in its lead's worktree (0041) claims for the lead, runs no keepers
+    of its own, and holds back a fix there while it is mid-turn.
 23. **No committer without positive evidence.** A session claims a new HEAD
     only for a committing `git` call on this checkout or a Warpforge commit
     in the turn during which HEAD moved, or for a written path the new

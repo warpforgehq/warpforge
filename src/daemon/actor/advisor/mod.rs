@@ -128,9 +128,8 @@ impl Daemon {
         let Some(task) = self.tasks.get(task_id) else {
             return BridgeMode::Single;
         };
-        // A lead in its own worktree works alone: delegated sessions would
-        // run in the project folder, not in the lead's checkout.
-        let lead = task.tags.iter().any(|tag| tag == LEAD_TAG) && task.worktree.is_none();
+        let advised = task.advisor.is_some() && task.worktree.is_some();
+        let lead = task.tags.iter().any(|tag| tag == LEAD_TAG) && !advised;
         if lead || task.tags.iter().any(|tag| tag == "orchestrator-chat") {
             if task.smith.is_some() {
                 BridgeMode::SmithOrchestrator
