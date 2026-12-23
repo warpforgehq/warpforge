@@ -163,6 +163,15 @@ describe("task pull request", () => {
     await vi.waitFor(() => expect(archive).toHaveBeenCalledWith("t1", true));
   });
 
+  it("does not offer to remove a worktree the task borrows", () => {
+    vi.spyOn(daemon, "request").mockResolvedValue({ pullRequests: {} });
+    render(<TaskPullRequestChip task={{ ...task, borrowsWorktree: true }} />);
+    push(pr({ state: "merged" }));
+
+    expect(screen.getByRole("button", { name: /PR #12 · Merged/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Archive and remove worktree" })).toBeNull();
+  });
+
   it("re-checks the opened task's pull request", () => {
     const request = vi.spyOn(daemon, "request").mockResolvedValue({ pullRequests: {} });
     render(<TaskPullRequestChip task={task} />);

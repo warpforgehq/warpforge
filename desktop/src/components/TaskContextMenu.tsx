@@ -45,7 +45,8 @@ export function TaskContextMenu({
   const renameRequested = useRef(false);
   const [confirmingArchive, setConfirmingArchive] = useState(false);
   const pr = useTaskPullRequest(task.id);
-  const mergedWorktree = pr?.state === "merged" && task.worktree ? pr : null;
+  const mergedWorktree =
+    pr?.state === "merged" && task.worktree && !task.borrowsWorktree ? pr : null;
 
   const rename = () => {
     renameRequested.current = true;

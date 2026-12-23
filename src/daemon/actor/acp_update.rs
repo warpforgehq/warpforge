@@ -137,6 +137,7 @@ impl Daemon {
                     self.persist(&updated);
                     self.emit(Event::TaskUpdated(updated));
                 }
+                self.lent_worktree_changed(&task_id);
                 self.emit_session(&task_id, update);
             }
             AcpUpdate::PermissionRequest {

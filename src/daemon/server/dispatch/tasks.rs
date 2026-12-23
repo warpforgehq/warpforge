@@ -213,8 +213,14 @@ async fn discard_worktree(handle: &DaemonHandle, task_id: &str) -> Result<(), wi
     let Some(worktree) = task.worktree.as_deref() else {
         return Ok(());
     };
-    if task.status == crate::daemon::task::TaskStatus::Running {
-        return Err(conflict("wait for the agent to finish its turn"));
+    if task.borrows_worktree() {
+        return Err(conflict(
+            "this task works in the worktree of the task that started it; archive that task to \
+             remove it",
+        ));
+    }
+    if let Some(reason) = crate::daemon::task_owner::checkout_busy(task, &tasks) {
+        return Err(conflict(reason));
     }
     let head_oid = handle.pulls.head_oid(task_id);
     if let Some(reason) =

@@ -93,6 +93,7 @@ impl Daemon {
                 None,
                 entry.item_id.clone(),
                 Some(task_id.clone()),
+                None,
             )
             .await;
         match created {

@@ -15,12 +15,12 @@ impl Daemon {
             } => {
                 // A turn in flight owns the checkout's working tree; merging
                 // (and removing it) out from under the agent is not safe.
-                if self
+                if let Some(reason) = self
                     .tasks
                     .get(&task_id)
-                    .is_some_and(|t| t.status == crate::daemon::task::TaskStatus::Running)
+                    .and_then(|t| crate::daemon::task_owner::checkout_busy(t, self.tasks.values()))
                 {
-                    let _ = reply.send(Err("wait for the agent to finish its turn".into()));
+                    let _ = reply.send(Err(reason.into()));
                     return;
                 }
                 // Merging runs git commands and possibly removes a checkout.
@@ -323,8 +323,17 @@ impl Daemon {
 
     /// Stop everything that lives in a task's checkout, in DeleteTask's order
     /// (terminals, then the session), then remove it off the loop (ADR 0002)
-    /// and point the task at no checkout. The caller persists and emits.
+    /// and point the task at no checkout. The caller persists and emits. A
+    /// borrowed worktree is left alone: only its owner discards it.
     async fn discard_worktree(&mut self, task_id: &str) {
+        if self
+            .tasks
+            .get(task_id)
+            .is_some_and(|task| task.borrows_worktree())
+        {
+            return;
+        }
+        self.stop_worktree_borrowers(task_id).await;
         for terminal_id in self.agents.kill_for_task(task_id) {
             self.emit(Event::AgentExited { id: terminal_id });
         }

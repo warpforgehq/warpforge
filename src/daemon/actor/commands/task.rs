@@ -1,3 +1,4 @@
+use crate::daemon::actor::transcript::Cleanup;
 use crate::daemon::actor::PendingSessionStart;
 use crate::daemon::actor::ResumeReplayGuard;
 use crate::daemon::actor::{Command, Daemon, Event};
@@ -44,6 +45,9 @@ impl Daemon {
                     Self::make_chat(&mut task);
                 }
                 task.write_limit = self.inherited_write_limit(parent_task_id.as_deref());
+                task.worktree =
+                    self.delegated_worktree(&project, parent_task_id.as_deref(), &task.tags);
+                let use_worktree = use_worktree && task.worktree.is_none();
                 task.parent_task_id = parent_task_id;
                 task.backlog_item_id = backlog_item_id;
                 task.origin = origin.clone();
@@ -315,7 +319,11 @@ impl Daemon {
                     }
                 }
             }
-            Command::DeleteTask { id, reply } => {
+            Command::Cleanup(Cleanup::Candidate { id, reply }) if !self.can_clean_up(&id) => {
+                let _ = reply.send(Err("task or its checkout is no longer safe to clear".into()));
+            }
+            Command::DeleteTask { id, reply }
+            | Command::Cleanup(Cleanup::Candidate { id, reply }) => {
                 let stop_result = if self.workflow_is_active(&id) {
                     self.workflow_finalize(&id, WorkflowOutcome::Stopped).await
                 } else {
@@ -346,6 +354,7 @@ impl Daemon {
                 // would orphan the PTY in a worktree about to be removed. Kill
                 // it first, before the worktree goes away.
                 if delete_result.is_ok() {
+                    self.stop_worktree_borrowers(&id).await;
                     for terminal_id in self.agents.kill_for_task(&id) {
                         self.emit(Event::AgentExited { id: terminal_id });
                     }
@@ -401,11 +410,11 @@ impl Daemon {
                 }
                 let _ = reply.send(delete_result);
             }
-            Command::DeleteSettledTasks {
+            Command::Cleanup(Cleanup::Settled {
                 project,
                 kind,
                 reply,
-            } => {
+            }) => {
                 self.delete_settled_tasks(project, kind, reply);
             }
             Command::SetTaskTitle { id, title } => {

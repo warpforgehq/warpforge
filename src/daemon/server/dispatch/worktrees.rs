@@ -33,13 +33,32 @@ async fn project_root(handle: &DaemonHandle, project: &str) -> Result<PathBuf, w
         })
 }
 
+fn works_in(task: &Task, project: &str, path: &Path) -> bool {
+    task.project == project
+        && task
+            .worktree
+            .as_deref()
+            .is_some_and(|w| same_path(Path::new(w), path))
+}
+
 fn owner_of<'a>(tasks: &'a [Task], project: &str, path: &Path) -> Option<&'a Task> {
-    tasks.iter().find(|t| {
-        t.project == project
-            && t.worktree
-                .as_deref()
-                .is_some_and(|w| same_path(Path::new(w), path))
-    })
+    tasks
+        .iter()
+        .find(|t| !t.borrows_worktree() && works_in(t, project, path))
+}
+
+/// Refuse while the worktree's owner or a task that borrows it is mid-turn.
+fn refuse_mid_turn(tasks: &[Task], project: &str, path: &Path) -> Result<(), wire::RpcError> {
+    if tasks
+        .iter()
+        .any(|t| t.status == TaskStatus::Running && works_in(t, project, path))
+    {
+        return Err(rpc(
+            wire::ErrorCode::Conflict,
+            "wait for the agent to finish its turn",
+        ));
+    }
+    Ok(())
 }
 
 /// The listed worktree at `path`; a path git does not list as one of the
@@ -99,12 +118,7 @@ pub(super) async fn worktree_reclaim(
     let root = project_root(handle, &project).await?;
     let target = find_managed(&root, &path).await?;
     let tasks = handle.tasks().await;
-    if owner_of(&tasks, &project, &target.path).is_some_and(|t| t.status == TaskStatus::Running) {
-        return Err(rpc(
-            wire::ErrorCode::Conflict,
-            "wait for the agent to finish its turn",
-        ));
-    }
+    refuse_mid_turn(&tasks, &project, &target.path)?;
     let dir = target.path.clone();
     let freed = tokio::task::spawn_blocking(move || worktree::reclaim_artifacts(&dir))
         .await
@@ -128,6 +142,7 @@ pub(super) async fn worktree_remove_orphan(
             "a task owns this worktree; archive the task to remove it",
         ));
     }
+    refuse_mid_turn(&tasks, &project, &target.path)?;
     if let Some(reason) =
         crate::daemon::pull_status::removal_blocker(&target.path.to_string_lossy(), None).await
     {

@@ -31,7 +31,7 @@ The short version:
 
 ## Start with an agent
 
-A regular project task has one agent, one conversation, [runtime tools](/reference/mcp-tools/#runtime--see-and-drive-the-running-app), [memory](/concepts/memory/), and `create_backlog_task`. In your project folder the agent can also use [delegation tools](/reference/mcp-tools/#delegation). In a worktree or with an advisor, it handles the work itself. Pick its harness and model as usual.
+A regular project task has one agent, one conversation, [runtime tools](/reference/mcp-tools/#runtime--see-and-drive-the-running-app), [memory](/concepts/memory/), and `create_backlog_task`. The agent can also use [delegation tools](/reference/mcp-tools/#delegation), in your project folder or in a worktree. With an advisor, it handles the work itself. Pick its harness and model as usual.
 
 **It works alone by default.** Most changes are one coherent piece of work, and the agent is told to do those itself. Delegation has real overhead: the agent has to describe the work well enough for another one with none of its context to do it. For a change it could have made directly, that description costs more than it saves.
 
@@ -78,7 +78,7 @@ The agent doing the work gets one extra tool, [`ask_advisor`](/reference/mcp-too
 
 ## When the agent delegates
 
-An agent task in your project folder has [extra tools](/reference/mcp-tools/#delegation) for delegating: it can `spawn_agent`, follow up with `message_agent`, drain results with `read_inbox`, and `spawn_workflow` a review pipeline — while you keep talking to it. It uses them only when the work calls for it, and tells you what it dispatched. Ask for it outright ("split this across three agents", "send this through review") when you want it.
+An agent task has [extra tools](/reference/mcp-tools/#delegation) for delegating: it can `spawn_agent`, follow up with `message_agent`, drain results with `read_inbox`, and `spawn_workflow` a review pipeline — while you keep talking to it. It uses them only when the work calls for it, and tells you what it dispatched. Ask for it outright ("split this across three agents", "send this through review") when you want it.
 
 **Delegation pays off when at least one is true:**
 
@@ -95,8 +95,8 @@ An agent task in your project folder has [extra tools](/reference/mcp-tools/#del
   Sub-agents show up as normal Warpforge tasks linked to the parent — you can open any of them, see what it changed, and answer its permission prompts. A pipeline or Factory run the agent starts shows its stages right in the conversation, and you can answer its questions there.
 </Aside>
 
-<Aside type="note" title="In a worktree, the agent works alone">
-  With **Worktree** on, the agent works in its own isolated copy of the repository, and sub-agents it started would work in your project folder instead. So an agent in a worktree does the work itself and does not delegate.
+<Aside type="note" title="In a worktree, everyone shares that worktree">
+  With **Worktree** on, sub-agents and workflows without a pull request run in the agent's own worktree. They see its uncommitted changes, and your project folder stays untouched. The worktree belongs to the agent's task: deleting a sub-agent never removes it, and it can't be merged or removed while a sub-agent is mid-turn. Deleting the agent's task stops whatever still runs there. A workflow that opens a draft pull request goes through the Factory and gets its own checkout, as always.
 </Aside>
 
 ---

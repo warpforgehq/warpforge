@@ -108,7 +108,7 @@ See **[Bring your own agents](https://warpforge.app/concepts/agents/)** for the 
 
 ## Orchestration and workflows
 
-New Task has two modes. **Agent** is one conversation with one agent. It does the work itself by default; in your project folder it can also hand bounded sub-tasks to other harnesses, or start a workflow, when that helps. **Factory** runs a configured **workflow pipeline** from the start: a fixed `plan? → implement → verify? → review ⇄ fix` sequence, where each stage can use its own agent and model. It stops for your input at review limits and commits only when you ask for a draft pull request.
+New Task has two modes. **Agent** is one conversation with one agent. It does the work itself by default; it can also hand bounded sub-tasks to other harnesses, or start a workflow, when that helps. They work where the agent does: in your project folder or in the task's own worktree. **Factory** runs a configured **workflow pipeline** from the start: a fixed `plan? → implement → verify? → review ⇄ fix` sequence, where each stage can use its own agent and model. It stops for your input at review limits and commits only when you ask for a draft pull request.
 
 <p align="center">
   <img src="docs/images/workflow-pipeline.png" alt="Workflow pipeline with implement, review, and fix stages and a reviewer verdict" width="100%">

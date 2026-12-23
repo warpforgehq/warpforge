@@ -1,5 +1,6 @@
 //! Descendants share branch ownership with their root orchestrator.
 use super::checkout::{move_checkout_head, on_branch, switches, until_branch, until_head};
+use super::fixer::{fix_prompts, fix_task, loop_event, until, wake};
 use super::*;
 
 #[tokio::test]
@@ -72,7 +73,7 @@ async fn child_turn_preserves_root_findings_and_parent_reclaims_after_sibling() 
 #[tokio::test]
 async fn a_child_with_its_own_worktree_keeps_independent_ownership() {
     let mut setup = setup(&[("review", REVIEW)], |wt| {
-        let mut child = task("t_child", Some(wt));
+        let mut child = task("t_a", Some(wt));
         child.parent_task_id = Some("t_parent".into());
         vec![task("t_parent", None), child]
     })
@@ -80,8 +81,8 @@ async fn a_child_with_its_own_worktree_keeps_independent_ownership() {
     on_branch(&setup, Some("feat/x"));
     commit(&setup, "t_parent").await;
     keeper_event(&mut setup, |r| finished(r) && r.task_id == "t_parent").await;
-    commit(&setup, "t_child").await;
-    keeper_event(&mut setup, |r| finished(r) && r.task_id == "t_child").await;
+    commit(&setup, "t_a").await;
+    keeper_event(&mut setup, |r| finished(r) && r.task_id == "t_a").await;
     assert_eq!(
         switches(&setup.daemon, "t_parent").await.branch.as_deref(),
         Some("feat/x")
@@ -109,4 +110,35 @@ async fn creating_a_pr_claims_an_unowned_branch_for_the_root() {
         Some("feat/ui-created")
     );
     assert_eq!(switches(&setup.daemon, "t_child").await.branch, None);
+}
+
+#[tokio::test]
+async fn a_fix_waits_for_an_agent_working_in_the_borrowed_worktree() {
+    let mut setup = setup(&[("review", REVIEW)], |wt| {
+        let mut child = task("t_child", Some(wt));
+        child.parent_task_id = Some("t_a".into());
+        vec![fix_task("t_a", wt), child]
+    })
+    .await;
+    setup
+        .daemon
+        .set_task_status("t_child", TaskStatus::Running)
+        .await;
+    wake(&setup, "hello").await;
+    loop_event(&mut setup, |s| {
+        s.reason.as_deref() == Some("another session is working in this checkout")
+    })
+    .await;
+    assert!(fix_prompts(&setup).is_empty());
+
+    setup
+        .daemon
+        .set_task_status("t_child", TaskStatus::Waiting)
+        .await;
+    setup
+        .daemon
+        .send(Command::Keepers(KeeperCommand::Poll))
+        .await;
+    until("the fix prompt", || fix_prompts(&setup).len() == 1).await;
+    setup.daemon.shutdown().await;
 }

@@ -97,11 +97,14 @@ impl Daemon {
         // A source task without a worktree runs in the project checkout, and
         // that is still the tree its branch must inherit from.
         let source_path = branched_from.and_then(|src| self.task_repo_path(src));
+        let source_owner = branched_from
+            .and_then(|src| self.tasks.get(src)?.worktree_owner())
+            .map(str::to_string);
         let mgr = self
             .worktrees
             .entry(project.to_string())
             .or_insert_with(|| WorktreeManager::new(std::path::PathBuf::from(&path)));
-        let base_branch = branched_from.and_then(|src| mgr.source_state(src).map(|(b, _)| b));
+        let base_branch = source_owner.and_then(|src| mgr.source_state(&src).map(|(b, _)| b));
         let source = source_path.map(|path| BranchSource {
             base_branch,
             path: PathBuf::from(path),
@@ -117,12 +120,15 @@ impl Daemon {
 
     /// Resolve the git/fs inputs for removing a task's worktree, falling back
     /// to its recorded path and the deterministic branch name when the manager
-    /// has no entry.
+    /// has no entry. `None` for a borrowed worktree: only its owner removes it.
     pub(crate) fn worktree_for_removal(
         &self,
         task_id: &str,
     ) -> Option<(String, PathBuf, PathBuf, String)> {
-        let task = self.tasks.get(task_id)?;
+        let task = self
+            .tasks
+            .get(task_id)
+            .filter(|task| !task.borrows_worktree())?;
         let recorded = task.worktree.as_ref()?;
         let resolved = self.worktrees.get(&task.project).and_then(|mgr| {
             mgr.get(task_id)
@@ -232,7 +238,10 @@ impl Daemon {
             return;
         };
         let command = self.resolve_agent_command(agent);
-        if let Some(reason) = self.smith_start_refusal(task_id) {
+        if let Some(reason) = self
+            .borrowed_worktree_refusal(task_id)
+            .or_else(|| self.smith_start_refusal(task_id))
+        {
             self.drop_session(task_id);
             if let Some(task) = self.tasks.get_mut(task_id) {
                 task.blocked_reason = Some(reason);

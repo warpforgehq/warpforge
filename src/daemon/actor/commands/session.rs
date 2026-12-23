@@ -119,6 +119,10 @@ impl Daemon {
                     let _ = reply.send(Err(reason));
                     return;
                 }
+                if let Some(reason) = self.borrowed_worktree_refusal(&task_id) {
+                    let _ = reply.send(Err(reason));
+                    return;
+                }
                 let root = match self.tasks.get(&task_id) {
                     None => Err(format!("unknown task {task_id}")),
                     Some(task) => self

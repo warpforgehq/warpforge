@@ -182,6 +182,7 @@ mod tests {
             blocked_kind: None,
             config_options: vec![],
             worktree: None,
+            borrows_worktree: false,
             base_branch: None,
             orchestration_graph: None,
             parent_task_id: None,

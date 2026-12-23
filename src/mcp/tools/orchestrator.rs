@@ -8,7 +8,8 @@ pub(super) fn defs() -> Value {
                 Returns immediately with a task id; the sub-agent runs in its own \
                 session and its result is delivered to your inbox when it finishes \
                 — you will be prompted to call read_inbox. Spawn several in one turn \
-                to run them in parallel.",
+                to run them in parallel. They work in your checkout, uncommitted changes \
+                included, so give parallel agents separate files.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -137,7 +138,7 @@ pub(super) fn defs() -> Value {
                     "run_location": {
                         "type": "string",
                         "enum": ["auto", "worktree", "checkout"],
-                        "description": "Where it runs: 'worktree' (a background copy of the repository), 'checkout' (the project folder, so a browser check tests the running app), or 'auto' (the project's Factory setting; by default the project folder for a template that tests the app, a background copy otherwise). Defaults to 'auto' with pull_request, and to 'checkout' (your own checkout, as before) without."
+                        "description": "Where it runs: 'worktree' (a background copy of the repository), 'checkout' (the project folder, so a browser check tests the running app), or 'auto' (the project's Factory setting; by default the project folder for a template that tests the app, a background copy otherwise). Defaults to 'auto' with pull_request, and to 'checkout' (your own checkout) without. If you work in a worktree, a run without pull_request always uses that worktree: 'auto' and 'checkout' mean it, and 'worktree' is refused."
                     },
                     "backlog_item": {
                         "type": "integer",

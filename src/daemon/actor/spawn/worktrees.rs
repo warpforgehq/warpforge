@@ -9,7 +9,8 @@ use crate::daemon::worktree::WorktreeManager;
 use crate::registry::ProjectEntry;
 
 /// Rebuild per-project worktree managers from persisted tasks at boot, clearing
-/// `task.worktree` only when git confirms the checkout is gone (ADR 0015).
+/// `task.worktree` only when git confirms the checkout is gone (ADR 0015). A
+/// borrower keeps its path, so it is refused, not moved to the project folder.
 pub(super) fn restore_worktrees(
     projects: &[ProjectEntry],
     tasks: &mut HashMap<String, Task>,
@@ -19,7 +20,7 @@ pub(super) fn restore_worktrees(
     for project in projects {
         let recorded: Vec<(String, String, Option<String>)> = tasks
             .values()
-            .filter(|t| t.project == project.name)
+            .filter(|t| t.project == project.name && !t.borrows_worktree())
             .filter_map(|t| {
                 t.worktree
                     .clone()

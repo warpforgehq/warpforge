@@ -101,8 +101,9 @@ lib/                  — Utilities (38 files: sessionActivity, sessionTiming, e
 - **Diff viewer:** unified/split merge view
 - **Agent setup:** detect/install agents (Claude, Codex), bootstrap wizard
 - **UI state:** Zustand store with localStorage persistence (panels, toggles, view)
-- **Agent mode:** a `lead` task works alone by default and, in the project folder,
-  can delegate over MCP (`spawn_agent`, `spawn_workflow`). See `docs/adr/0039`.
+- **Agent mode:** a `lead` task works alone by default and can delegate over MCP
+  (`spawn_agent`, `spawn_workflow`). From a worktree, delegated work borrows that
+  worktree. See `docs/adr/0039` and `docs/adr/0041`.
 - **Factory:** pick a configured pipeline (`.warpforge/workflows/*.yaml`) in New
   Task; the daemon runs `plan? → implement → verify? → review ⇄ fix` as child tasks,
   asks you at barriers (stage question, review limit), and supports

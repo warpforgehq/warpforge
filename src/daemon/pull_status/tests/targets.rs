@@ -106,3 +106,16 @@ fn shared_checkout_descendants_follow_the_root_claim() {
     assert_eq!(found[&child.id].head.as_deref(), Some("feat/root"));
     assert_eq!(found[&grandchild.id], found[&root.id]);
 }
+
+#[test]
+fn a_borrowed_worktree_is_followed_like_its_owners() {
+    let mut lead = folder(None);
+    lead.worktree = Some(format!("/work/demo/.warpforge/worktrees/{}", lead.id));
+    let mut child = Task::new("demo", "p", "claude", Vec::new());
+    child.parent_task_id = Some(lead.id.clone());
+    child.worktree = lead.worktree.clone();
+    assert!(!lead.borrows_worktree() && child.borrows_worktree());
+    let found = super::super::targets(&[lead.clone(), child.clone()], &paths());
+    assert_eq!(found[&child.id].base_branch.as_deref(), Some("develop"));
+    assert_eq!(found[&child.id], found[&lead.id]);
+}

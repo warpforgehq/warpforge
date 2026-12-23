@@ -1,6 +1,6 @@
 # 0039 — One Agent mode that delegates when it helps; runs belong to the task that started them
 
-**Status:** accepted (2026-12-21) · touches 0001 (workflow pipelines), 0023 (backlog runner)
+**Status:** accepted (2026-12-21) · touches 0001 (workflow pipelines), 0023 (backlog runner) · decision 2 superseded by 0041
 
 ## Context
 
@@ -28,12 +28,10 @@ by default and delegate only when it clearly helps. The legacy tag
 untagged old tasks stay single agents. The remembered Worktree toggle still
 applies; it is never turned on by default.
 
-**2. A lead in its own worktree works alone.** Children of a lead run in the
-project folder, not in the lead's checkout, so a `lead` task with a worktree
-gets the single-agent bridge. Supporting delegation from a worktree means
-children borrowing the lead's checkout, which touches every direct use of
-`task.worktree`; it is left for a later record. Advised tasks keep working
-alone too: an advisor and delegation stay exclusive.
+**2. A lead delegates from its own worktree too.** *(Amended 2026-12-23 by
+0041; a lead in a worktree first worked alone.)* Its children borrow that
+worktree. Advised tasks keep working alone: an advisor and delegation stay
+exclusive.
 
 **3. A run belongs to the task that started it.** A Factory task from
 `spawn_workflow` keeps `parent_task_id` = the originating task, from the queue
@@ -72,5 +70,5 @@ person answers barriers instead) or while the Factory is still delivering.
   a busy checkout on its own.
 - `workflow_create` must not overwrite a preset `parent_task_id` with `None`;
   a queued Factory task would lose its originating task.
-- Do not flip lead tasks to worktrees by default: a lead in a worktree loses its
-  delegation tools (decision 2).
+- Do not flip lead tasks to worktrees by default: every worktree costs a full
+  build, and the toggle is the person's choice (decision 1).

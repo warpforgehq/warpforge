@@ -171,11 +171,11 @@ impl DaemonHandle {
         kind: Option<wire::TaskKind>,
     ) -> wire::DeleteSettledResult {
         let (tx, rx) = oneshot::channel();
-        self.send(Command::DeleteSettledTasks {
+        self.send(Command::Cleanup(super::transcript::Cleanup::Settled {
             project,
             kind,
             reply: tx,
-        })
+        }))
         .await;
         rx.await.unwrap_or_default()
     }
