@@ -39,10 +39,6 @@ jobs:
     name: Validate tagged source
     runs-on: blacksmith-4vcpu-ubuntu-2204
     timeout-minutes: 30
-    env:
-      CARGO_BUILD_JOBS: "2"
-      CARGO_PROFILE_TEST_DEBUG: "0"
-      RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
     outputs:
       desktop_matrix: ${{ steps.matrix.outputs.desktop_matrix }}
     steps:
@@ -56,9 +52,29 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
+      # A new tag can only restore caches saved on main, so both caches reuse the
+      # keys of the CI jobs "rust" and "desktop-rust". The keys hash CARGO_* and
+      # RUSTFLAGS: keep this env equal to the "rust" job's, and off the job level,
+      # where it would also change the desktop key.
+      - uses: Swatinem/rust-cache@v2
+        env: &rust-ci-env
+          CARGO_BUILD_JOBS: "2"
+          CARGO_PROFILE_TEST_DEBUG: "0"
+          RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
+        with:
+          shared-key: root
+          cache-on-failure: true
       - uses: Swatinem/rust-cache@v2
         with:
-          cache-on-failure: true
+          workspaces: |
+            . -> target
+            desktop/src-tauri -> target
+          shared-key: desktop-linux
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/apt-archives
+          key: apt-jammy-tauri-release
+          restore-keys: apt-jammy-tauri-
       - name: Verify immutable tag and synchronized versions
         env:
           RELEASE_TAG: ${{ inputs.version || github.ref_name }}
@@ -81,8 +97,11 @@ jobs:
           bun scripts/changelog-entry.mjs "$RELEASE_TAG" >/dev/null
       - name: Install Tauri system dependencies
         run: |
+          archives="$HOME/.cache/apt-archives"
+          mkdir -p "$archives"
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
+            -o Dir::Cache::Archives="$archives" \
             build-essential \
             libappindicator3-dev \
             libasound2-dev \
@@ -94,12 +113,15 @@ jobs:
             patchelf
       - run: cargo fmt --all --check
       - name: Build Rust tests
+        env: *rust-ci-env
         run: bash scripts/ci-deadline.sh 300 cargo-test-build.log cargo test --locked --no-run
         timeout-minutes: 15
       - name: Run Rust tests
+        env: *rust-ci-env
         run: bash scripts/ci-deadline.sh 180 cargo-test-run.log cargo test --locked
         timeout-minutes: 5
       - run: cargo clippy --locked --all-targets -- -D warnings
+        env: *rust-ci-env
       - run: bun install --frozen-lockfile
         working-directory: desktop
       - run: bun run lint
@@ -109,7 +131,9 @@ jobs:
       - run: bun run test
         working-directory: desktop
       - run: bun desktop/scripts/stage-sidecar.mjs --profile debug
-      - run: cargo check --locked --manifest-path desktop/src-tauri/Cargo.toml
+      # Compiles everything `cargo check` does, and reuses the dependencies CI
+      # built; `check` needs its own artifacts and would rebuild them.
+      - run: cargo test --locked --no-run --manifest-path desktop/src-tauri/Cargo.toml
       - name: Select release targets
         id: matrix
         env:
