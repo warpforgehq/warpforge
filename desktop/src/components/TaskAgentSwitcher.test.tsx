@@ -103,6 +103,19 @@ describe("TaskAgentSwitcher", () => {
     ).toBeInTheDocument();
   });
 
+  it.each(["lead", "orchestrator-chat"])("shows nothing for a %s task without children", (tag) => {
+    const [tree] = buildTaskForest([{ ...task("root", "claude", "running"), tags: [tag] }]);
+    const { container } = render(
+      <TaskAgentSwitcher
+        tree={tree}
+        currentTaskId="root"
+        onOpenTask={vi.fn<(id: string) => void>()}
+      />,
+    );
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("keeps a long agent list inside a scrollable picker", async () => {
     const user = userEvent.setup();
     const [tree] = buildTaskForest([

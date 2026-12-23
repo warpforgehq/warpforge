@@ -11,7 +11,6 @@ import {
 import { AgentLogo } from "@/components/AgentLogo";
 import { agentDisplayName } from "@/lib/agentNames";
 import { elapsed } from "@/lib/status";
-import { isOrchestratorTask } from "@/lib/taskGroups";
 import { taskLabel } from "@/lib/taskLabel";
 import { cn } from "@/lib/utils";
 import type { TaskInfo } from "@/protocol";
@@ -55,7 +54,6 @@ export function SidebarTaskTooltipBody({
   const meta = SIDEBAR_STATE_META[state];
   const StateIcon = STATE_ICON[meta.icon];
   const worktree = task.worktree ?? null;
-  const orchestrator = isOrchestratorTask(task, childCount);
   return (
     <div className="flex max-w-[17rem] flex-col gap-2 p-1">
       <div className="text-[0.8125rem] font-medium leading-snug text-foreground">
@@ -83,12 +81,8 @@ export function SidebarTaskTooltipBody({
         </div>
         {childCount > 0 && (
           <TooltipLine icon={Layers}>
-            {childCount} subtask{childCount === 1 ? "" : "s"}
-            {orchestrator ? " · Lead" : ""}
+            {childCount} subtask{childCount === 1 ? "" : "s"} · Lead
           </TooltipLine>
-        )}
-        {orchestrator && childCount === 0 && (
-          <TooltipLine icon={Layers}>Orchestrator lead — no workers yet</TooltipLine>
         )}
         {task.filesChanged > 0 && (
           <TooltipLine icon={FileDiff}>

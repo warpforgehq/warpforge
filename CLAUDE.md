@@ -18,7 +18,7 @@ Workspace orchestrator with a desktop interface. Manages multiple dev projects: 
 
 **Binary (Rust):** `cargo build --release` → `target/release/warpforge`. Only
 `warpforge daemon` (run by desktop as a sidecar) and the hidden
-`__mcp-orchestrator` (spawned by the daemon for orchestrator agents).
+`__mcp-orchestrator` (the MCP bridge the daemon spawns for agent sessions).
 
 **Desktop (TypeScript + Tauri):**
 - **Framework:** Tauri v2 (Rust shell + WebView)
@@ -101,9 +101,10 @@ lib/                  — Utilities (38 files: sessionActivity, sessionTiming, e
 - **Diff viewer:** unified/split merge view
 - **Agent setup:** detect/install agents (Claude, Codex), bootstrap wizard
 - **UI state:** Zustand store with localStorage persistence (panels, toggles, view)
-- **Orchestration:** planner → workers → reviewers pipeline (daemon-driven)
-- **Workflows:** pick a configured pipeline (`.warpforge/workflows/*.yaml`) in
-  New Task; the daemon runs `plan? → implement → review ⇄ fix` as child tasks,
+- **Agent mode:** a `lead` task works alone by default and, in the project folder,
+  can delegate over MCP (`spawn_agent`, `spawn_workflow`). See `docs/adr/0039`.
+- **Factory:** pick a configured pipeline (`.warpforge/workflows/*.yaml`) in New
+  Task; the daemon runs `plan? → implement → verify? → review ⇄ fix` as child tasks,
   asks you at barriers (stage question, review limit), and supports
   pause/resume. See `docs/adr/0001-workflow-pipelines.md` before changing it.
 
