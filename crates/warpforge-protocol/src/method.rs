@@ -1781,7 +1781,7 @@ pub enum Method {
     #[serde(rename = "smiths.revertIdentity")]
     SmithsRevertIdentity { id: String },
     /// Start a work session as the Smith: a board task in one of its allowed
-    /// projects. Returns `{ taskId }`.
+    /// projects, run as a lead that may delegate. Returns `{ taskId }`.
     #[serde(rename = "smiths.startWork")]
     SmithsStartWork {
         id: String,
@@ -1791,9 +1791,6 @@ pub enum Method {
         backlog_item_id: Option<String>,
         #[serde(default = "default_true")]
         worktree: bool,
-        /// An orchestrator lead run as the Smith: it spawns plain workers.
-        #[serde(default)]
-        orchestrator: bool,
     },
     /// `start_work` from a Smith's own session (`from_task_id`): a work
     /// session as `smith` — "self", a name or an id — within the daemon's

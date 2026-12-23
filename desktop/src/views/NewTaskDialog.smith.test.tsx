@@ -137,7 +137,6 @@ describe("NewTaskDialog with a Smith", () => {
       backlog_item_id: null,
       brief: "Fix the flaky test",
       id: "sm_ada",
-      orchestrator: true,
       project: "warpforge",
       worktree: true,
     });
@@ -189,7 +188,6 @@ describe("NewTaskDialog with a Smith", () => {
       backlog_item_id: null,
       brief: "Split the migration",
       id: "sm_ada",
-      orchestrator: true,
       project: "warpforge",
       worktree: false,
     });

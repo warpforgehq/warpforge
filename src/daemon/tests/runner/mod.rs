@@ -15,6 +15,7 @@ mod checkout;
 mod delivery;
 mod dispatch;
 mod follow_up;
+mod held_checkout;
 mod lead;
 mod location;
 mod orchestrator;

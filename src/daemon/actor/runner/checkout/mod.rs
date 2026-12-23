@@ -411,8 +411,8 @@ impl Daemon {
         self.runner_give_back(lease, base);
     }
 
-    /// At boot, before the entries are swept: keep a lease whose run is still
-    /// in flight, and give back every other one.
+    /// At boot, restore held checkouts and keep leases for in-flight runs.
+    /// Give back any other lease before sweeping entries.
     pub(super) fn runner_checkout_restore(&mut self) {
         let leases: Vec<wire::CheckoutLease> = self.runner.leases.values().cloned().collect();
         for mut lease in leases {
@@ -427,7 +427,8 @@ impl Daemon {
                 .get(&lease.task_id)
                 .and_then(|t| t.base_branch.clone());
             match lease.state {
-                wire::CheckoutLeaseState::Held => {}
+                // An interrupted follow-up may have cleared the task's block.
+                wire::CheckoutLeaseState::Held => self.publish_session_task(&lease.task_id),
                 _ if running => {
                     if lease.state != wire::CheckoutLeaseState::Running {
                         lease.state = wire::CheckoutLeaseState::Running;

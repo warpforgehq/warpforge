@@ -43,15 +43,13 @@ pub enum SmithCommand {
         id: String,
         reply: Reply<wire::SmithDetail>,
     },
-    /// A work session as the Smith, from the user (ADR 0027).
+    /// A work session as the Smith, from the user (ADR 0027). It always leads.
     StartWork {
         id: String,
         project: String,
         brief: String,
         backlog_item_id: Option<String>,
         worktree: bool,
-        /// Run it as an orchestrator lead.
-        orchestrator: bool,
         reply: Reply<String>,
     },
     /// The minute timer: look for identity edits made outside the daemon.

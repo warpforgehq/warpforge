@@ -1,7 +1,7 @@
 //! What a Factory pipeline's own summary says once its delivery reports, in
 //! place of the note that it is being delivered.
 
-use warpforge_protocol::ItemRunOutcome;
+use warpforge_protocol as wire;
 
 use super::deliver::Delivery;
 use crate::daemon::actor::Daemon;
@@ -47,12 +47,15 @@ impl Daemon {
 
     /// Settling a PR removes its live entry. The attempt keeps its final
     /// outcome and URL, including across a daemon restart.
-    pub(crate) fn runner_pull_request(&self, task_id: &str) -> Option<(&str, ItemRunOutcome)> {
+    pub(crate) fn runner_pull_request(
+        &self,
+        task_id: &str,
+    ) -> Option<(&str, wire::ItemRunOutcome)> {
         if let Some(entry) = self.runner.entries.get(task_id) {
             return entry
                 .pr_url
                 .as_deref()
-                .map(|url| (url, ItemRunOutcome::Delivered));
+                .map(|url| (url, wire::ItemRunOutcome::Delivered));
         }
         let (url, outcome) = self.workflow_runs.get(task_id)?.settled_pull.as_ref()?;
         Some((url, *outcome))

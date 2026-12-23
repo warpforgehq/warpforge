@@ -78,10 +78,10 @@ impl Daemon {
                         run.detail =
                             Some("the pull request was closed without merging".to_string());
                     }
-                    run.pr_url.get_or_insert(pull.url.clone());
+                    let url = run.pr_url.get_or_insert(pull.url.clone()).clone();
                     run.pr_number.get_or_insert(pull.number);
                     if let Some(workflow) = self.workflow_runs.get_mut(task_id) {
-                        workflow.settled_pull = run.pr_url.clone().map(|url| (url, run.outcome));
+                        workflow.settled_pull = Some((url, run.outcome));
                     }
                     self.runner_put_run(run, false);
                 }

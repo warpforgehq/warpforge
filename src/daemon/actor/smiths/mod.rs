@@ -163,13 +163,12 @@ impl Daemon {
                 brief,
                 backlog_item_id,
                 worktree,
-                orchestrator,
                 reply,
             } => {
                 let start = work::WorkStart {
                     backlog_item_id,
                     worktree,
-                    orchestrator,
+                    orchestrator: true,
                 };
                 let result = self.smith_start_work(&id, &project, brief, start).await;
                 let _ = reply.send(result);

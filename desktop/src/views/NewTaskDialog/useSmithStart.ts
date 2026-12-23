@@ -45,7 +45,6 @@ export function useSmithStart({
       taskId = await daemon.startSmithWork(smith.id, {
         backlogItemId,
         brief,
-        orchestrator: true,
         project,
         worktree: useWorktree,
       });

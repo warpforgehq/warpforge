@@ -532,13 +532,13 @@ Out of scope, not planned: running habits while the app is closed.
 
 ## Addendum (2026-10-18): a Smith as an orchestrator lead
 
-New Task can start a Smith in Orchestrator mode as well as Single agent.
-`smiths.startWork` takes `orchestrator: true`: the work session is created
-through the same `CreateTask` path, tagged `orchestrator-chat` like any lead,
-with the Smith attached — its constitution, soul and journal, its agent,
-model and account, `smithId` for the avatar. It is a work session, not the
-thread: it edits files like any lead, and its `start_work` depth starts at 0,
-so the usual limits apply below it.
+New Task and the Smith's Work tab both call `smiths.startWork`. The daemon
+always creates a user-started session through `CreateTask` with the `lead`
+tag, so both entry points offer the same delegation tools. The session
+uses the Smith's constitution, soul, journal, agent, model, account and
+`smithId` for the avatar. It can edit files and starts at depth 0.
+Work the Smith initiates through `start_work` keeps the plain work role
+and the usual depth limits.
 
 Its bridge runs as `WF_MODE=smith-orchestrator` (`BridgeMode::SmithOrchestrator`):
 every orchestrator tool plus `start_work`. The combination is its own mode
