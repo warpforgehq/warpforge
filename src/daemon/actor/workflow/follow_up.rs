@@ -93,6 +93,16 @@ impl Daemon {
             preface.push_str(&format!("\n\nThe run's report:\n{report}"));
         }
         let pr = self.runner_pull_request(task_id);
+        let pull_note = match pr {
+            Some((url, wire::ItemRunOutcome::Merged)) => {
+                format!(" The run's pull request {url} was merged.")
+            }
+            Some((url, wire::ItemRunOutcome::Rejected)) => {
+                format!(" The run's pull request {url} was closed without merging.")
+            }
+            Some((url, _)) => format!(" Its draft pull request is {url}."),
+            None => String::new(),
+        };
         let task_branch = format!("{TASK_BRANCH_PREFIX}{task_id}");
         let place = if task.worktree.is_some() {
             let mut place = if task.borrows_worktree() {
@@ -106,38 +116,39 @@ impl Daemon {
             if let Some(branch) = self.task_branch_name(task_id) {
                 place.push_str(&format!(" Branch: {branch}."));
             }
-            place.push_str(&match &pr {
-                Some(url) => format!(
-                    " Its draft pull request is {url}. Commit your corrections on this branch; \
-                     they reach that pull request when pushed."
-                ),
-                None => " Make the corrections here.".into(),
-            });
+            place.push_str(&pull_note);
+            if matches!(pr, Some((_, wire::ItemRunOutcome::Delivered))) {
+                place.push_str(
+                    " Commit your corrections on this branch; they reach that pull request \
+                     when pushed.",
+                );
+            } else {
+                place.push_str(" Make the corrections here.");
+            }
             place
-        } else if self.runner_held_branch(task_id).is_some() {
+        } else if let Some(lease) = self.runner_held_checkout(task_id) {
             format!(
                 "\n\nYou are in the project folder, which the Factory left on the run's branch \
-                 {task_branch} with its changes, waiting for it to be clean before switching it \
+                 {} with its changes, waiting for it to be clean before switching it \
                  back to the person's branch. Make the corrections here and do not switch \
-                 branches.{}",
-                pr.as_ref()
-                    .map(|url| format!(" Its draft pull request is {url}."))
-                    .unwrap_or_default()
+                 branches.{pull_note}",
+                lease.branch
             )
-        } else if task.base_branch.is_some() {
+        } else if task.base_branch.is_some() || pr.is_some() {
+            let delivery = if pr.is_some() {
+                pull_note
+            } else {
+                format!(
+                    " No pull request was opened; whatever the run committed is on \
+                     {task_branch}, and if that branch no longer exists it committed nothing."
+                )
+            };
             format!(
                 "\n\nThe run worked on branch {task_branch}. The Factory has since switched the \
                  project folder back to the person's branch, so the run's changes are not in \
-                 this working copy. {} Before you change anything, tell the person and ask \
+                 this working copy.{delivery} Before you change anything, tell the person and ask \
                  whether to switch to {task_branch}. Never switch branches on your own, and do \
-                 not touch changes you did not make.",
-                match &pr {
-                    Some(url) => format!("Its draft pull request is {url}."),
-                    None => format!(
-                        "No pull request was opened; whatever the run committed is on \
-                         {task_branch}, and if that branch no longer exists it committed nothing."
-                    ),
-                }
+                 not touch changes you did not make."
             )
         } else {
             "\n\nThe run worked in the project folder on the branch that was checked out and \

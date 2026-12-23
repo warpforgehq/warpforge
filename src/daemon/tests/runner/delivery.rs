@@ -1,6 +1,6 @@
 use super::*;
 
-fn settled(task_id: &str, state: wire::TaskPullState, number: u64) -> Event {
+pub(super) fn settled(task_id: &str, state: wire::TaskPullState, number: u64) -> Event {
     Event::TaskPullRequest {
         task_id: task_id.to_string(),
         pull_request: Some(wire::TaskPullRequest {

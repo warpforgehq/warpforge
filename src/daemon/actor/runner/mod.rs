@@ -243,7 +243,7 @@ impl Daemon {
                 cost_usd,
                 delivery,
             } => {
-                self.runner_finished(&task_id, &run_id, cost_usd, delivery)
+                self.runner_finished(&task_id, run_id, cost_usd, delivery)
                     .await
             }
             RunnerCommand::PullSettled { task_id, pull } => {
@@ -312,11 +312,7 @@ impl Daemon {
                 .collect(),
             dispatched_today: self.runner_dispatched_today(project, now_secs()),
             hold: self
-                .runner
-                .leases
-                .get(project)
-                .filter(|l| l.state == wire::CheckoutLeaseState::Held)
-                .and_then(|_| self.runner_lease_hold(project))
+                .runner_held(project)
                 .or_else(|| self.runner.holds.get(project).cloned()),
             checkout: self.runner.leases.get(project).cloned(),
         }

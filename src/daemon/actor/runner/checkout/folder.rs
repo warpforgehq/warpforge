@@ -26,7 +26,59 @@ pub(crate) struct FolderStart {
 
 const IN_A_WORKTREE: &str = "or start the task in a worktree";
 
+pub(super) enum Occupant<'a> {
+    Lease(&'a wire::CheckoutLease),
+    Switching,
+    FactoryRun,
+    Task(&'a Task),
+    Workflow(&'a Task),
+}
+
 impl Daemon {
+    /// Factory entries cover their stage tasks. Include active local pipelines
+    /// between stages too, even when no agent has a turn in progress.
+    pub(super) fn folder_occupant(
+        &self,
+        project: &str,
+        except_task: Option<&str>,
+    ) -> Option<Occupant<'_>> {
+        if let Some(lease) = self.runner.leases.get(project) {
+            return Some(Occupant::Lease(lease));
+        }
+        if self.runner.folder_switching.contains(project) {
+            return Some(Occupant::Switching);
+        }
+        if self.runner.entries.values().any(|e| {
+            e.project == project
+                && Some(e.task_id.as_str()) != except_task
+                && e.resolved_location == Some(wire::RunLocation::Checkout)
+                && matches!(
+                    e.state,
+                    wire::RunnerEntryState::Running | wire::RunnerEntryState::Delivering
+                )
+        }) {
+            return Some(Occupant::FactoryRun);
+        }
+        let in_folder = |task: &Task| {
+            task.project == project
+                && Some(task.id.as_str()) != except_task
+                && self.works_in_project_folder(task)
+                && !self.runner_owns_task(task)
+        };
+        if let Some(task) = self
+            .tasks
+            .values()
+            .find(|t| t.status == TaskStatus::Running && in_folder(t))
+        {
+            return Some(Occupant::Task(task));
+        }
+        self.workflow_runs
+            .iter()
+            .filter(|(_, run)| run.is_active())
+            .find_map(|(id, _)| self.tasks.get(id).filter(|task| in_folder(task)))
+            .map(Occupant::Workflow)
+    }
+
     /// Reserve `project`'s folder for a branch switch, or say why it is busy.
     /// @param project the project whose folder New Task switches
     /// @returns the folder's path
@@ -34,63 +86,31 @@ impl Daemon {
         let path = self
             .project_path(project)
             .ok_or_else(|| format!("unknown project {project}"))?;
-        if self.runner.folder_switching.contains(project) {
-            return Err(
-                "another new task is switching your project folder's branch — try again \
-                        in a moment"
-                    .into(),
-            );
-        }
-        if let Some(lease) = self.runner.leases.get(project) {
-            return Err(match (&lease.state, &lease.held_reason) {
-                (wire::CheckoutLeaseState::Held, Some(reason)) => reason.clone(),
-                _ => format!(
+        if let Some(occupant) = self.folder_occupant(project, None) {
+            return Err(match occupant {
+                Occupant::Switching => {
+                    "another new task is switching your project folder's branch — try again \
+                     in a moment"
+                        .into()
+                }
+                Occupant::Lease(lease) if lease.state == wire::CheckoutLeaseState::Held => {
+                    Self::checkout_held_reason(lease)
+                }
+                Occupant::Lease(_) | Occupant::FactoryRun => format!(
                     "a Factory task is using your project folder — wait until it finishes, \
                      {IN_A_WORKTREE}"
                 ),
+                Occupant::Task(task) => format!(
+                    "“{}” is working in your project folder — wait for its turn to end, \
+                     {IN_A_WORKTREE}",
+                    task.title
+                ),
+                Occupant::Workflow(task) => format!(
+                    "the workflow “{}” is running in your project folder — wait until it \
+                     finishes, {IN_A_WORKTREE}",
+                    task.title
+                ),
             });
-        }
-        let factory = self.runner.entries.values().any(|e| {
-            e.project == project
-                && e.resolved_location == Some(wire::RunLocation::Checkout)
-                && matches!(
-                    e.state,
-                    wire::RunnerEntryState::Running | wire::RunnerEntryState::Delivering
-                )
-        });
-        if factory {
-            return Err(format!(
-                "a Factory task is using your project folder — wait until it finishes, \
-                 {IN_A_WORKTREE}"
-            ));
-        }
-        let in_folder = |id: &str| {
-            self.tasks
-                .get(id)
-                .is_some_and(|t| t.project == project && self.works_in_project_folder(t))
-        };
-        if let Some(task) = self
-            .tasks
-            .values()
-            .find(|t| in_folder(&t.id) && t.status == TaskStatus::Running)
-        {
-            return Err(format!(
-                "“{}” is working in your project folder — wait for its turn to end, \
-                 {IN_A_WORKTREE}",
-                task.title
-            ));
-        }
-        if let Some(id) = self
-            .workflow_runs
-            .iter()
-            .find(|(id, run)| run.is_active() && in_folder(id))
-            .map(|(id, _)| id)
-        {
-            let title = self.tasks.get(id).map(|t| t.title.as_str()).unwrap_or(id);
-            return Err(format!(
-                "the workflow “{title}” is running in your project folder — wait until it \
-                 finishes, {IN_A_WORKTREE}"
-            ));
         }
         self.runner.folder_switching.insert(project.to_string());
         Ok(path)
@@ -129,7 +149,7 @@ impl Daemon {
     /// @param project a project about to start work in its folder
     /// @returns why it cannot now, or None
     pub(crate) fn runner_folder_busy(&self, project: &str) -> Option<String> {
-        self.runner_folder_switching(project).then(|| {
+        self.runner.folder_switching.contains(project).then(|| {
             "your project folder is switching to another branch for a new task — try again in \
              a moment"
                 .to_string()
@@ -168,11 +188,6 @@ impl Daemon {
             keepers.branch = Some(start.branch);
             task.keepers = Some(keepers);
         }
-    }
-
-    /// Whether New Task is switching `project`'s folder right now.
-    pub(super) fn runner_folder_switching(&self, project: &str) -> bool {
-        self.runner.folder_switching.contains(project)
     }
 }
 

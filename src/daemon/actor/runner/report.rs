@@ -1,6 +1,8 @@
 //! What a Factory pipeline's own summary says once its delivery reports, in
 //! place of the note that it is being delivered.
 
+use warpforge_protocol::ItemRunOutcome;
+
 use super::deliver::Delivery;
 use crate::daemon::actor::Daemon;
 use crate::daemon::runner::DELIVERING_NOTE;
@@ -36,18 +38,23 @@ impl Daemon {
             self.deliver_child_result(task_id, !failed, report);
         }
     }
-}
 
-impl Daemon {
     /// @param task_id a Factory task
     /// @returns whether its commit, push and pull request are still in flight
     pub(crate) fn runner_is_finishing(&self, task_id: &str) -> bool {
         self.runner.finishing.contains(task_id)
     }
 
-    /// @param task_id a Factory task
-    /// @returns the pull request its run opened, while the Factory tracks it
-    pub(crate) fn runner_pull_request(&self, task_id: &str) -> Option<String> {
-        self.runner.entries.get(task_id)?.pr_url.clone()
+    /// Settling a PR removes its live entry. The attempt keeps its final
+    /// outcome and URL, including across a daemon restart.
+    pub(crate) fn runner_pull_request(&self, task_id: &str) -> Option<(&str, ItemRunOutcome)> {
+        if let Some(entry) = self.runner.entries.get(task_id) {
+            return entry
+                .pr_url
+                .as_deref()
+                .map(|url| (url, ItemRunOutcome::Delivered));
+        }
+        let (url, outcome) = self.workflow_runs.get(task_id)?.settled_pull.as_ref()?;
+        Some((url, *outcome))
     }
 }

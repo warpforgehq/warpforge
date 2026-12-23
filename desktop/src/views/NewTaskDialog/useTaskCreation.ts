@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { runnerStatusKey } from "@/hooks/useRunner";
 import { configRole } from "@/lib/configRole";
 
-import type { TaskMode } from "../../components/TaskComposeBar";
+import type { TaskMode } from "../../components/WorkflowPicker";
 import { daemon } from "../../daemon";
 import type {
   CheckoutBranch,

@@ -133,10 +133,13 @@ nor the chat, which is the disappearance this whole surface exists to prevent.
    (`src/daemon/acp/session/turn.rs`) The mock in
    `tests/fixtures/mock-acp-serial.mjs` logs `overlap` when the daemon breaks
    this; `src/daemon/tests/turns/` asserts the log has none.
-2. **Nothing marks a task `Running` on prompt submission.**
-   (`src/daemon/actor/commands/session.rs`) `TurnStarted` is the only source.
-   The resume path is the exception, and is about the session starting, not a
-   turn.
+2. **Only `TurnStarted` marks a prompt on a live session `Running`.**
+   Queuing a message does not start a turn. Two session starts reserve the
+   checkout by marking the task `Running` before the first turn arrives:
+   resuming an existing session and starting the first follow-up on an ended
+   workflow. The latter starts a fresh session in the run's checkout. Without
+   that reservation the Factory or New Task could switch its branch during
+   startup. Neither path echoes the message before `TurnStarted`.
 3. **An interrupted turn feeds no consumer.** (`src/daemon/actor/acp_update.rs`)
    No `request_task_output`, no `workflow_stage_finished`, and `pending_wake`
    stays set. Its text is a fragment; anything that treats it as an answer

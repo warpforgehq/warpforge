@@ -244,20 +244,21 @@ impl Daemon {
                 }
                 self.emit_session(&task_id, update);
                 self.peers_turn_ended(&task_id);
-                // Turn over: the ball is in the human's court either way, so the
-                // status is just `Waiting`. This used to branch on
-                // `files_changed` to pick `NeedsReview` vs `Idle` — one
-                // lifecycle state spelled two ways, keyed off a field the task
-                // already carries. Consumers that care whether there is a diff
-                // read `files_changed` directly.
-                //
-                // Workflow children have different semantics: their output is
-                // consumed by the pipeline, so the workflow handler below owns
-                // their terminal/waiting status.
+                // A follow-up may finish while the Factory still needs the
+                // person to restore its checkout. Keep recovery available.
                 if !workflow_child {
+                    let held = self
+                        .runner_held_checkout(&task_id)
+                        .map(Self::checkout_held_reason);
                     if let Some(task) = self.tasks.get_mut(&task_id) {
                         if task.status == TaskStatus::Running {
-                            task.set_status(TaskStatus::Waiting);
+                            if let Some(reason) = held {
+                                task.blocked_kind = Some(wire::TaskBlockedKind::CheckoutHeld);
+                                task.blocked_reason = Some(reason);
+                                task.set_status(TaskStatus::Blocked);
+                            } else {
+                                task.set_status(TaskStatus::Waiting);
+                            }
                             let updated = task.clone();
                             self.persist(&updated);
                             self.emit(Event::TaskUpdated(updated));

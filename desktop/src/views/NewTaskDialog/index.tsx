@@ -12,7 +12,7 @@ import { AgentConfigBar } from "../../components/AgentConfigBar";
 import type { ComposerHandle } from "../../components/Composer";
 import { Composer } from "../../components/Composer";
 import { RunPreview } from "../../components/RunPreview";
-import { type TaskMode, WorkflowPicker } from "../../components/TaskComposeBar";
+import { type TaskMode, WorkflowPicker } from "../../components/WorkflowPicker";
 import type {
   CheckoutTarget,
   GitBranchList,
@@ -203,7 +203,6 @@ export default function NewTaskDialog({
     backlogItemId,
     close,
     onCreated,
-    orchestrator: !useWorktree,
     project,
     smith,
     useWorktree,

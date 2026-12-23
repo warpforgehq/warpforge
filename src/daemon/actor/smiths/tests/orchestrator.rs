@@ -37,7 +37,7 @@ async fn a_smith_can_lead_as_an_orchestrator_with_both_tool_sets() {
         .into_iter()
         .find(|t| t.id == lead)
         .expect("the lead");
-    assert!(task.tags.iter().any(|tag| tag == "orchestrator-chat"));
+    assert_eq!(task.tags, [crate::daemon::task::LEAD_TAG]);
     let record = task.smith.expect("run as the Smith");
     assert_eq!(record.smith_id, ada.id);
     assert_eq!(record.depth, 0, "the lead is depth 0 for start_work");

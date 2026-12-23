@@ -90,7 +90,7 @@ pub enum RunnerCommand {
     /// successful one the delivery result.
     Finished {
         task_id: String,
-        run_id: String,
+        run_id: Option<String>,
         cost_usd: Option<f64>,
         delivery: Option<Delivery>,
     },

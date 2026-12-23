@@ -7,14 +7,12 @@ use warpforge_protocol as wire;
 use super::SMITH_ORIGIN;
 use crate::daemon::accounts::SpawnAccount;
 use crate::daemon::actor::{Command, Daemon};
-use crate::daemon::task::TaskStatus;
+use crate::daemon::task::{TaskStatus, LEAD_TAG};
 
 /// How many `start_work` hops may lead to a session that starts more.
 pub(crate) const MAX_START_DEPTH: u8 = 2;
 /// Open work sessions per Smith that `start_work` allows.
 pub(crate) const MAX_OPEN_WORK: usize = 3;
-/// The tag that makes a task an orchestrator lead.
-const ORCHESTRATOR_TAG: &str = "orchestrator-chat";
 
 /// How a work session starts, beyond its Smith, project and brief.
 pub(crate) struct WorkStart {
@@ -64,7 +62,7 @@ impl Daemon {
             prompt: brief,
             agent: smith.agent.clone(),
             tags: if start.orchestrator {
-                vec![ORCHESTRATOR_TAG.to_string()]
+                vec![LEAD_TAG.to_string()]
             } else {
                 Vec::new()
             },

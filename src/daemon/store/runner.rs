@@ -279,6 +279,23 @@ impl Store {
             .optional()?)
     }
 
+    /// Restore the last settled pull request per surviving workflow in one scan.
+    pub fn settled_workflow_pulls(&self) -> Result<Vec<(String, String, wire::ItemRunOutcome)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT task_id, pr_url, outcome FROM item_runs JOIN workflow_runs USING(task_id)
+             WHERE pr_url IS NOT NULL AND outcome IN ('merged', 'rejected')
+             ORDER BY dispatched_at, item_runs.rowid",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                parse_outcome(&row.get::<_, String>(2)?),
+            ))
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// A project's attempts, newest dispatch first.
     pub fn load_item_runs(&self, project: &str, limit: u32) -> Result<Vec<wire::ItemRun>> {
         let mut stmt = self.conn.prepare(&format!(

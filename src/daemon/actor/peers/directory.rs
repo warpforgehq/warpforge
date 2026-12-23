@@ -8,7 +8,6 @@ use crate::daemon::runner::RUNNER_TAG;
 use crate::daemon::task::{derive_title, now_secs, Task, TaskStatus};
 
 const INTERNAL_TAGS: [&str; 4] = ["automation", "dreaming", RUNNER_TAG, "workflow-stage"];
-const ORCHESTRATOR_TAG: &str = "orchestrator";
 pub(crate) const NOTE_MAX_CHARS: usize = 200;
 
 /// The one visibility filter: every path that lists, messages or digests a
@@ -46,7 +45,6 @@ pub(crate) fn peer_info(task: &Task, now: u64) -> wire::PeerInfo {
         status: crate::daemon::wire::task_status(&task.status),
         blocked_kind: task.blocked_kind,
         snoozed: task.snoozed_until.is_some_and(|until| until > now),
-        orchestrator: task.tags.iter().any(|tag| tag == ORCHESTRATOR_TAG),
         started: false,
         project: task.project.clone(),
         worktree: task.worktree.clone(),
@@ -188,7 +186,7 @@ mod tests {
     }
 
     #[test]
-    fn snoozed_and_orchestrator_tasks_are_visible_and_marked() {
+    fn snoozed_and_orchestrator_tasks_remain_visible() {
         let mut snoozed = task();
         snoozed.snoozed_until = Some(1_000);
         assert!(is_peer_visible(&snoozed));
@@ -198,7 +196,6 @@ mod tests {
         let mut orchestrator = task();
         orchestrator.tags = vec!["orchestrator".into()];
         assert!(is_peer_visible(&orchestrator));
-        assert!(peer_info(&orchestrator, 0).orchestrator);
     }
 
     #[test]

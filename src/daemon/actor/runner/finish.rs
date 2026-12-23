@@ -123,7 +123,7 @@ impl Daemon {
         };
         self.runner_emit(&project);
         if run.is_some() || job.is_some() {
-            let run_id = run.map(|r| r.id).or(entry_run_id).unwrap_or_default();
+            let run_id = run.map(|r| r.id).or(entry_run_id);
             self.runner_spawn_wrapup(task_id.to_string(), run_id, children, job);
         }
         self.runner_schedule_dispatch(project);
@@ -190,7 +190,7 @@ impl Daemon {
     fn runner_spawn_wrapup(
         &mut self,
         task_id: String,
-        run_id: String,
+        run_id: Option<String>,
         children: Vec<String>,
         job: Option<DeliveryJob>,
     ) {
@@ -233,17 +233,20 @@ impl Daemon {
     pub(super) async fn runner_finished(
         &mut self,
         task_id: &str,
-        run_id: &str,
+        run_id: Option<String>,
         cost_usd: Option<f64>,
         delivery: Option<Delivery>,
     ) {
         self.runner.finishing.remove(task_id);
-        let mut run = self.runner.runs.get(run_id).cloned();
+        let mut run = run_id
+            .as_ref()
+            .and_then(|id| self.runner.runs.get(id))
+            .cloned();
         let entry = self
             .runner
             .entries
             .get(task_id)
-            .filter(|e| e.run_id.as_deref().unwrap_or_default() == run_id)
+            .filter(|e| e.run_id == run_id)
             .cloned();
         let Some(project) = run
             .as_ref()

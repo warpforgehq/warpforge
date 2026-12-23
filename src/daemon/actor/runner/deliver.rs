@@ -59,7 +59,7 @@ pub enum Delivery {
 
 pub(super) struct Wrapup {
     pub task_id: String,
-    pub run_id: String,
+    pub run_id: Option<String>,
     pub children: Vec<String>,
     pub job: Option<DeliveryJob>,
     pub persist: crate::daemon::runtime::Persist,

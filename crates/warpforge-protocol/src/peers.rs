@@ -36,9 +36,6 @@ pub struct PeerInfo {
     /// Hidden from its owner's attention; the session still works.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub snoozed: bool,
-    /// The session orchestrates children of its own.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub orchestrator: bool,
     /// A session the caller started with `start_work`; it reports back to it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub started: bool,
@@ -228,7 +225,6 @@ mod tests {
             status: TaskStatus::Running,
             blocked_kind: None,
             snoozed: false,
-            orchestrator: false,
             started: false,
             project: "demo".into(),
             worktree: None,

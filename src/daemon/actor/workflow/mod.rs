@@ -1,3 +1,9 @@
+mod control;
+mod follow_up;
+mod review;
+mod stage;
+mod verify;
+
 use std::collections::HashMap;
 
 use anyhow::Result;
@@ -437,6 +443,15 @@ impl Daemon {
                 self.persist.workflow_run(&task_id, json);
             }
             self.workflow_runs.insert(task_id, run);
+        }
+        let pulls = self
+            .with_store(|store| store.settled_workflow_pulls().ok())
+            .flatten()
+            .unwrap_or_default();
+        for (task_id, url, outcome) in pulls {
+            if let Some(run) = self.workflow_runs.get_mut(&task_id) {
+                run.settled_pull = Some((url, outcome));
+            }
         }
     }
 }

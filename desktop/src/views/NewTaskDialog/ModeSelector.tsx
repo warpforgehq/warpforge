@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-import type { TaskMode } from "../../components/TaskComposeBar";
+import type { TaskMode } from "../../components/WorkflowPicker";
 
 const MODES: { id: TaskMode; label: string }[] = [
   { id: "agent", label: "Agent" },
