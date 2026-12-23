@@ -76,7 +76,6 @@ export const SLOW_METHODS = new Set([
   "git.rebase",
   "lsp.install",
   "memory.dream",
-  "orchestrate.start",
   "runner.enqueue",
   "runner.retry",
   "runner.startNow",

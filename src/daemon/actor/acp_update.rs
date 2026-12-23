@@ -349,7 +349,6 @@ impl Daemon {
                     self.persist(&updated);
                     self.emit(Event::TaskUpdated(updated));
                 }
-                self.notify_orch_finished(&task_id, false, reason.clone());
                 self.advisor_session_failed(&task_id, &reason);
                 self.keepers_session_failed(&task_id, &reason);
                 if self.workflow_child_of(&task_id).is_some() {

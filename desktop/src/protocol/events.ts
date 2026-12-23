@@ -116,34 +116,6 @@ export type DaemonEvent =
       data: { terminal_id: string; data_b64: string };
     }
   | { event: "terminal.exited"; data: { terminal_id: string; code: number } }
-  // ── Orchestration ──
-  | {
-      event: "orchestration.nodeDispatched";
-      data: {
-        graph_id: string;
-        node_id: string;
-        task_id: string;
-        agent: string;
-        kind: string;
-      };
-    }
-  | {
-      event: "orchestration.nodeCompleted";
-      data: { graph_id: string; node_id: string; task_id: string };
-    }
-  | {
-      event: "orchestration.nodeFailed";
-      data: {
-        graph_id: string;
-        node_id: string;
-        task_id: string;
-        reason: string;
-      };
-    }
-  | {
-      event: "orchestration.allComplete";
-      data: { graph_id: string; project: string };
-    }
   // ── Automations ──
   | { event: "automation.updated"; data: Automation }
   | { event: "automation.removed"; data: { id: string } }

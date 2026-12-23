@@ -235,35 +235,6 @@ pub enum Event {
     #[serde(rename = "terminal.exited")]
     TerminalExited { terminal_id: String, code: i32 },
 
-    // ── Orchestration ──
-    /// A worker/reviewer node was dispatched.
-    #[serde(rename = "orchestration.nodeDispatched")]
-    OrchestrationNodeDispatched {
-        graph_id: String,
-        node_id: String,
-        task_id: String,
-        agent: String,
-        kind: String,
-    },
-    /// A node completed successfully.
-    #[serde(rename = "orchestration.nodeCompleted")]
-    OrchestrationNodeCompleted {
-        graph_id: String,
-        node_id: String,
-        task_id: String,
-    },
-    /// A node failed.
-    #[serde(rename = "orchestration.nodeFailed")]
-    OrchestrationNodeFailed {
-        graph_id: String,
-        node_id: String,
-        task_id: String,
-        reason: String,
-    },
-    /// All nodes in the orchestration are done.
-    #[serde(rename = "orchestration.allComplete")]
-    OrchestrationAllComplete { graph_id: String, project: String },
-
     // ── Daemon → client requests ──
     /// Sent only to the connection chosen to answer it, never broadcast.
     /// Answer with `client.reply` within `timeout_ms`.

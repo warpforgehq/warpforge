@@ -209,12 +209,6 @@ pub(super) async fn dispatch(
         ListAgentLimits { refresh } => agents::list_agent_limits(handle, refresh).await,
         ListAgentSpend {} => agents::list_agent_spend(handle).await,
         AccountsSetActive { agent_id, account_id, } => agents::accounts_set_active(handle, agent_id, account_id).await,
-        // ── Orchestration ──
-        OrchestrateStart { project, goal } => orchestration::orchestrate_start(handle, project, goal).await,
-        OrchestrateList {} => orchestration::orchestrate_list(handle).await,
-        OrchestrateCancel { .. } => orchestration::orchestrate_cancel().await,
-        OrchestrateGetConfig {} => orchestration::orchestrate_get_config(handle).await,
-        OrchestrateSaveConfig { config } => orchestration::orchestrate_save_config(handle, config).await,
         // ── Workflows ──
         WorkflowList { project } => workflow::workflow_list(handle, project).await,
         WorkflowEject { project, id } => workflow::workflow_eject(handle, project, id).await,

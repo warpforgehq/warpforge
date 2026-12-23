@@ -240,6 +240,7 @@ fn request_wire_shape() {
             start: true,
             advisor: None,
             factory: None,
+            checkout_branch: None,
         },
     };
     let json = serde_json::to_value(&req).unwrap();

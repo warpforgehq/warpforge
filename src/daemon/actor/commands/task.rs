@@ -194,9 +194,7 @@ impl Daemon {
                 output,
             } => {
                 // A finished turn's full text was assembled off the loop; now
-                // deliver it the way TurnEnded used to. notify_orch_finished is
-                // a no-op unless the task is an orchestrator child.
-                self.notify_orch_finished(&task_id, success, output.clone());
+                // deliver it the way TurnEnded used to.
                 // A person chatting into a `reuse_session` automation's task
                 // must not close out the scheduled run with their own answer.
                 if initiator.feeds_automation() {
@@ -434,6 +432,7 @@ impl Daemon {
                 }
             }
 
+            #[cfg(test)]
             Command::SetTaskStatus { id, status } => {
                 if let Some(task) = self.tasks.get_mut(&id) {
                     task.set_status(status);

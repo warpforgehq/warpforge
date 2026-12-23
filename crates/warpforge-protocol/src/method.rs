@@ -6,8 +6,8 @@
 use crate::{
     default_true, AdvisorPick, AgentConfig, AutomationPatch, AutomationTrigger, BacklogStorageMode,
     BootstrapAnswers, CheckoutBranch, EntryRunLocation, FactoryCreate, HunkResolution,
-    OrchestratorConfigDto, PermissionOutcome, PromptAttachment, RunnerSettingsPatch, SmithCreate,
-    SmithPatch, TaskKind, TextGenKind, WorkItemPriority, WorkflowDecision, WorktreeBase,
+    PermissionOutcome, PromptAttachment, RunnerSettingsPatch, SmithCreate, SmithPatch, TaskKind,
+    TextGenKind, WorkItemPriority, WorkflowDecision, WorktreeBase,
     DEFAULT_MISSED_RUN_GRACE_MINUTES,
 };
 use serde::{Deserialize, Serialize};
@@ -1132,24 +1132,6 @@ pub enum Method {
     },
     #[serde(rename = "terminal.kill")]
     TerminalKill { terminal_id: String },
-
-    // ── Orchestration ──
-    /// Start an orchestration: planner → workers → reviewers pipeline.
-    /// Returns `{ graphId, taskId }` — the taskId is the parent orchestrator task.
-    #[serde(rename = "orchestrate.start")]
-    OrchestrateStart { project: String, goal: String },
-    /// List active orchestration graphs.
-    #[serde(rename = "orchestrate.list")]
-    OrchestrateList {},
-    /// Cancel an orchestration and its child tasks.
-    #[serde(rename = "orchestrate.cancel")]
-    OrchestrateCancel { graph_id: String },
-    /// Get the orchestrator configuration.
-    #[serde(rename = "orchestrate.getConfig")]
-    OrchestrateGetConfig {},
-    /// Save the orchestrator configuration.
-    #[serde(rename = "orchestrate.saveConfig")]
-    OrchestrateSaveConfig { config: OrchestratorConfigDto },
 
     // ── Workflows (deterministic pipeline templates) ──
     /// List workflows selectable for a project: `.warpforge/workflows/*.yaml`

@@ -6,7 +6,7 @@ use warpforge_protocol as wire;
 use crate::registry::ProjectEntry;
 
 use crate::daemon::actor::{ChildResult, GitEffect, ProjectRemovalError};
-use crate::daemon::task::{Task, TaskStatus};
+use crate::daemon::task::Task;
 
 /// What a probe needs to spawn an agent: the ACP command, a representative cwd
 /// and the account environment a real session would get.
@@ -912,30 +912,11 @@ pub enum Command {
         id: String,
         result: Result<(), String>,
     },
-    /// Start an orchestration plan (planner→worker→reviewer pipeline).
-    StartOrchestration {
-        project: String,
-        goal: String,
-        reply: oneshot::Sender<(String, String)>,
-    },
-    /// List active orchestration graphs.
-    ListOrchestrations {
-        reply: oneshot::Sender<Vec<crate::orchestration::GraphInfo>>,
-    },
-    /// Get the orchestrator configuration.
-    GetOrchestratorConfig {
-        reply: oneshot::Sender<wire::OrchestratorConfigDto>,
-    },
-    /// Save the orchestrator configuration.
-    SaveOrchestratorConfig {
-        config: wire::OrchestratorConfigDto,
-        reply: oneshot::Sender<bool>,
-    },
-    /// Force-set a task's status and emit a TaskUpdated event. Used by the
-    /// orchestrator to reflect aggregate orchestration state on the parent task.
+    /// Force-set a task's status and emit a TaskUpdated event.
+    #[cfg(test)]
     SetTaskStatus {
         id: String,
-        status: TaskStatus,
+        status: crate::daemon::task::TaskStatus,
     },
     /// Add a project to the registry, generate config if needed, broadcast update.
     AddProject {

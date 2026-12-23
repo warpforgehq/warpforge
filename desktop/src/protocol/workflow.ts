@@ -19,21 +19,6 @@ export type OrchNodeKind = "plan" | "implement" | "review" | "fix" | "verify" | 
 
 export type OrchNodeStatus = "pending" | "running" | "complete" | "failed" | "skipped";
 
-export interface OrchestratorConfig {
-  plannerAgent: string;
-  workerPool: OrchWorkerPool[];
-  reviewerPool: OrchReviewerPool[];
-  worktreesEnabled: boolean;
-}
-
-export interface OrchWorkerPool {
-  agent: string;
-}
-
-export interface OrchReviewerPool {
-  agent: string;
-}
-
 // ── Workflow DTOs ──────────────────────────────────────────────────────────
 
 /** One selectable workflow template, from `workflow.list`. */

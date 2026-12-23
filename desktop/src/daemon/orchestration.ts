@@ -1,38 +1,9 @@
-import type { OrchestratorConfig, WorkflowDecision, WorkflowMeta } from "../protocol";
+import type { WorkflowDecision, WorkflowMeta } from "../protocol";
 import type { CoreClient } from "./client";
 import type { Constructor } from "./types";
 
 export function OrchestrationMethods<TBase extends Constructor<CoreClient>>(Base: TBase) {
   return class extends Base {
-    /** Start an orchestration: planner → workers → reviewers pipeline. */
-    async orchestrateStart(
-      project: string,
-      goal: string,
-    ): Promise<{ graphId: string; taskId: string }> {
-      const result = await this.request("orchestrate.start", { goal, project });
-      const r = result as { graphId?: string; taskId?: string };
-      return { graphId: r.graphId ?? "", taskId: r.taskId ?? "" };
-    }
-
-    /** List active orchestration graphs. */
-    async orchestrateList(): Promise<unknown[]> {
-      const result = await this.request("orchestrate.list", {});
-      const graphs = (result as { graphs?: unknown[] })?.graphs;
-      return Array.isArray(graphs) ? graphs : [];
-    }
-
-    /** Get the orchestrator configuration. */
-    async orchestrateGetConfig(): Promise<OrchestratorConfig> {
-      const result = await this.request("orchestrate.getConfig", {});
-      return result as OrchestratorConfig;
-    }
-
-    /** Save the orchestrator configuration. */
-    async orchestrateSaveConfig(config: OrchestratorConfig): Promise<boolean> {
-      const result = await this.request("orchestrate.saveConfig", { config });
-      return (result as { ok?: boolean })?.ok ?? false;
-    }
-
     // ── Workflow RPCs ──
 
     /** Workflows selectable for a project: its own files plus built-ins. */

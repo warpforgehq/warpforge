@@ -6,7 +6,7 @@ use warpforge_protocol as wire;
 use crate::registry::ProjectEntry;
 
 use crate::daemon::actor::{ChildResult, Command, Event, ProjectRemovalError};
-use crate::daemon::task::{Task, TaskStatus};
+use crate::daemon::task::Task;
 
 /// Cloneable handle clients use to talk to the daemon.
 #[derive(Clone)]
@@ -128,7 +128,8 @@ impl DaemonHandle {
         rx.await.unwrap_or_default()
     }
 
-    pub async fn set_task_status(&self, id: &str, status: TaskStatus) {
+    #[cfg(test)]
+    pub async fn set_task_status(&self, id: &str, status: crate::daemon::task::TaskStatus) {
         self.send(Command::SetTaskStatus {
             id: id.to_string(),
             status,

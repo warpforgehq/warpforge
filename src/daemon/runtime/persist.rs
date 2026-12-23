@@ -41,7 +41,6 @@ pub enum Write {
         last_model: Option<String>,
     },
     Account(Box<StoredAccount>),
-    OrchestratorConfig(Box<crate::orchestration::config::OrchestratorConfig>),
     WorkflowRun {
         task_id: String,
         json: String,
@@ -96,7 +95,6 @@ impl Write {
                 last_model,
             } => store.update_agent_models(&id, &models, last_model.as_deref()),
             Write::Account(account) => store.upsert_account(&account),
-            Write::OrchestratorConfig(config) => store.save_orchestrator_config(&config),
             Write::WorkflowRun { task_id, json } => store.save_workflow_run(&task_id, &json),
             Write::DeleteWorkflowRun(task_id) => store.delete_workflow_run(&task_id),
             Write::Automation(automation) => store.upsert_automation(&automation),

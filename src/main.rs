@@ -5,8 +5,6 @@ mod config_local;
 mod daemon;
 mod mcp;
 #[allow(dead_code)]
-mod orchestration;
-#[allow(dead_code)]
 mod policies;
 mod portforward;
 mod ports;
