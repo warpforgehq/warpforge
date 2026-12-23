@@ -81,13 +81,13 @@ function RunsPanel({ runs, onOpenTask }: DockProps) {
     choice === "auto" ? !finished : choice === "open" || requests.some((id) => !choice.has(id));
 
   return (
-    <section aria-label="Runs started here" className="shrink-0 border-t border-rule">
+    <section aria-label="Runs started here" className="mt-1.5 flex shrink-0 flex-col">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setChoice(open ? new Set(requests) : "open")}
-        className="flex h-7 w-full items-center gap-1.5 px-3 text-xs text-muted-foreground hover:bg-secondary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+        className="mx-3 flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:bg-secondary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <ChevronRight
           aria-hidden
