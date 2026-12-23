@@ -263,9 +263,7 @@ impl Daemon {
                         .filter(|t| !finished_workflow || t.status == TaskStatus::Running)
                     {
                         task.set_status(TaskStatus::Waiting);
-                        let updated = task.clone();
-                        self.persist(&updated);
-                        self.emit(Event::TaskUpdated(updated));
+                        self.publish_session_task(&id);
                     }
                     // Cancelling a stage child mid-run fails that stage.
                     self.workflow_child_gone(&id).await;

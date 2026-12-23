@@ -11,7 +11,6 @@ async fn lead(daemon: &DaemonHandle, smith_id: &str) -> String {
         brief: "split the migration across workers".into(),
         backlog_item_id: None,
         worktree: false,
-        orchestrator: true,
         reply,
     })
     .await
@@ -19,7 +18,7 @@ async fn lead(daemon: &DaemonHandle, smith_id: &str) -> String {
 }
 
 #[tokio::test]
-async fn a_smith_can_lead_as_an_orchestrator_with_both_tool_sets() {
+async fn a_user_started_smith_session_always_leads_with_both_tool_sets() {
     let home = home();
     let agent = agent(home._dir.path(), false);
     let daemon = spawn(&home, &[]);
@@ -57,6 +56,42 @@ async fn a_smith_can_lead_as_an_orchestrator_with_both_tool_sets() {
     assert!(
         env.iter()
             .any(|e| e["name"] == "WF_MODE" && e["value"] == "smith-orchestrator"),
+        "{env:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_session_the_smith_starts_itself_does_not_lead() {
+    let home = home();
+    let agent = agent(home._dir.path(), false);
+    let daemon = spawn(&home, &[]);
+    let ada = create(&daemon, ada_on(&agent)).await.unwrap().smith;
+    let (work, _) = ask(&daemon, |reply| SmithCommand::StartWorkFrom {
+        from: ada.thread_task_id.clone(),
+        target: "self".into(),
+        project: "demo".into(),
+        brief: "fix the login flake".into(),
+        backlog_item_id: None,
+        worktree: false,
+        reply,
+    })
+    .await
+    .unwrap();
+    let log = agent.log.clone();
+    wait("the opening prompt", || !prompt_texts(&log).is_empty()).await;
+
+    let task = daemon
+        .tasks()
+        .await
+        .into_iter()
+        .find(|t| t.id == work)
+        .expect("the work session");
+    assert!(task.tags.is_empty(), "{:?}", task.tags);
+    let new = &requests(&agent.log, "session/new")[0];
+    let env = new["mcpServers"][0]["env"].as_array().unwrap();
+    assert!(
+        env.iter()
+            .any(|e| e["name"] == "WF_MODE" && e["value"] == "work"),
         "{env:?}"
     );
 }

@@ -289,7 +289,6 @@ async fn a_smith_led_orchestrator_hears_its_started_session_report() {
         brief: "lead the migration".into(),
         backlog_item_id: None,
         worktree: false,
-        orchestrator: true,
         reply,
     })
     .await

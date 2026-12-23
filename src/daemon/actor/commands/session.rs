@@ -345,9 +345,7 @@ impl Daemon {
                         }
                         task.blocked_reason = None;
                         task.blocked_kind = None;
-                        let updated = task.clone();
-                        self.persist(&updated);
-                        self.emit(Event::TaskUpdated(updated));
+                        self.publish_session_task(&task_id);
                     }
                     (Err(error), true) => {
                         // The user asked for a model and the agent said no (or
@@ -357,9 +355,7 @@ impl Daemon {
                         task.blocked_reason =
                             Some(format!("Model '{value}' was not applied: {error}"));
                         task.blocked_kind = Some(wire::TaskBlockedKind::ModelMismatch);
-                        let updated = task.clone();
-                        self.persist(&updated);
-                        self.emit(Event::TaskUpdated(updated));
+                        self.publish_session_task(&task_id);
                     }
                     _ => {}
                 }

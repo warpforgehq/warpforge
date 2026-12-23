@@ -89,9 +89,7 @@ impl Daemon {
                         task.blocked_kind = None;
                     }
                     task.config_options = options;
-                    let updated = task.clone();
-                    self.persist(&updated);
-                    self.emit(Event::TaskUpdated(updated));
+                    self.publish_session_task(&task_id);
                 }
             }
             AcpUpdate::Usage { used, size, cost } => {
@@ -244,25 +242,14 @@ impl Daemon {
                 }
                 self.emit_session(&task_id, update);
                 self.peers_turn_ended(&task_id);
-                // A follow-up may finish while the Factory still needs the
-                // person to restore its checkout. Keep recovery available.
                 if !workflow_child {
-                    let held = self
-                        .runner_held_checkout(&task_id)
-                        .map(Self::checkout_held_reason);
-                    if let Some(task) = self.tasks.get_mut(&task_id) {
-                        if task.status == TaskStatus::Running {
-                            if let Some(reason) = held {
-                                task.blocked_kind = Some(wire::TaskBlockedKind::CheckoutHeld);
-                                task.blocked_reason = Some(reason);
-                                task.set_status(TaskStatus::Blocked);
-                            } else {
-                                task.set_status(TaskStatus::Waiting);
-                            }
-                            let updated = task.clone();
-                            self.persist(&updated);
-                            self.emit(Event::TaskUpdated(updated));
-                        }
+                    if let Some(task) = self
+                        .tasks
+                        .get_mut(&task_id)
+                        .filter(|t| t.status == TaskStatus::Running)
+                    {
+                        task.set_status(TaskStatus::Waiting);
+                        self.publish_session_task(&task_id);
                     }
                 }
                 if !interrupted {
@@ -309,9 +296,7 @@ impl Daemon {
                 if let Some(task) = self.tasks.get_mut(&task_id) {
                     task.blocked_reason = Some(message);
                     task.blocked_kind = Some(wire::TaskBlockedKind::ModelMismatch);
-                    let updated = task.clone();
-                    self.persist(&updated);
-                    self.emit(Event::TaskUpdated(updated));
+                    self.publish_session_task(&task_id);
                 }
             }
             AcpUpdate::Error {
@@ -347,9 +332,7 @@ impl Daemon {
                         task.session_id = None;
                     }
                     task.set_status(TaskStatus::Blocked);
-                    let updated = task.clone();
-                    self.persist(&updated);
-                    self.emit(Event::TaskUpdated(updated));
+                    self.publish_session_task(&task_id);
                 }
                 self.advisor_session_failed(&task_id, &reason);
                 self.keepers_session_failed(&task_id, &reason);

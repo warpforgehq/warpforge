@@ -55,13 +55,13 @@ async fn single_orchestrator_thread_and_work_sessions_all_hear_the_memory_preamb
     let mut bo = ada_on(&agents[3]);
     bo.name = "Bo".into();
     let bo = create(&daemon, bo).await.unwrap().smith;
-    ask(&daemon, |reply| SmithCommand::StartWork {
-        id: bo.id.clone(),
+    ask(&daemon, |reply| SmithCommand::StartWorkFrom {
+        from: bo.thread_task_id.clone(),
+        target: "self".into(),
         project: "demo".into(),
         brief: "fix the flake".into(),
         backlog_item_id: None,
         worktree: false,
-        orchestrator: false,
         reply,
     })
     .await

@@ -225,16 +225,13 @@ impl Daemon {
             .or_else(|| self.project_path(project));
         let Some(cwd) = cwd else {
             self.drop_session(task_id);
-            if let Some(task) = self.tasks.get_mut(task_id) {
-                task.blocked_reason = Some(format!(
+            self.block_session_start(
+                task_id,
+                format!(
                     "project `{project}` is not registered; add it to Warpforge or \
                      delete the task"
-                ));
-                task.set_status(TaskStatus::Blocked);
-                let updated = task.clone();
-                self.persist(&updated);
-                self.emit(Event::TaskUpdated(updated));
-            }
+                ),
+            );
             return;
         };
         let command = self.resolve_agent_command(agent);
@@ -243,13 +240,7 @@ impl Daemon {
             .or_else(|| self.smith_start_refusal(task_id))
         {
             self.drop_session(task_id);
-            if let Some(task) = self.tasks.get_mut(task_id) {
-                task.blocked_reason = Some(reason);
-                task.set_status(TaskStatus::Blocked);
-                let updated = task.clone();
-                self.persist(&updated);
-                self.emit(Event::TaskUpdated(updated));
-            }
+            self.block_session_start(task_id, reason);
             return;
         }
         let (smith_meta, smith_prefix, smith_delivery) = self
@@ -360,13 +351,7 @@ impl Daemon {
                 prepared
             }
             Err(error) => {
-                if let Some(task) = self.tasks.get_mut(task_id) {
-                    task.blocked_reason = Some(error);
-                    task.set_status(TaskStatus::Blocked);
-                    let updated = task.clone();
-                    self.persist(&updated);
-                    self.emit(Event::TaskUpdated(updated));
-                }
+                self.block_session_start(task_id, error);
                 return;
             }
         };
@@ -403,15 +388,49 @@ impl Daemon {
             }
             Err(e) => {
                 self.drop_session(task_id);
-                if let Some(task) = self.tasks.get_mut(task_id) {
-                    task.blocked_reason = Some(format!("failed to start agent: {e}"));
-                    task.set_status(TaskStatus::Blocked);
-                    let updated = task.clone();
-                    self.persist(&updated);
-                    self.emit(Event::TaskUpdated(updated));
-                }
+                self.block_session_start(task_id, format!("failed to start agent: {e}"));
             }
         }
+    }
+
+    fn block_session_start(&mut self, task_id: &str, reason: String) {
+        if let Some(task) = self.tasks.get_mut(task_id) {
+            task.blocked_reason = Some(reason);
+            task.set_status(TaskStatus::Blocked);
+            self.publish_session_task(task_id);
+        }
+    }
+
+    /// Reconcile the session's status with its checkout before publishing it.
+    /// A held folder must be recoverable whenever the agent is idle (ADR 0023).
+    pub(crate) fn publish_session_task(&mut self, task_id: &str) {
+        let held = self
+            .runner_held_checkout(task_id)
+            .map(Self::checkout_held_reason);
+        let Some(task) = self.tasks.get_mut(task_id) else {
+            return;
+        };
+        if let Some(reason) = held.filter(|_| {
+            matches!(
+                task.status,
+                TaskStatus::Waiting | TaskStatus::Blocked | TaskStatus::Interrupted
+            )
+        }) {
+            if task.blocked_kind != Some(wire::TaskBlockedKind::CheckoutHeld) {
+                // Keep a session failure visible alongside the recovery action.
+                task.blocked_reason = Some(match task.blocked_reason.take() {
+                    Some(error) if error != reason => format!("{error}\n{reason}"),
+                    _ => reason,
+                });
+                task.blocked_kind = Some(wire::TaskBlockedKind::CheckoutHeld);
+            }
+            if task.status != TaskStatus::Blocked {
+                task.set_status(TaskStatus::Blocked);
+            }
+        }
+        let updated = task.clone();
+        self.persist(&updated);
+        self.emit(Event::TaskUpdated(updated));
     }
 
     /// Forget a task's session handle. Every teardown and failure goes
