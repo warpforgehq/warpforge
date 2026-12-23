@@ -21,6 +21,7 @@ import type { AgentConfig, Smith } from "../../protocol";
 export const CHIP =
   "flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground";
 export const CHIP_ACTIVE = "bg-secondary text-foreground";
+export const BRANCH_CHIP = cn(CHIP, "max-w-full font-medium text-foreground/75");
 
 export function ChipDivider() {
   return <span aria-hidden className="mx-0.5 h-3.5 w-px shrink-0 bg-border" />;

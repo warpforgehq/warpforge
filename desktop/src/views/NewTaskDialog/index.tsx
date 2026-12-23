@@ -255,6 +255,22 @@ export default function NewTaskDialog({
     "Runs in your current checkout."
   );
 
+  const branchPicker = picksStart ? (
+    <StartBranchPicker
+      branches={branchQuery.data}
+      project={project}
+      value={startBranch}
+      onChange={setStartBranch}
+    />
+  ) : picksBase && !factorySeed ? (
+    <BasePicker
+      branches={branchQuery.data}
+      project={project}
+      value={worktreeBase}
+      onChange={setWorktreeBase}
+    />
+  ) : null;
+
   const toolbar = (
     <>
       <HarnessChip
@@ -304,22 +320,6 @@ export default function NewTaskDialog({
           label="Worktree"
           title="Run in an isolated git worktree, where the agent works without delegating. Remembered for the next task."
           onClick={() => setUseWorktree(!useWorktree)}
-        />
-      )}
-      {picksStart && (
-        <StartBranchPicker
-          branches={branchQuery.data}
-          project={project}
-          value={startBranch}
-          onChange={setStartBranch}
-        />
-      )}
-      {picksBase && !factorySeed && (
-        <BasePicker
-          branches={branchQuery.data}
-          project={project}
-          value={worktreeBase}
-          onChange={setWorktreeBase}
         />
       )}
       {!factorySeed && !smith && !chat && (
@@ -404,7 +404,7 @@ export default function NewTaskDialog({
               />
             )}
 
-            <div className="mt-2 flex h-8 items-center gap-2">
+            <div className="mt-2 flex min-h-8 items-center gap-2">
               {inFactory && (
                 <WorkflowPicker
                   workflows={workflows}
@@ -413,7 +413,7 @@ export default function NewTaskDialog({
                   onEject={ejectWorkflow}
                 />
               )}
-              <p
+              <div
                 className={cn(
                   "flex min-w-0 flex-1 items-center gap-1.5 text-[11px]",
                   inFactory && !selectedWorkflow ? "text-warn" : "text-muted-foreground",
@@ -423,23 +423,33 @@ export default function NewTaskDialog({
                   <span className="truncate">Select a valid workflow before starting.</span>
                 ) : (
                   <>
-                    {branch && (
-                      <>
-                        <GitBranch aria-hidden className="size-3 shrink-0" />
-                        <span className="max-w-48 truncate font-medium text-foreground/75">
-                          {branch}
-                        </span>
-                        <span aria-hidden>·</span>
-                      </>
+                    {branchPicker ? (
+                      <div className="flex max-w-full shrink-0 flex-wrap items-center gap-1">
+                        {branchPicker}
+                      </div>
+                    ) : (
+                      branch && (
+                        <>
+                          <GitBranch aria-hidden className="size-3 shrink-0" />
+                          <span className="max-w-48 truncate font-medium text-foreground/75">
+                            {branch}
+                          </span>
+                        </>
+                      )
                     )}
                     <span className="truncate">
+                      {(branchPicker || branch) && (
+                        <span aria-hidden className="mr-1.5">
+                          ·
+                        </span>
+                      )}
                       {agent || smith
                         ? workspaceLine
                         : "Show an agent in Settings to start a task."}
                     </span>
                   </>
                 )}
-              </p>
+              </div>
               {!smith && (
                 <>
                   <label htmlFor="task-tags" className="sr-only">

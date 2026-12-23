@@ -18,7 +18,7 @@ import {
 
 import { daemon } from "../../daemon";
 import type { GitBranchList, WorktreeBase } from "../../protocol";
-import { CHIP } from "./chips";
+import { BRANCH_CHIP } from "./chips";
 
 type Tab = "new" | "existing" | "pr";
 
@@ -156,10 +156,10 @@ export function BasePicker({
           type="button"
           aria-label="Worktree base"
           title="Where the worktree starts"
-          className={CHIP}
+          className={BRANCH_CHIP}
         >
           <GitFork aria-hidden className="size-3 shrink-0" />
-          <span className="max-w-40 truncate">{worktreeBaseLabel(value, current)}</span>
+          <span className="max-w-48 truncate">{worktreeBaseLabel(value, current)}</span>
           <ChevronDown aria-hidden className="size-3 shrink-0 opacity-60" />
         </button>
       </DropdownMenuTrigger>
