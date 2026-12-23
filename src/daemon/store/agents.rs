@@ -141,32 +141,6 @@ impl Store {
         Ok(())
     }
 
-    pub fn load_orchestrator_config(
-        &self,
-    ) -> Result<Option<crate::orchestration::config::OrchestratorConfig>> {
-        let mut stmt = self
-            .conn
-            .prepare("SELECT config_json FROM orchestrator_config WHERE id = 1")?;
-        let mut rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
-        if let Some(Ok(json)) = rows.next() {
-            Ok(serde_json::from_str(&json).ok())
-        } else {
-            Ok(None)
-        }
-    }
-
-    pub fn save_orchestrator_config(
-        &self,
-        config: &crate::orchestration::config::OrchestratorConfig,
-    ) -> Result<()> {
-        let json = serde_json::to_string(config)?;
-        self.conn.execute(
-            "INSERT OR REPLACE INTO orchestrator_config (id, config_json) VALUES (1, ?1)",
-            rusqlite::params![json],
-        )?;
-        Ok(())
-    }
-
     /// Persist a workflow pipeline's full state (spec snapshot included) as
     /// one JSON blob, replacing any previous snapshot for the task.
     pub fn save_workflow_run(&self, task_id: &str, run_json: &str) -> Result<()> {

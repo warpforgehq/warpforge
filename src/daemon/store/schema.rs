@@ -42,10 +42,6 @@ pub(super) fn init(conn: &Connection) -> Result<()> {
             acp_command  TEXT NOT NULL,
             enabled      INTEGER NOT NULL DEFAULT 1
         );
-        CREATE TABLE IF NOT EXISTS orchestrator_config (
-            id         INTEGER PRIMARY KEY CHECK (id = 1),
-            config_json TEXT NOT NULL
-        );
         CREATE TABLE IF NOT EXISTS workflow_runs (
             task_id    TEXT PRIMARY KEY,
             run_json   TEXT NOT NULL,

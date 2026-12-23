@@ -82,6 +82,25 @@ async fn an_orchestrator_lists_its_children_before_its_peers() {
 }
 
 #[tokio::test]
+async fn a_peer_flagged_as_orchestrator_is_listed_without_a_role() {
+    let daemon = FakeDaemon::at("ws://a");
+    script(
+        &daemon,
+        "peers.list",
+        json!({ "peers": [{ "id": "t_peer", "kind": "task", "title": "Fix login",
+                            "agent": "codex", "status": "running", "orchestrator": true,
+                            "project": "demo", "filesChanged": 0, "updatedAt": 1 }] }),
+    );
+    script(&daemon, "channels.list", json!({ "channels": [] }));
+    let text = call(&daemon, false, "list_agents", json!({})).await;
+
+    assert!(
+        text.contains("| t_peer | Fix login | codex | running |"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
 async fn list_agents_names_general_and_the_callers_channels() {
     let daemon = FakeDaemon::at("ws://a");
     script(&daemon, "peers.list", json!({ "peers": [] }));

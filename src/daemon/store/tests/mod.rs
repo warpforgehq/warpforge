@@ -9,6 +9,7 @@ use super::{Store, StoredAccount};
 use crate::daemon::task::{Task, TaskStatus, TaskWriteLimit};
 
 mod kind;
+mod retired_tables;
 
 #[test]
 fn roundtrip_and_interrupted_recovery() {

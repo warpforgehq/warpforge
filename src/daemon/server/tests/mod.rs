@@ -8,6 +8,7 @@ mod connection;
 mod origin;
 mod quit;
 mod requests;
+mod retired_methods;
 #[cfg(unix)]
 mod sibling_git;
 #[cfg(unix)]

@@ -86,23 +86,17 @@ impl Daemon {
 
     /// Whether anything reads a finished turn's full text output.
     ///
-    /// `notify_orch_finished` is a no-op unless the task is an orchestrator
-    /// node, and `deliver_child_result` returns early without a parent — and it
-    /// is skipped entirely for a workflow stage, which reads its own turn
-    /// buffer instead. For everything else the assembled output is discarded,
-    /// so it should never be assembled.
+    /// `deliver_child_result` returns early without a parent, and is skipped
+    /// for a workflow stage, which reads its own turn buffer instead.
     pub(crate) fn turn_output_has_consumer(&self, task_id: &str, workflow_child: bool) -> bool {
         let Some(task) = self.tasks.get(task_id) else {
             return false;
         };
-        let orchestrator_node =
-            self.orch_tx.is_some() && task.tags.iter().any(|tag| tag == "orchestrator");
         let feeds_parent = !workflow_child
             && task.parent_task_id.is_some()
             && task.origin.as_deref() != Some(crate::daemon::actor::advisor::ADVISOR_ORIGIN)
             && task.origin.as_deref() != Some(crate::daemon::actor::keepers::KEEPER_ORIGIN);
-        orchestrator_node
-            || feeds_parent
+        feeds_parent
             || self.automation_run_tasks.contains_key(task_id)
             || self.smith_reports_turns(task_id)
     }
@@ -195,31 +189,6 @@ impl Daemon {
             .map(Vec::as_slice)
             .unwrap_or_default();
         stage_text_from_updates(updates)
-    }
-
-    /// Tell the orchestrator a dispatched task finished. No-op unless the task
-    /// carries the "orchestrator" tag and an orchestrator is wired.
-    pub(crate) fn notify_orch_finished(&self, task_id: &str, success: bool, result: String) {
-        let Some(orch_tx) = self.orch_tx.clone() else {
-            return;
-        };
-        let is_orch = self
-            .tasks
-            .get(task_id)
-            .is_some_and(|t| t.tags.iter().any(|tag| tag == "orchestrator"));
-        if !is_orch {
-            return;
-        }
-        let task_id = task_id.to_string();
-        tokio::spawn(async move {
-            let _ = orch_tx
-                .send(crate::orchestration::OrchCommand::TaskFinished {
-                    task_id,
-                    result,
-                    success,
-                })
-                .await;
-        });
     }
 
     /// If `child_id` was spawned by an orchestrator, queue its result in the

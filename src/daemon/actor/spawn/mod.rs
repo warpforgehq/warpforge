@@ -136,12 +136,6 @@ impl Daemon {
             .map(|s| !s.agents_configured())
             .unwrap_or(false);
 
-        let orch_config = store
-            .as_ref()
-            .and_then(|s| s.load_orchestrator_config().ok())
-            .flatten()
-            .unwrap_or_default();
-
         // Only the stable tool-call timestamps survive startup. The full
         // transcripts are NOT loaded or held in memory — resume replay guards,
         // snapshots and finished-turn output read them from the store on demand.
@@ -264,9 +258,6 @@ impl Daemon {
             remove_worktree: crate::daemon::worktree::default_remover,
             policies: default_policies(),
             policy_tx,
-            orch_tx: None,
-            orch_event_rx: None,
-            orch_config,
             orchestrator_inbox: HashMap::new(),
             pending_wake: std::collections::HashSet::new(),
             tool_call_starts,
@@ -313,27 +304,9 @@ impl Daemon {
             });
         }
 
-        // Spawn the orchestrator with loaded config.
-        let orch_config = daemon.orch_config.clone();
-        let orch_handle = handle.clone();
-        let (orch_cmd_tx, orch_event_bcast) =
-            crate::orchestration::spawn_orchestrator(orch_config, orch_handle);
-
-        // Forward orchestrator events into the daemon broadcast.
-        let ev_tx = handle.event_tx.clone();
-        let mut orch_event_rx = orch_event_bcast.subscribe();
-        tokio::spawn(async move {
-            while let Ok(ev) = orch_event_rx.recv().await {
-                let _ = ev_tx.send(Event::OrchestrationEvent(ev));
-            }
-        });
-
-        // Rebuild daemon with orchestrator handles.
         let mut daemon = daemon;
-        daemon.orch_tx = Some(orch_cmd_tx);
-        daemon.orch_event_rx = None; // receiver moved to forwarder task
-                                     // Bring persisted workflow pipelines back: barrier states as-is,
-                                     // mid-stage runs paused at their last barrier.
+        // Bring persisted workflow pipelines back: barrier states as-is,
+        // mid-stage runs paused at their last barrier.
         daemon.restore_workflow_runs();
         daemon.runner_restore();
         crate::daemon::actor::runner::spawn_pull_bridge(&handle, runner_watch_rx);

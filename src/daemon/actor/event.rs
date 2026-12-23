@@ -130,9 +130,6 @@ pub enum Event {
         terminal_id: String,
         data_b64: String,
     },
-    /// Orchestration pipeline event (plan created, node dispatched, etc.)
-    #[allow(clippy::enum_variant_names)]
-    OrchestrationEvent(crate::orchestration::OrchEvent),
     /// An opaque LSP message from a language server's stdout.
     LspMessage {
         server_id: String,

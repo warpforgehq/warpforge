@@ -123,9 +123,6 @@ fn render_peers(peers: &[wire::PeerInfo]) -> String {
         if peer.snoozed {
             status.push_str(", snoozed");
         }
-        if peer.orchestrator {
-            status.push_str(", orchestrator");
-        }
         out.push_str(&format!(
             "| {} | {} | {} | {} | {} |\n",
             peer.id,

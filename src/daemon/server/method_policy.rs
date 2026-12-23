@@ -70,8 +70,6 @@ pub(super) fn method_runs_concurrently(method: &wire::Method) -> bool {
             | AgentsDetect {}
             | AgentsList {}
             | AccountsList {}
-            | OrchestrateList {}
-            | OrchestrateGetConfig {}
             | WorkflowList { .. }
             | LanguageServersDetect {}
             | AutomationList { .. }
@@ -146,8 +144,6 @@ pub(super) fn method_is_mutation(method: &wire::Method) -> bool {
             | GitCommitDiff { .. }
             | GitPushInfo { .. }
             | GitLastCommitMessage { .. }
-            | OrchestrateList {}
-            | OrchestrateGetConfig {}
             | WorkflowList { .. }
             | BootstrapFinalize { .. }
             | ProjectConfigRead { .. }

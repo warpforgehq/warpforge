@@ -220,55 +220,6 @@ export class DaemonDemo extends DaemonEvents {
       }
       case "sessions.list":
         return Promise.resolve({ sessions: [] });
-      case "orchestrate.start": {
-        const graphId = `g${Math.random().toString(36).slice(2, 7)}`;
-        const taskId = `t${Math.random().toString(36).slice(2, 7)}`;
-        const goal = String(p.goal ?? "");
-        // Create a parent task with orchestration graph
-        const graph = {
-          goal,
-          id: graphId,
-          nodes: [
-            {
-              id: `${graphId}_plan`,
-              kind: "plan" as const,
-              agent: "claude",
-              status: "running" as const,
-              taskId,
-            },
-          ],
-        };
-        const task = {
-          agent: "claude",
-          blockedReason: null,
-          createdAt: nowSecs(),
-          filesChanged: 0,
-          id: taskId,
-          orchestrationGraph: graph,
-          project: String(p.project),
-          prompt: goal,
-          status: "running" as const,
-          tags: ["orchestrator"],
-          title: goal.trim().split("\n")[0]?.trim().slice(0, 80) ?? "",
-          updatedAt: nowSecs(),
-        };
-        this.applyEvent({ data: task, event: "task.created" });
-        return Promise.resolve({ graphId, taskId });
-      }
-      case "orchestrate.list": {
-        const graphs: { goal: string; id: string; project: string; totalNodes: number }[] = [];
-        for (const t of this.state.snapshot.tasks) {
-          if (t.orchestrationGraph) {
-            graphs.push({
-              goal: t.orchestrationGraph.goal,
-              id: t.orchestrationGraph.id,
-              project: t.project,
-              totalNodes: t.orchestrationGraph.nodes.length,
-            });
-          }
-        }
-        return Promise.resolve({ graphs });
-      }
       case "terminal.spawn": {
         const id = `t${Math.random().toString(36).slice(2, 10)}`;
         // Synthesize a TerminalInfo entry so the workspace sees it.

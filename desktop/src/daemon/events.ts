@@ -280,14 +280,6 @@ export class DaemonEvents extends DaemonSessionStream {
         }
         break;
       }
-      // ── Orchestration events: update parent task's orchestrationGraph ──
-      case "orchestration.nodeDispatched":
-      case "orchestration.nodeCompleted":
-      case "orchestration.nodeFailed":
-      case "orchestration.allComplete":
-        // The parent task is updated via task.updated events from the daemon.
-        // These events are consumed by the UI for real-time graph updates.
-        break;
     }
   }
 

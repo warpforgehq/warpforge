@@ -170,12 +170,6 @@ pub struct Daemon {
     policies: PolicyRegistry,
     /// Channel for ACP reader tasks to request policy checks before file ops.
     policy_tx: mpsc::UnboundedSender<PolicyCheck>,
-    /// Orchestrator: drives planner→worker→reviewer pipeline.
-    orch_tx: Option<mpsc::Sender<crate::orchestration::OrchCommand>>,
-    /// Receiver for orchestrator events (forwarded to broadcast).
-    orch_event_rx: Option<broadcast::Receiver<crate::orchestration::OrchEvent>>,
-    /// Orchestrator configuration (loaded from ~/.warpforge/orchestrator.yaml).
-    orch_config: crate::orchestration::config::OrchestratorConfig,
     /// Per-orchestrator-task inbox of finished sub-agent results, keyed by the
     /// parent (orchestrator) task id. Drained by the `read_inbox` MCP tool.
     orchestrator_inbox: HashMap<String, Vec<ChildResult>>,

@@ -1,5 +1,4 @@
-//! Workflow runs and orchestration: run state, stages, verdicts, barriers
-//! and the planner/worker/reviewer graph.
+//! Workflow runs: run state, stages, verdicts, barriers and the stage graph.
 
 use serde::{Deserialize, Serialize};
 
@@ -240,46 +239,4 @@ pub enum WorkflowWaitKind {
     Limit,
     /// Soft-paused — continue with `workflow.resume`.
     Paused,
-}
-
-/// Orchestrator configuration DTO (wire format).
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct OrchestratorConfigDto {
-    pub planner_agent: String,
-    pub worker_pool: Vec<OrchWorkerPoolDto>,
-    pub reviewer_pool: Vec<OrchReviewerPoolDto>,
-    pub worktrees_enabled: bool,
-}
-
-impl Default for OrchestratorConfigDto {
-    fn default() -> Self {
-        Self {
-            planner_agent: "claude".into(),
-            worker_pool: vec![
-                OrchWorkerPoolDto {
-                    agent: "claude".into(),
-                },
-                OrchWorkerPoolDto {
-                    agent: "codex".into(),
-                },
-            ],
-            reviewer_pool: vec![OrchReviewerPoolDto {
-                agent: "opencode".into(),
-            }],
-            worktrees_enabled: true,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct OrchWorkerPoolDto {
-    pub agent: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct OrchReviewerPoolDto {
-    pub agent: String,
 }
