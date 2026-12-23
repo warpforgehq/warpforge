@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.38.0
+
+### Minor Changes
+
+- Let an agent bring in help without leaving its worktree. Turn on **Worktree** in New Task, and any agents or workflows it starts work in that same worktree, uncommitted changes included, while your project folder stays untouched. Clearing up finished helpers never removes the worktree, and you can't merge or remove it while one of them is still working. Workflows that open a draft pull request still get their own checkout. ([#93](https://github.com/warpforgehq/warpforge/pull/93))
+
+- New Task now shows the branch a task will start on, and lets you pick another before you start: stay on your current branch, start on a new branch from origin, or switch to another local branch. If that branch's pull request is already merged, a warning offers a one-click fresh start, so a new task doesn't pick up finished work. Warpforge never switches your project folder on its own, and it refuses while there are uncommitted changes or another agent is working there, keeping your prompt so you can try again. ([#93](https://github.com/warpforgehq/warpforge/pull/93))
+
+- Warpforge has retired the old planner, worker and reviewer pipeline. If a custom script started or managed that pipeline, those requests now return an error. Use **Agent** to delegate work from a conversation or **Factory** to run a configured workflow. Existing tasks and saved workflows stay available. ([#93](https://github.com/warpforgehq/warpforge/pull/93))
+
+- Track workflow and Factory stages and answer questions in the chat that started them. When a run finishes or fails, open it from the chat and ask for changes in the same task. The agent gets the run summary and any draft pull request link. Following up doesn't restart the pipeline or open another pull request. ([#93](https://github.com/warpforgehq/warpforge/pull/93))
+
+- Ask for a second opinion in any Agent conversation. Try “Ask Codex what it thinks of this design.” The advisor reads the same files, including uncommitted changes, and answers without editing them. It remembers earlier consultations. You can name an agent and model or use the conversation’s own defaults. The **Advisor** switch is gone from New Task. Tasks you started with an advisor keep it. ([#93](https://github.com/warpforgehq/warpforge/pull/93))
+
+- Start a task in **Agent** without deciding up front whether to delegate. The agent can bring in other agents or start a workflow when it helps. Choose **Factory** to run a workflow from the start. ([#93](https://github.com/warpforgehq/warpforge/pull/93))
+
+### Patch Changes
+
+- Choose the starting branch or worktree base below the New Task composer. The merged pull request warning and **Start fresh** action stay with the branch, leaving more room for the other controls. ([#93](https://github.com/warpforgehq/warpforge/pull/93))
+
+- Collapse workflows and Factory runs above the chat composer to make room for the conversation. Finished runs fold into one compact row, separate from the agent's activity. New questions and review decisions reopen the list, and folding it keeps your draft answer. ([#93](https://github.com/warpforgehq/warpforge/pull/93))
+
+- Queued messages now line up with the chat composer. A short follow-up fits on one line when space allows, and you can read longer messages by scrolling the queue. Edit and remove controls stay visible without hovering. ([#93](https://github.com/warpforgehq/warpforge/pull/93))
+
+- **Try again** stays available when a Factory follow-up stops, fails, or is interrupted by a restart. Switching models also keeps the option to return your project folder to its original branch. ([#93](https://github.com/warpforgehq/warpforge/pull/93))
+
+  Smiths started from their Work tab can now delegate and ask for a second opinion just like Smiths started from New Task.
+
+- Agent tasks no longer carry an **Orchestrator** badge or a "no workers yet" note while they work alone. When an agent brings in others, the switcher in the task header still takes you between the lead and its sub-agents, or through the stages of a Factory run. ([#93](https://github.com/warpforgehq/warpforge/pull/93))
+
+- Continue a Factory task after its pull request was merged or closed. The agent sees how the pull request ended, and **Try again** stays available after a follow-up if the Factory still needs to return your project folder to its original branch. ([#93](https://github.com/warpforgehq/warpforge/pull/93))
+
+  Smiths can now delegate work and ask for a second opinion when you start them in a worktree.
+
 ## 0.37.3
 
 ### Patch Changes
