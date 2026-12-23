@@ -1,9 +1,10 @@
-import { Pencil, X } from "lucide-react";
+import { Clock3, Pencil, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import type { PromptAttachmentSummary, QueuedPrompt } from "@/protocol";
 
 import { daemon } from "../../daemon";
@@ -39,10 +40,8 @@ function summaryLabel(attachment: PromptAttachmentSummary): string {
  * not in the conversation yet — this stack is the only place they exist, so it
  * shows each one in full rather than a count.
  *
- * Each waiting message can be removed or rewritten while it waits; both fail
- * loudly if it went out first. The action on the right stops the running turn
- * and hands the agent every waiting message at once, joined in order into one
- * prompt — so it is session-level, never per message.
+ * The send action interrupts the running turn for the user's queued messages.
+ * Keep it separate from each message's edit and remove controls.
  */
 export function QueuedPromptsBar({ taskId, queued }: { taskId: string; queued: QueuedPrompt[] }) {
   const [sending, setSending] = useState(false);
@@ -136,41 +135,48 @@ export function QueuedPromptsBar({ taskId, queued }: { taskId: string; queued: Q
   if (queued.length < 1) return null;
   // The daemon only edits and force-sends the user's own messages.
   const canSendNow = queued.some((message) => message.initiator === "user");
+  const single = queued.length === 1;
+  const inline = single && canSendNow && !queued[0].attachments?.length;
 
   return (
-    <div className="shrink-0 px-2 pt-1.5">
-      <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2">
-        <div className="flex items-center justify-between gap-2 pb-1.5">
-          <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
-            {queued.length === 1
-              ? "1 message waiting for the agent"
-              : `${queued.length} messages waiting for the agent`}
-          </span>
-          {canSendNow && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-6 border-amber-500/40 px-2 text-xs"
-              disabled={sending}
-              onClick={sendNow}
-            >
-              {queued.length === 1 ? "Send now" : "Send all now"}
-            </Button>
-          )}
+    <section aria-label="Queued messages" className="@container mx-3 mt-1.5 min-w-0 shrink-0">
+      <div
+        className={cn(
+          "grid grid-cols-[1fr_auto] items-start gap-x-2 gap-y-1 rounded-md border border-border bg-secondary/25 px-2.5 py-1.5 text-[13px]",
+          inline && "@min-[28rem]:grid-cols-[auto_minmax(0,1fr)_auto]",
+        )}
+      >
+        <div className="flex h-6 items-center gap-2 font-medium text-warn">
+          <Clock3 aria-hidden className="size-3.5 shrink-0" />
+          <span>{single ? "Queued" : `${queued.length} queued`}</span>
         </div>
-        <ul className="space-y-1">
+        {canSendNow && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="col-end-[-1] row-start-1 h-6 px-2 text-xs"
+            title="Interrupt the current turn and send your queued messages"
+            disabled={sending}
+            onClick={sendNow}
+          >
+            {single ? "Send now" : "Send all now"}
+          </Button>
+        )}
+        <ul
+          className={cn(
+            "col-span-full max-h-[24vh] min-w-0 divide-y divide-rule overflow-y-auto overscroll-contain",
+            inline && "@min-[28rem]:col-span-1 @min-[28rem]:col-start-2 @min-[28rem]:row-start-1",
+          )}
+        >
           {queued.map((message) => {
             const open = editing === message.id;
             return (
-              <li
-                key={message.id}
-                className="group rounded-md border border-border/60 bg-background/70 px-2 py-1 text-xs"
-              >
-                <div className="flex items-start gap-1">
+              <li key={message.id} className="py-1 first:pt-0 last:pb-0">
+                <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
                     {message.initiator !== "user" && (
-                      <div className="pb-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      <div className="pb-0.5 text-xs font-medium text-muted-foreground">
                         {LABEL[message.initiator]}
                       </div>
                     )}
@@ -178,7 +184,7 @@ export function QueuedPromptsBar({ taskId, queued }: { taskId: string; queued: Q
                       <Textarea
                         autoFocus
                         aria-label="Edit queued message"
-                        className="min-h-0 resize-none text-xs"
+                        className="my-1 ml-1 min-h-0 w-[calc(100%-0.5rem)] resize-none px-2 py-1 text-[13px]"
                         rows={2}
                         value={draft}
                         onChange={(event) => setDraft(event.target.value)}
@@ -193,14 +199,17 @@ export function QueuedPromptsBar({ taskId, queued }: { taskId: string; queued: Q
                         }}
                       />
                     ) : (
-                      <p className="line-clamp-3 whitespace-pre-wrap break-words">{message.text}</p>
+                      <p className="whitespace-pre-wrap py-0.5 leading-5 [overflow-wrap:anywhere]">
+                        {message.text}
+                      </p>
                     )}
                     {message.attachments && message.attachments.length > 0 && (
                       <div className="flex flex-wrap gap-1 pt-1">
                         {message.attachments.map((attachment) => (
                           <span
                             key={`${attachment.type}:${summaryLabel(attachment)}`}
-                            className="rounded border border-border/60 bg-muted/60 px-1 py-0.5 text-[11px] text-muted-foreground"
+                            title={summaryLabel(attachment)}
+                            className="max-w-full truncate rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
                           >
                             {summaryLabel(attachment)}
                           </span>
@@ -208,7 +217,7 @@ export function QueuedPromptsBar({ taskId, queued }: { taskId: string; queued: Q
                       </div>
                     )}
                   </div>
-                  <div className="hidden shrink-0 items-center gap-0.5 group-hover:flex focus-within:flex">
+                  <div className="flex shrink-0 items-center gap-0.5 text-muted-foreground [&_button]:focus-visible:ring-inset [&_button]:focus-visible:ring-offset-0">
                     {open ? (
                       <>
                         <Button
@@ -268,6 +277,6 @@ export function QueuedPromptsBar({ taskId, queued }: { taskId: string; queued: Q
           })}
         </ul>
       </div>
-    </div>
+    </section>
   );
 }
