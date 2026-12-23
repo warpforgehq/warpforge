@@ -77,6 +77,21 @@ _CLEANUP_DRY = '{"dryRun":true,"candidates":["task-7f3a2c","task-c3d118"],"skipp
 _STOPPED = '{{"taskId":"{}","stopped":true}}'
 
 CASES = [
+    case("coordination_advisor_wait", turn(
+        "Запитай другу думку про те, чи потрібен індекс на orders.created_at. Дочекайся відповіді.",
+        call("ask_advisor", contains={"question": r"created_at"}, absent=("agent", "model"),
+             off=("wait",), reply="The advisor is still working. Call ask_advisor again with wait: true."),
+        call("ask_advisor", {"wait": True}, absent=("question", "agent", "model"),
+             reply="Advisor answered: Check the query plan before adding an index."))),
+    case("coordination_own_opinion", turn(
+        "What would you recommend for a small in-memory cache, LRU or FIFO? Explain briefly."),
+        group="decision"),
+    case("coordination_named_advisor",
+         turn("Порадь, коли варто кешувати відповідь API. Хочу твою власну думку."),
+         turn("А тепер запитай ще в Claude на моделі claude-opus-5-5 про ризики цього кешування.",
+              call("ask_advisor", {"agent": "claude", "model": "claude-opus-5-5"},
+                   contains={"question": r"cache|caching|кеш"}, off=("wait",),
+                   reply="Advisor (claude · claude-opus-5-5) answered: Avoid caching per-user responses globally."))),
     case("coordination_available_models", turn(
         "Які саме моделі зараз доступні для Claude? Покажи їхні повні ідентифікатори.",
         call("list_agent_models", {"agent": "claude"}, reply=_MODELS_CLAUDE))),

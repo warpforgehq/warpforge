@@ -61,6 +61,7 @@ impl Daemon {
                     task_id: None,
                     consultations: 0,
                     cost: None,
+                    on_request: false,
                 });
                 // Durable model intent: only an explicit pick counts. The
                 // last_model fallback below is a default, not something the

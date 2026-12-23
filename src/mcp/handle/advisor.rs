@@ -19,19 +19,22 @@ pub(crate) async fn ask_advisor(
     args: &Value,
 ) -> Result<String> {
     let wait = args.get("wait").and_then(Value::as_bool).unwrap_or(false);
-    let question = args
-        .get("question")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|question| !question.is_empty());
-    let (method, params) = match (wait, question) {
+    let text = |key: &str| {
+        args.get(key)
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+    };
+    let (method, params) = match (wait, text("question")) {
         (true, _) => ("advisor.wait", json!({ "task_id": task })),
         (false, Some(question)) => (
             "advisor.ask",
             json!({
                 "task_id": task,
                 "question": question,
-                "context": args.get("context").and_then(Value::as_str),
+                "context": text("context"),
+                "agent": text("agent"),
+                "model": text("model"),
             }),
         ),
         (false, None) => return Err(anyhow!("'question' is required unless wait is true")),

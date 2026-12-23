@@ -271,9 +271,7 @@ pub enum Command {
     /// `advisor.ask`: open a consultation with the task's advisor. The reply
     /// is a refusal, or a ticket that yields the answer (ADR 0022).
     AdvisorAsk {
-        task_id: String,
-        question: String,
-        context: Option<String>,
+        request: wire::AdvisorQuestion,
         reply: oneshot::Sender<Result<crate::daemon::actor::advisor::AdvisorTicket, String>>,
     },
     /// `html.render`: add a stored page to the task's transcript. Fails for a

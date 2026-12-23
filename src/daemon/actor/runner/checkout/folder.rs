@@ -67,7 +67,7 @@ impl Daemon {
         let in_folder = |id: &str| {
             self.tasks
                 .get(id)
-                .is_some_and(|t| t.project == project && t.worktree.is_none())
+                .is_some_and(|t| t.project == project && self.works_in_project_folder(t))
         };
         if let Some(task) = self
             .tasks
@@ -121,7 +121,7 @@ impl Daemon {
     /// @returns the refusal, or None
     pub(crate) fn runner_folder_busy_for(&self, task_id: &str) -> Option<String> {
         let task = self.tasks.get(task_id)?;
-        (task.worktree.is_none() && task.kind.is_task())
+        (self.works_in_project_folder(task) && task.kind.is_task())
             .then(|| self.runner_folder_busy(&task.project))
             .flatten()
     }

@@ -140,7 +140,9 @@ impl Daemon {
         self.tasks
             .values()
             .filter(|t| {
-                t.project == project && t.worktree.is_none() && t.status == TaskStatus::Running
+                t.project == project
+                    && t.status == TaskStatus::Running
+                    && self.works_in_project_folder(t)
             })
             .find(|t| !self.runner_owns_task(t))
             .map(|t| wire::RunnerWait::CheckoutBusy {

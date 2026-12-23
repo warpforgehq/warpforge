@@ -48,7 +48,8 @@ keeper fix waits while a borrower is mid-turn. A borrower shows the lead's pull
 request. A borrower's file edits also count on the lead, because bulk cleanup
 and expiry keep a worktree only while its owner records changes.
 
-An advisor and delegation stay exclusive, as in 0039.
+An advisor and delegation were still exclusive here; 0042 lifts that. An
+advisor records no worktree, so it is not a borrower.
 
 ## Rejected alternatives
 

@@ -482,13 +482,7 @@ pub enum Method {
     /// first one. Waits a while for the answer and returns `AdvisorReply`;
     /// `pending` means `advisor.wait` should be called next.
     #[serde(rename = "advisor.ask")]
-    AdvisorAsk {
-        task_id: String,
-        question: String,
-        /// What the executor wants the advisor to see beyond the digest.
-        #[serde(default)]
-        context: Option<String>,
-    },
+    AdvisorAsk(crate::AdvisorQuestion),
     /// Keep waiting for the answer to the task's pending advisor question.
     /// Returns `AdvisorReply`.
     #[serde(rename = "advisor.wait")]

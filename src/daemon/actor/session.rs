@@ -322,9 +322,15 @@ impl Daemon {
         } else if mode == BridgeMode::Advisor {
             prompt.to_string()
         } else {
-            let nudge = match mode {
-                BridgeMode::Advised => format!("{EXECUTOR_NUDGE}\n\n"),
-                _ => String::new(),
+            let created_with_advisor = self
+                .tasks
+                .get(task_id)
+                .and_then(|task| task.advisor.as_ref())
+                .is_some_and(|advisor| !advisor.on_request);
+            let nudge = if created_with_advisor {
+                format!("{EXECUTOR_NUDGE}\n\n")
+            } else {
+                String::new()
             };
             let shared = guidance::shared();
             format!("{memory_prefix}{pr_assistant_prefix}{shared}{nudge}{prompt}")

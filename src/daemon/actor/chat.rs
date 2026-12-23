@@ -27,7 +27,8 @@ impl Daemon {
         }
     }
 
-    /// Tell a chat's bridge it is one, so it refuses project tools.
+    /// Tell the bridge of a chat, or of its advisor, that it is a chat's, so
+    /// it refuses project tools.
     /// @param task_id the session's task
     /// @param env the agent process's environment changes
     /// @param mcp_servers the bridge entries handed to the agent
@@ -37,7 +38,8 @@ impl Daemon {
         env: &mut crate::daemon::accounts::AgentEnv,
         mcp_servers: &mut [serde_json::Value],
     ) {
-        if !self.is_chat(task_id) {
+        let executor = self.advisor_executor_of(task_id);
+        if !self.is_chat(executor.as_deref().unwrap_or(task_id)) {
             return;
         }
         let kind = crate::mcp::chat::CHAT;

@@ -46,14 +46,10 @@ pub(super) async fn task_create(
         true => (String::new(), false, false),
         false => (project, worktree, include_runtime_context),
     };
-    let orchestrated = workflow.is_some()
-        || tags
-            .iter()
-            .any(|tag| tag == "orchestrator-chat" || tag == crate::daemon::task::LEAD_TAG);
-    if advisor.is_some() && orchestrated {
+    if advisor.is_some() && workflow.is_some() {
         return Err(wire::RpcError {
             code: wire::ErrorCode::InvalidRequest,
-            message: "an advisor works with a task that does not delegate or run a workflow".into(),
+            message: "an advisor works with an agent task, not with a workflow".into(),
         });
     }
     // Resolved before the task exists, so a branch that cannot be used is a

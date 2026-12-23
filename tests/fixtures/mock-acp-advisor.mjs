@@ -1,5 +1,5 @@
-// ACP agent standing in for an advisor. It advertises a mode selector, logs
-// every mode change and prompt to the file in argv[2], asks to edit a file on
+// ACP agent standing in for an advisor. It advertises mode and model
+// selectors, logs every selector change, session load and prompt to the file in argv[2], asks to edit a file on
 // each prompt (the daemon must deny it), then answers with its reply count and
 // the last line of the question it was asked.
 import { appendFileSync } from "node:fs";
@@ -15,6 +15,16 @@ const mode = {
   options: [
     { value: "default", name: "Default" },
     { value: "read-only", name: "Read only" },
+  ],
+};
+const model = {
+  id: "model",
+  name: "Model",
+  category: "model",
+  currentValue: "small",
+  options: [
+    { value: "small", name: "Small" },
+    { value: "large", name: "Large" },
   ],
 };
 let buf = "";
@@ -37,16 +47,19 @@ process.stdin.on("data", (chunk) => {
 
 function handle(msg) {
   if (msg.method === "initialize") {
-    send({ jsonrpc: "2.0", id: msg.id, result: { protocolVersion: 1, agentCapabilities: { promptCapabilities: {} } } });
+    send({ jsonrpc: "2.0", id: msg.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: true, promptCapabilities: {} } } });
   } else if (msg.method === "session/new") {
-    send({ jsonrpc: "2.0", id: msg.id, result: { sessionId: SID, configOptions: [mode] } });
+    send({ jsonrpc: "2.0", id: msg.id, result: { sessionId: SID, configOptions: [mode, model] } });
+  } else if (msg.method === "session/load") {
+    note({ load: msg.params.sessionId });
+    send({ jsonrpc: "2.0", id: msg.id, result: { configOptions: [mode, model] } });
   } else if (msg.method === "session/set_config_option") {
-    mode.currentValue = msg.params.value;
+    (msg.params.configId === "model" ? model : mode).currentValue = msg.params.value;
     note({ set: msg.params.configId, value: msg.params.value });
-    send({ jsonrpc: "2.0", id: msg.id, result: { configOptions: [mode] } });
+    send({ jsonrpc: "2.0", id: msg.id, result: { configOptions: [mode, model] } });
   } else if (msg.method === "session/prompt") {
     const text = msg.params.prompt.filter((b) => b.type === "text").map((b) => b.text).join("");
-    note({ prompt: text, mode: mode.currentValue });
+    note({ prompt: text, mode: mode.currentValue, model: model.currentValue });
     pending = { id: msg.id, text };
     send({
       jsonrpc: "2.0",

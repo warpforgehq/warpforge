@@ -1,4 +1,5 @@
 //! Shared-checkout descendants attribute branch ownership to their root task.
+use super::actor::advisor::ADVISOR_ORIGIN;
 use super::task::{Task, TaskStatus};
 use std::collections::HashSet;
 
@@ -25,7 +26,7 @@ pub(crate) fn root_owner<'a>(
 }
 
 /// Whether `task`'s worktree may be removed or merged now: neither its own
-/// agent nor one that borrows the worktree may be mid-turn.
+/// agent, its advisor nor one that borrows the worktree may be mid-turn.
 /// @param task the task whose checkout is about to change
 /// @param tasks every task of the current snapshot
 /// @returns the refusal, or None when the checkout is idle
@@ -35,6 +36,8 @@ pub(crate) fn checkout_busy<'a>(
 ) -> Option<&'static str> {
     let shares = |other: &Task| {
         other.id == task.id
+            || (other.origin.as_deref() == Some(ADVISOR_ORIGIN)
+                && other.parent_task_id.as_deref() == Some(task.id.as_str()))
             || (task.worktree.is_some()
                 && other.worktree == task.worktree
                 && other.project == task.project)

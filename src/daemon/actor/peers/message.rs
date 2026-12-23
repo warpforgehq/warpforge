@@ -10,6 +10,7 @@ use warpforge_protocol as wire;
 
 use super::guard::{check_length, MAX_TEXT_CHARS};
 use super::{HIDDEN_SELF, MUTED_SELF, PAUSED};
+use crate::daemon::actor::advisor::ADVISOR_ORIGIN;
 use crate::daemon::actor::{Command, Daemon};
 use crate::daemon::task::{now_secs, TaskStatus};
 
@@ -84,10 +85,10 @@ impl Daemon {
             let _ = reply.send(result);
             return;
         }
-        let child = self
-            .tasks
-            .get(&to)
-            .is_some_and(|task| task.parent_task_id.as_deref() == Some(from.as_str()));
+        let child = self.tasks.get(&to).is_some_and(|task| {
+            task.parent_task_id.as_deref() == Some(from.as_str())
+                && task.origin.as_deref() != Some(ADVISOR_ORIGIN)
+        });
         if child {
             self.peers_message_child(to, text, reply).await;
             return;

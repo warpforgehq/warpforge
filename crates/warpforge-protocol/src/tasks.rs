@@ -118,7 +118,7 @@ pub struct TaskInfo {
     /// session state — empty after a restart.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub queued_prompts: Vec<QueuedPrompt>,
-    /// The advisor this task's agent consults, when one was picked.
+    /// The advisor this task's agent consults, once it has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub advisor: Option<TaskAdvisor>,
     /// The Smith the task runs as: its thread, or one of its work sessions.

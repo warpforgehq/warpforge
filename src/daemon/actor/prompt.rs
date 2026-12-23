@@ -11,6 +11,7 @@ only when the user wants one. Tell the user what you dispatched.\n\
 - Runs you start stay attached to this task. When notified, collect results \
 with read_inbox. Continue an agent's session, or a workflow that has ended, \
 with message_agent.\n\
+- Use ask_advisor only when the user asks for a second opinion or another agent's advice.\n\
 - Check child workflows with list_agents. Use answer_workflow for questions \
 and decide_workflow for review limits. Queue several backlog items with \
 runner_enqueue and follow them with runner_status.\n\
@@ -335,7 +336,11 @@ mod tests {
     #[test]
     fn session_guidance_only_names_tools_available_to_its_readers() {
         for (guidance, orchestrator) in [(RUNTIME_MCP_SYSTEM, false), (ORCHESTRATOR_SYSTEM, true)] {
-            let tools = crate::mcp::tool_defs(orchestrator);
+            let mut tools = crate::mcp::tool_defs(orchestrator);
+            if orchestrator {
+                let advisor = crate::mcp::advisor_tool_defs();
+                tools.as_array_mut().unwrap().extend(advisor);
+            }
             for name in guidance.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
                 if !name.contains('_') {
                     continue;

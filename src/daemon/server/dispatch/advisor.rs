@@ -8,19 +8,10 @@ use warpforge_protocol as wire;
 
 pub(super) async fn advisor_ask(
     handle: &DaemonHandle,
-    task_id: String,
-    question: String,
-    context: Option<String>,
+    request: wire::AdvisorQuestion,
 ) -> Result<serde_json::Value, wire::RpcError> {
-    let (tx, rx) = oneshot::channel();
-    handle
-        .send(Command::AdvisorAsk {
-            task_id,
-            question,
-            context,
-            reply: tx,
-        })
-        .await;
+    let (reply, rx) = oneshot::channel();
+    handle.send(Command::AdvisorAsk { request, reply }).await;
     Ok(json!(settle(rx).await))
 }
 

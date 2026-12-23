@@ -8,7 +8,6 @@ import { configRole } from "@/lib/configRole";
 import type { TaskMode } from "../../components/TaskComposeBar";
 import { daemon } from "../../daemon";
 import type {
-  AdvisorPick,
   CheckoutBranch,
   ConfigOption,
   PromptSubmission,
@@ -49,7 +48,6 @@ export function splitConfigPicks(
 }
 
 export function useTaskCreation({
-  advisor,
   agent,
   agentOptions,
   backlogItemId,
@@ -66,8 +64,6 @@ export function useTaskCreation({
   worktreeBase,
   checkoutBranch,
 }: {
-  /** The advisor pick; an advised task works without delegating. */
-  advisor: AdvisorPick | null;
   agent: string;
   agentOptions: ConfigOption[];
   backlogItemId?: string | null;
@@ -113,9 +109,7 @@ export function useTaskCreation({
     const inFactory = mode === "factory";
     const delivers = inFactory && factory.deliver;
     const isolated = chat ? false : inFactory ? factory.resolved === "worktree" : useWorktree;
-    const advised = !inFactory && advisor != null;
-    // The daemon gives a lead its delegation tools only in the project folder.
-    const lead = !inFactory && !chat && !advised;
+    const lead = !inFactory && !chat;
 
     let response: unknown;
     try {
@@ -133,7 +127,6 @@ export function useTaskCreation({
         config_overrides: configOverrides,
         workflow: workflow ?? undefined,
         backlog_item_id: backlogItemId ?? undefined,
-        advisor: advised ? advisor : undefined,
         factory: delivers ? { deliver: true, runLocation: factory.location } : undefined,
         checkout_branch: checkoutBranch ?? undefined,
       });

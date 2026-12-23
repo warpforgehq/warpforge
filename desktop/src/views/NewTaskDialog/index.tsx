@@ -22,7 +22,6 @@ import type {
 } from "../../protocol";
 import { daemonQuery } from "../../query";
 import { scopeProjects, useUi } from "../../store/ui";
-import { AdvisorPicker } from "./AdvisorPicker";
 import { BasePicker } from "./BasePicker";
 import { ChipDivider, HarnessChip, SmithLockedChips, ToggleChip } from "./chips";
 import { ComposerHeading } from "./ComposerHeading";
@@ -30,7 +29,6 @@ import { FactoryItems, type FactorySeed } from "./FactoryItems";
 import { FactoryLocationNote, FactoryOptions } from "./FactoryOptions";
 import { ModeSelector } from "./ModeSelector";
 import { StartBranchPicker, startBranchLabel } from "./StartBranchPicker";
-import { useAdvisorPick } from "./useAdvisorPick";
 import { useFactoryOptions } from "./useFactoryOptions";
 import { useSmithStart } from "./useSmithStart";
 import { splitConfigPicks, useTaskCreation } from "./useTaskCreation";
@@ -135,7 +133,6 @@ export default function NewTaskDialog({
   const startMany = useStartInFactory(project);
   const inFactory = mode === "factory";
 
-  const advisor = useAdvisorPick(agentChoices, agent);
   const [dictationPending, setDictationPending] = useState(false);
   const [prompt, setPrompt] = useState(initialPrompt ?? "");
   const useWorktree = useUi((s) => s.newTaskWorktree);
@@ -186,7 +183,6 @@ export default function NewTaskDialog({
 
   const { create, setShareContext, setTags, shareContext, tags } = useTaskCreation({
     agent,
-    advisor: advisor.pick,
     agentOptions,
     backlogItemId,
     close,
@@ -306,19 +302,13 @@ export default function NewTaskDialog({
           }
         />
       )}
-      {!factorySeed && !smith && (
-        <>
-          <ChipDivider />
-          <AdvisorPicker agents={agentChoices} available={!inFactory && !!agent} state={advisor} />
-        </>
-      )}
       <ChipDivider />
       {!inFactory && !chat && (
         <ToggleChip
           active={useWorktree}
           icon={GitBranch}
           label="Worktree"
-          title="Run in an isolated git worktree, where the agent works without delegating. Remembered for the next task."
+          title="Run in an isolated git worktree. Remembered for the next task."
           onClick={() => setUseWorktree(!useWorktree)}
         />
       )}
@@ -488,7 +478,7 @@ export default function NewTaskDialog({
               workflow={selectedWorkflow}
               deliver={inFactory && factory.deliver}
               smith={smith}
-              canDelegate={!chat && !isolated && (!!smith || !advisor.pick)}
+              canDelegate={!chat}
             />
           </div>
         </div>

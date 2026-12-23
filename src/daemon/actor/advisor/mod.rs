@@ -1,6 +1,6 @@
-//! Advisor mode (ADR 0022): a task's executor consults a second agent through
-//! `ask_advisor`. The advisor is one hidden child task per executor, started
-//! on the first question and continued on later ones, read-only throughout.
+//! Consultation (ADR 0022, 0042): a conversation's agent, the executor, asks a
+//! second agent through `ask_advisor`. The advisor is a hidden child task,
+//! started on the first question and continued on later ones, read-only.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -10,12 +10,13 @@ use warpforge_protocol as wire;
 
 use crate::daemon::actor::keepers::KEEPER_ORIGIN;
 use crate::daemon::actor::{Command, Daemon};
-use crate::daemon::task::LEAD_TAG;
+use crate::daemon::task::{Task, LEAD_TAG};
 use crate::mcp::identity::BridgeMode;
 use crate::policies::PolicyResult;
 
 mod answer;
 mod ask;
+mod pick;
 pub(crate) mod prompt;
 
 /// `Task::origin` of an advisor's hidden task.
@@ -82,13 +83,8 @@ struct Consultation {
 impl Daemon {
     pub(crate) async fn handle_advisor_command(&mut self, cmd: Command) {
         match cmd {
-            Command::AdvisorAsk {
-                task_id,
-                question,
-                context,
-                reply,
-            } => {
-                let _ = reply.send(self.advisor_ask(&task_id, question, context));
+            Command::AdvisorAsk { request, reply } => {
+                let _ = reply.send(self.advisor_ask(request));
             }
             Command::AdvisorWait { task_id, reply } => {
                 let _ = reply.send(self.advisor_wait(&task_id));
@@ -123,14 +119,39 @@ impl Daemon {
             .and_then(|task| task.parent_task_id.clone())
     }
 
+    /// `advisor_executor_of` for the advisor in use only: one replaced by
+    /// another agent must not answer or fail the current question.
+    fn current_advisor_executor(&self, task_id: &str) -> Option<String> {
+        self.advisor_executor_of(task_id).filter(|executor| {
+            self.tasks
+                .get(executor)
+                .and_then(|task| task.advisor.as_ref()?.task_id.as_deref())
+                == Some(task_id)
+        })
+    }
+
+    /// Whether a task works in its project's folder. An advisor records no
+    /// worktree and works wherever its executor does.
+    pub(crate) fn works_in_project_folder(&self, task: &Task) -> bool {
+        self.advisor_executor_of(&task.id)
+            .and_then(|executor| self.tasks.get(&executor))
+            .unwrap_or(task)
+            .worktree
+            .is_none()
+    }
+
     /// Which tool set the task's warpforge bridge serves.
     pub(crate) fn session_bridge_mode(&self, task_id: &str) -> BridgeMode {
         let Some(task) = self.tasks.get(task_id) else {
             return BridgeMode::Single;
         };
-        let advised = task.advisor.is_some() && task.worktree.is_some();
-        let lead = task.tags.iter().any(|tag| tag == LEAD_TAG) && !advised;
-        if lead || task.tags.iter().any(|tag| tag == "orchestrator-chat") {
+        let own_chat =
+            !task.kind.is_task() && task.origin.is_none() && task.parent_task_id.is_none();
+        if task
+            .tags
+            .iter()
+            .any(|tag| tag == LEAD_TAG || tag == "orchestrator-chat")
+        {
             if task.smith.is_some() {
                 BridgeMode::SmithOrchestrator
             } else {
@@ -144,7 +165,7 @@ impl Daemon {
             BridgeMode::Thread
         } else if task.smith.is_some() && task.advisor.is_none() {
             BridgeMode::Work
-        } else if task.advisor.is_some() {
+        } else if task.advisor.is_some() || own_chat {
             BridgeMode::Advised
         } else {
             BridgeMode::Single
@@ -197,7 +218,7 @@ impl Daemon {
         if let Some(state) = self.advisors.states.get_mut(task_id) {
             state.turn_questions = 0;
         }
-        if let Some(executor) = self.advisor_executor_of(task_id) {
+        if let Some(executor) = self.current_advisor_executor(task_id) {
             if let Some(pending) = self
                 .advisors
                 .states
@@ -214,7 +235,7 @@ impl Daemon {
         let Some(cost) = cost.filter(|cost| cost.currency == "USD") else {
             return;
         };
-        if let Some(executor) = self.advisor_executor_of(task_id) {
+        if let Some(executor) = self.current_advisor_executor(task_id) {
             self.advisors
                 .states
                 .entry(executor)

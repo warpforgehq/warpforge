@@ -37,7 +37,7 @@ export function RunPreview({
   workflow: WorkflowMeta | null;
   /** Factory mode opens a draft PR when the run succeeds. */
   deliver?: boolean;
-  /** Delegation is available only in the project folder without an advisor. */
+  /** A chat has no project to delegate work in. */
   canDelegate?: boolean;
   /** The Smith the session runs as, in place of the agent's name and logo. */
   smith?: { id: string; name: string; color?: number };
@@ -112,8 +112,8 @@ export function RunPreview({
     <Preview
       note={
         canDelegate
-          ? "One session. It delegates or starts a review workflow only when that helps."
-          : "The agent works on this task without delegating."
+          ? "One session. It delegates or starts a review workflow only when that helps. Ask for a second opinion any time."
+          : "The agent works alone here. Ask for a second opinion any time."
       }
     >
       <Node

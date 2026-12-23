@@ -108,8 +108,10 @@ fn session_tools(session: &Session) -> Value {
             return tools;
         }
         BridgeMode::Work | BridgeMode::SmithOrchestrator => list.extend(smith_tool_defs()),
-        BridgeMode::Advised => list.extend(advisor_tool_defs()),
-        BridgeMode::Single | BridgeMode::Orchestrator => {}
+        BridgeMode::Single | BridgeMode::Advised | BridgeMode::Orchestrator => {}
+    }
+    if session.mode.may_consult() {
+        list.extend(advisor_tool_defs());
     }
     if !session.project.is_empty() && !session.parent_task.is_empty() {
         list.extend(browser_tool_defs());
@@ -118,7 +120,7 @@ fn session_tools(session: &Session) -> Value {
 }
 
 /// Route a call by the session's mode: an advisor gets the read-only tools
-/// only, and `ask_advisor` exists only where the task has an advisor.
+/// only, and `ask_advisor` is for the conversation the user works in.
 async fn session_call(
     client: &mut DaemonClient,
     session: &Session,
@@ -138,8 +140,8 @@ async fn session_call(
         anyhow::bail!("start_work is for a Smith's own sessions");
     }
     if name == "ask_advisor" {
-        if session.mode != BridgeMode::Advised {
-            anyhow::bail!("this task has no advisor");
+        if !session.mode.may_consult() {
+            anyhow::bail!("ask_advisor is for the conversation the user works in");
         }
         let args = params
             .and_then(|p| p.get("arguments"))
@@ -314,9 +316,20 @@ mod tests {
     }
 
     #[test]
-    fn ask_advisor_is_listed_only_where_the_task_has_an_advisor() {
-        assert!(tool_names(BridgeMode::Advised).contains(&"ask_advisor".to_string()));
-        assert!(!tool_names(BridgeMode::Single).contains(&"ask_advisor".to_string()));
+    fn ask_advisor_is_listed_once_in_the_users_own_conversations_only() {
+        for (mode, listed) in [
+            (BridgeMode::Orchestrator, 1),
+            (BridgeMode::SmithOrchestrator, 1),
+            (BridgeMode::Advised, 1),
+            (BridgeMode::Single, 0),
+            (BridgeMode::Advisor, 0),
+            (BridgeMode::Thread, 0),
+            (BridgeMode::Work, 0),
+        ] {
+            let names = tool_names(mode);
+            let found = names.iter().filter(|name| *name == "ask_advisor").count();
+            assert_eq!(found, listed, "{mode:?}");
+        }
         let advisor = tool_names(BridgeMode::Advisor);
         assert!(advisor
             .iter()
@@ -420,6 +433,20 @@ mod tests {
             let text = reply["result"]["content"][0]["text"].as_str().unwrap();
             assert!(text.contains("the advisor is read-only"), "{text}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_worker_cannot_ask_an_advisor_and_a_lead_can_name_one() {
+        let input = json!({ "id": 1, "method": "tools/call", "params": { "name": "ask_advisor",
+            "arguments": { "question": "why?", "agent": "codex", "model": " " } } })
+        .to_string();
+        let daemon = FakeDaemon::at("ws://a");
+        let worker = run(&daemon, false, input.as_bytes()).await;
+        assert_eq!(worker[0]["result"]["isError"], true);
+        let lead = run(&daemon, true, input.as_bytes()).await;
+        assert_eq!(lead[0]["result"]["isError"], Value::Null);
+        let text = lead[0]["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("advisor.ask"), "{text}");
     }
 
     #[tokio::test]

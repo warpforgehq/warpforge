@@ -36,6 +36,10 @@ fn export_orchestration_eval() {
             .as_array_mut()
             .unwrap()
             .extend(crate::mcp::browser_tool_defs());
+        if is_lead {
+            let advisor = crate::mcp::advisor_tool_defs();
+            tools.as_array_mut().unwrap().extend(advisor);
+        }
         json!({
             "prefix": if is_lead { format!("{lead}{}", shared()) } else { shared() },
             "tools": tools,

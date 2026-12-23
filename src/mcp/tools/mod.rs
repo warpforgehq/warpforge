@@ -33,7 +33,7 @@ pub(crate) fn tool_defs(is_orchestrator: bool) -> Value {
     Value::Array(tools)
 }
 
-/// `ask_advisor`, offered to a session whose task has an advisor.
+/// `ask_advisor`, offered to the conversation the user works in.
 /// @returns the tool definitions
 pub(crate) fn advisor_tool_defs() -> Vec<Value> {
     advisor::defs()

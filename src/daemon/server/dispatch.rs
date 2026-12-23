@@ -90,7 +90,7 @@ pub(super) async fn dispatch(
         TaskCreate { project, kind, prompt, agent, tags, include_runtime_context, worktree, worktree_base, parent_task_id, attachments, default_model, config_overrides, workflow, backlog_item_id, origin, start, advisor, factory, checkout_branch, } => tasks::task_create(handle, project, kind, prompt, agent, tags, include_runtime_context, worktree, worktree_base, parent_task_id, attachments, default_model, config_overrides, workflow, backlog_item_id, origin, start, advisor, factory, checkout_branch).await,
         OrchestratorReadInbox { parent_task_id } => orchestration::orchestrator_read_inbox(handle, parent_task_id).await,
         OrchestratorListAgents { parent_task_id, project, } => orchestration::orchestrator_list_agents(handle, parent_task_id, project).await,
-        AdvisorAsk { task_id, question, context } => advisor::advisor_ask(handle, task_id, question, context).await,
+        AdvisorAsk(request) => advisor::advisor_ask(handle, request).await,
         AdvisorWait { task_id } => advisor::advisor_wait(handle, task_id).await,
         DiffGet { task_id, include_ignored, repo: Some(repo) } => sibling::diff_get(handle, task_id, repo, include_ignored).await,
         DiffGet { task_id, include_ignored, repo: None } => files::diff_get(handle, task_id, include_ignored).await,

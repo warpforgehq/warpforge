@@ -1,7 +1,7 @@
 # Orchestration evals
 
 Measure how an agent chooses Warpforge tools, arguments, targets and call order.
-The suite has 102 scenarios (123 user turns). It checks all 57 current project
+The suite has 105 scenarios (127 user turns). It checks all 58 current project
 tools, excluding the deprecated `create_task` alias. This is coverage of the
 **expected calls**. The model can miss tools, and the mock never executes their
 implementations. The checks do not grade prose, code quality or the desktop UI.
@@ -35,14 +35,14 @@ override the model ID. OpenCode takes a full `provider/model` ID.
 | Selection | Scenarios | What it exercises |
 | --- | ---: | --- |
 | `--group core` | 10 | Original delegation, workflow, Factory, log and backlog checks (default) |
-| `--group tool` | 46 | Specific tool choices, arguments and targets |
-| `--group decision` | 25 | Whether to act, which action to take and when to stop |
-| `--group multi` | 21 | A second user message changes or clarifies the request |
-| `--group all` | 102 | Full suite (123 turns) |
+| `--group tool` | 47 | Specific tool choices, arguments and targets |
+| `--group decision` | 26 | Whether to act, which action to take and when to stop |
+| `--group multi` | 22 | A second user message changes or clarifies the request |
+| `--group all` | 105 | Full suite (127 turns) |
 
 Repeat `--case` to select individual scenarios. With no selection, offline and
 live runs use the 10 core scenarios (**10 turns per sample per prompt**). Use
-`--group all` to run **all 123 turns per sample per prompt**, and `--list`
+`--group all` to run **all 127 turns per sample per prompt**, and `--list`
 with no selection to show all cases. Omit `--against` to run only the working
 copy. To compare a prompt edit against its starting point, pass `--against HEAD`
 before committing. For example, the following commands run a single full suite

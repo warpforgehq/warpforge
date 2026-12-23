@@ -1,5 +1,4 @@
 import type {
-  AdvisorPick,
   GitBranchCommit,
   TaskDiff,
   ChatFolder,
@@ -34,10 +33,8 @@ export function TaskMethods<TBase extends Constructor<CoreClient>>(Base: TBase) 
       worktree?: boolean;
       includeRuntimeContext?: boolean;
       defaultModel?: string;
-      advisor?: AdvisorPick;
     }): Promise<string> {
       const result = (await this.request("task.create", {
-        advisor: params.advisor,
         agent: params.agent,
         default_model: params.defaultModel,
         include_runtime_context: params.includeRuntimeContext ?? true,
