@@ -121,12 +121,28 @@ jobs:
           bun-version: 1.4.5
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: desktop/src-tauri -> target
+          # The sidecar is built from the root workspace into its own target/.
+          workspaces: |
+            . -> target
+            desktop/src-tauri -> target
           shared-key: desktop-linux
+      # A weekly key picks up package updates; within a week apt still compares
+      # the cached files with the index and downloads whatever changed.
+      - name: Name this week's apt cache
+        id: apt-week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/apt-archives
+          key: apt-jammy-tauri-${{ steps.apt-week.outputs.week }}
+          restore-keys: apt-jammy-tauri-
       - name: Install Tauri system dependencies
         run: |
+          archives="$HOME/.cache/apt-archives"
+          mkdir -p "$archives"
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
+            -o Dir::Cache::Archives="$archives" \
             build-essential \
             cmake \
             libappindicator3-dev \
@@ -137,6 +153,9 @@ jobs:
             libwayland-dev \
             libwebkit2gtk-4.1-dev \
             patchelf
+          sudo apt-get autoclean -o Dir::Cache::Archives="$archives"
+          # apt leaves root-only files that the cache step could not read.
+          sudo chown -R "$USER" "$archives"
       - run: bun desktop/scripts/stage-sidecar.mjs --profile debug
       # Compiles the whole crate (a superset of `cargo check`) and runs only the
       # dictation unit tests; replacing the check keeps whisper.cpp to one build.
