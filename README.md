@@ -92,12 +92,12 @@ Warpforge adds no model account or API-key layer. It looks for supported agent b
 
 ## Why Warpforge?
 
-AI-assisted development becomes a coordination problem long before it becomes a model problem: agents wait on each other, services collide on the same ports, logs hide in terminal tabs, and finished work scatters across chats, worktrees, and diffs. Warpforge turns that sprawl into one visible workflow — a sidebar for every project’s tasks, a runtime that travels with the task, human review at the moments that matter, and an orchestrator for when a task outgrows one agent.
+AI-assisted development becomes a coordination problem long before it becomes a model problem: agents wait on each other, services collide on the same ports, logs hide in terminal tabs, and finished work scatters across chats, worktrees, and diffs. Warpforge turns that sprawl into one visible workflow — a sidebar for every project’s tasks, a runtime that travels with the task, human review at the moments that matter, and agents that bring in others when a task outgrows one session.
 
 Read the full pitch in **[Why Warpforge?](https://warpforge.app/concepts/why-warpforge/)**
 
 <p align="center">
-  <img src="docs/images/new-task.png" alt="New task composer in orchestrator mode, choosing the lead agent and previewing the delegated split" width="100%">
+  <img src="docs/images/new-task.png" alt="New Task composer in Agent mode, with the agent, starting branch, and a preview of the run" width="100%">
 </p>
 
 ## Bring your own agents
@@ -108,7 +108,7 @@ See **[Bring your own agents](https://warpforge.app/concepts/agents/)** for the 
 
 ## Orchestration and workflows
 
-A regular task is one conversation with one agent. Enable **Orchestrator** and that agent becomes a lead that can dispatch bounded sub-tasks to other harnesses and track their results in context. For repeatable work, configured **workflow pipelines** drive a fixed `plan? → implement → review ⇄ fix` sequence across stages, each with its own agent and model, pausing for human input at review limits and never committing automatically.
+New Task has two modes. **Agent** is one conversation with one agent. It does the work itself by default; in your project folder it can also hand bounded sub-tasks to other harnesses, or start a workflow, when that helps. **Factory** runs a configured **workflow pipeline** from the start: a fixed `plan? → implement → verify? → review ⇄ fix` sequence, where each stage can use its own agent and model. It stops for your input at review limits and commits only when you ask for a draft pull request.
 
 <p align="center">
   <img src="docs/images/workflow-pipeline.png" alt="Workflow pipeline with implement, review, and fix stages and a reviewer verdict" width="100%">
@@ -120,7 +120,7 @@ Details in **[Orchestration and workflows](https://warpforge.app/concepts/orches
 
 Claude Code reads `CLAUDE.md`, Codex reads `AGENTS.md`, OpenCode reads its own — teach one, and the other two still don't know. Warpforge gives them a single local store instead, with global and per-project scopes, full-text plus optional local-embedding search, and a **dreaming** pass that reviews stored facts against the codebase and *proposes* merges and corrections for you to approve — it never rewrites memory on its own.
 
-Agents reach it through the same tool surface they use for everything else: **[38 MCP tools](https://warpforge.app/reference/mcp-tools/)** covering the runtime (read a service's logs, restart it), the board (file a task), memory, scheduled automations, and — for orchestrators — sub-agents and pipelines.
+Agents reach it through the same tool surface they use for everything else: **[more than 50 MCP tools](https://warpforge.app/reference/mcp-tools/)** covering the runtime (read a service's logs, restart it), the board (file a task), memory, scheduled automations, the in-app browser, and — for agents that can delegate — sub-agents and pipelines.
 
 More in **[Cross-harness memory](https://warpforge.app/concepts/memory/)**.
 
