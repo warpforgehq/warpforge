@@ -7,7 +7,7 @@ import { useSmiths } from "@/hooks/useSmiths";
 import { usePickerAgents, usePickerOptions } from "@/lib/pickerPreferences";
 import { useUi } from "@/store/ui";
 
-import type { TaskMode } from "../../components/TaskComposeBar";
+import type { TaskMode } from "../../components/WorkflowPicker";
 import { daemon } from "../../daemon";
 import type { AgentConfig, RunnerSettings, Snapshot, WorkflowMeta } from "../../protocol";
 import { modelOption } from "./useTaskCreation";

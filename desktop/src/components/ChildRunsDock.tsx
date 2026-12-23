@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { workflowStageLabel } from "@/lib/workflow";
 
 import { daemon } from "../daemon";
-import type { TaskInfo } from "../protocol";
+import type { TaskInfo, WorkflowWaiting } from "../protocol";
 import { FactoryStrip } from "./FactoryStrip";
 import { WorkflowControls } from "./WorkflowControls";
 
@@ -167,18 +167,20 @@ function ChildRun({ run, onOpenTask }: { run: TaskInfo; onOpenTask: (taskId: str
         <WorkflowControls task={run} onOpenTask={onOpenTask} inParentChat />
       )}
       {run.workflowRun?.waiting?.kind === "question" && (
-        <StageQuestion key={run.workflowRun.waiting.barrierId} run={run} />
+        <StageQuestion
+          key={run.workflowRun.waiting.barrierId}
+          run={run}
+          waiting={run.workflowRun.waiting}
+        />
       )}
     </div>
   );
 }
 
 /** A stage's question, answered here instead of in the run's own task. */
-function StageQuestion({ run }: { run: TaskInfo }) {
-  const waiting = run.workflowRun?.waiting;
+function StageQuestion({ run, waiting }: { run: TaskInfo; waiting: WorkflowWaiting }) {
   const [answer, setAnswer] = useState("");
   const [sending, setSending] = useState(false);
-  if (!waiting) return null;
   const submit = async () => {
     const text = answer.trim();
     if (!text) return;

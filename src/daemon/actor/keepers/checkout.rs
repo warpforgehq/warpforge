@@ -233,13 +233,12 @@ impl Daemon {
     /// another session works in the same shared checkout.
     pub(super) fn keepers_checkout_busy(&self, task_id: &str) -> Option<String> {
         let task = self.tasks.get(task_id)?;
-        let folder = task.worktree.is_none();
-        if let Some(held) = task.keepers.as_ref().and_then(|k| k.held.clone()) {
-            if folder {
-                return Some(held);
-            }
-        }
-        self.keepers_shared_checkout_busy(task_id)
+        let held = task
+            .keepers
+            .as_ref()
+            .filter(|_| task.worktree.is_none())
+            .and_then(|k| k.held.clone());
+        held.or_else(|| self.keepers_shared_checkout_busy(task_id))
     }
 
     /// Another session of the project is mid-turn in the task's checkout: the

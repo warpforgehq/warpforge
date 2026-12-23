@@ -89,10 +89,12 @@ impl Daemon {
     /// @param advisor the advisor about to be asked
     /// @returns the account the quota gate checks
     pub(super) fn advisor_account(&self, task_id: &str, advisor: &TaskAdvisor) -> SpawnAccount<'_> {
-        if let Some(child) = advisor.task_id.as_deref() {
-            if self.tasks.contains_key(child) {
-                return self.spawn_account(child);
-            }
+        if let Some(child) = advisor
+            .task_id
+            .as_deref()
+            .filter(|child| self.tasks.contains_key(*child))
+        {
+            return self.spawn_account(child);
         }
         if self
             .tasks

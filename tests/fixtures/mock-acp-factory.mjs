@@ -75,7 +75,7 @@ function handle(msg) {
           sessionId: SID,
           update: {
             sessionUpdate: "agent_message_chunk",
-            content: { type: "text", text: `FOLLOW-UP cwd=${cwd} pr=${pr ? pr[0] : "none"}` },
+            content: { type: "text", text: `FOLLOW-UP cwd=${cwd} pr=${pr ? pr[0] : "none"}\n${text}` },
           },
         },
       });

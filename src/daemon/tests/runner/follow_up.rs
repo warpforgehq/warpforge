@@ -106,6 +106,74 @@ async fn a_delivered_factory_run_reports_to_its_conversation_and_takes_follow_up
 }
 
 #[tokio::test]
+async fn a_project_folder_follow_up_remembers_a_settled_pull_request() {
+    use wire::{ItemRunOutcome, TaskPullState};
+
+    for (state, outcome, note) in [
+        (TaskPullState::Merged, ItemRunOutcome::Merged, "was merged"),
+        (
+            TaskPullState::Closed,
+            ItemRunOutcome::Rejected,
+            "was closed without merging",
+        ),
+    ] {
+        let repo = reviewed_repo().await;
+        super::checkout::publish_and_branch(&repo).await;
+        let db_path = repo.dir.path().join("warpforge.db");
+        let daemon = Daemon::spawn(repo.projects.clone(), Store::open_at(&db_path).ok());
+        let mut events = daemon.subscribe();
+        fake_opener(&daemon).await;
+        settings(&daemon, running_with(&writing_agent())).await;
+        let mut params = create_params(true);
+        params["worktree"] = json!(false);
+        params["factory"]["runLocation"] = json!("checkout");
+        let created = rpc(&daemon, "task.create", params).await;
+        let id = created["taskId"].as_str().unwrap();
+        let delivered = wait_run(&mut events, "delivered", |run| {
+            run.task_id.as_deref() == Some(id) && run.outcome == ItemRunOutcome::Delivered
+        })
+        .await;
+        wait_status(&daemon, "checkout released", |s| s.checkout.is_none()).await;
+        daemon
+            .event_tx
+            .send(super::delivery::settled(
+                id,
+                state,
+                delivered.pr_number.unwrap(),
+            ))
+            .ok()
+            .expect("the bridge listens");
+        wait_run(&mut events, "settled", |run| {
+            run.id == delivered.id && run.outcome == outcome
+        })
+        .await;
+
+        // Exercise both the live transition and recovery from persisted history.
+        let daemon = if outcome == ItemRunOutcome::Rejected {
+            daemon.shutdown().await;
+            let restarted = Daemon::spawn(repo.projects.clone(), Store::open_at(&db_path).ok());
+            events = restarted.subscribe();
+            restarted
+        } else {
+            daemon
+        };
+        daemon
+            .session_prompt(id, "What happened?", vec![])
+            .await
+            .unwrap();
+        let reply = agent_text(&mut events, id, "FOLLOW-UP").await;
+        let url = delivered.pr_url.unwrap();
+        assert!(reply.contains(&format!("{url} {note}")), "{reply}");
+        assert!(
+            reply.contains("Do not open another pull request"),
+            "{reply}"
+        );
+        assert!(!reply.contains("No pull request was opened"), "{reply}");
+        daemon.shutdown().await;
+    }
+}
+
+#[tokio::test]
 async fn a_local_workflow_from_a_conversation_continues_without_a_pull_request() {
     let repo = reviewed_repo().await;
     let daemon = Daemon::spawn(
@@ -211,12 +279,29 @@ async fn a_held_project_folder_takes_only_its_own_runs_follow_up() {
         reply.contains(&format!("cwd={}", repo.work.display())),
         "{reply}"
     );
+    let blocked = wait_for_parent(&mut events, &lease.task_id, "checkout recovery", |task| {
+        task.status == TaskStatus::Blocked
+            && task.blocked_kind == Some(wire::TaskBlockedKind::CheckoutHeld)
+    })
+    .await;
+    assert_eq!(blocked.blocked_reason, lease.held_reason);
     assert_eq!(super::checkout::branch(&repo.work), lease.branch);
     let after = status(&daemon).await;
     assert_eq!(
         after.checkout.map(|l| l.state),
         Some(wire::CheckoutLeaseState::Held)
     );
+    std::fs::remove_file(repo.work.join("factory-change.txt")).unwrap();
+    ask(&daemon, |reply| RunnerCommand::RetryCheckout {
+        project: "demo".into(),
+        reply,
+    })
+    .await
+    .unwrap();
+    wait_status(&daemon, "checkout released", |s| s.checkout.is_none()).await;
+    let after = find_task(&daemon, &lease.task_id).await.unwrap();
+    assert_eq!(after.status, TaskStatus::Waiting);
+    assert!(after.blocked_kind.is_none());
     daemon.shutdown().await;
 }
 

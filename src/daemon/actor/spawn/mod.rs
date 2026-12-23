@@ -225,7 +225,7 @@ impl Daemon {
         let peers = crate::daemon::actor::peers::load_state(store.as_ref());
         let smiths = crate::daemon::actor::smiths::load_state(store.as_ref(), smiths_root);
         let keepers = crate::daemon::actor::keepers::load_state(store.as_ref());
-        let daemon = Daemon {
+        let mut daemon = Daemon {
             agent_limits,
             projects,
             port_ranges: HashMap::new(),
@@ -304,7 +304,6 @@ impl Daemon {
             });
         }
 
-        let mut daemon = daemon;
         // Bring persisted workflow pipelines back: barrier states as-is,
         // mid-stage runs paused at their last barrier.
         daemon.restore_workflow_runs();

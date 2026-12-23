@@ -12,6 +12,7 @@ use std::path::PathBuf;
 
 use warpforge_protocol as wire;
 
+use folder::Occupant;
 pub(crate) use folder::{switch_folder, FolderStart};
 pub use git::{GiveBack, ReturnPoint};
 
@@ -35,22 +36,24 @@ impl Daemon {
             .write(PersistWrite::CheckoutLeaseDrop(project.to_string()));
     }
 
-    /// Why no project-folder task starts while the Factory holds `project`'s
-    /// checkout.
-    pub(super) fn runner_lease_hold(&self, project: &str) -> Option<wire::RunnerWait> {
-        let lease = self.runner.leases.get(project)?;
-        Some(match lease.state {
+    pub(crate) fn checkout_held_reason(lease: &wire::CheckoutLease) -> String {
+        lease
+            .held_reason
+            .clone()
+            .unwrap_or_else(|| format!("The Factory left your project folder on {}", lease.branch))
+    }
+
+    fn lease_wait(lease: &wire::CheckoutLease) -> wire::RunnerWait {
+        match lease.state {
             wire::CheckoutLeaseState::Held => wire::RunnerWait::CheckoutHeld {
-                reason: lease.held_reason.clone().unwrap_or_else(|| {
-                    format!("The Factory left your project folder on {}", lease.branch)
-                }),
+                reason: Self::checkout_held_reason(lease),
                 task_id: Some(lease.task_id.clone()),
             },
             _ => wire::RunnerWait::CheckoutBusy {
                 cause: wire::CheckoutBusyCause::InUse,
                 detail: None,
             },
-        })
+        }
     }
 
     /// The whole project waits while a checkout is held: a person has to
@@ -60,7 +63,7 @@ impl Daemon {
             .leases
             .get(project)
             .filter(|l| l.state == wire::CheckoutLeaseState::Held)
-            .and_then(|_| self.runner_lease_hold(project))
+            .map(Self::lease_wait)
     }
 
     /// Whether `task` or one of its ancestors is a Factory pipeline that is
@@ -99,28 +102,16 @@ impl Daemon {
         leased: bool,
     ) -> Option<wire::RunnerWait> {
         use wire::CheckoutBusyCause as Cause;
-        if let Some(hold) = self.runner_lease_hold(project) {
-            return Some(hold);
-        }
-        if self.runner_folder_switching(project) {
-            return Some(wire::RunnerWait::CheckoutBusy {
-                cause: Cause::InUse,
-                detail: None,
-            });
-        }
-        let in_place = self.runner.entries.values().any(|e| {
-            e.project == project
-                && e.resolved_location == Some(wire::RunLocation::Checkout)
-                && matches!(
-                    e.state,
-                    wire::RunnerEntryState::Running | wire::RunnerEntryState::Delivering
-                )
-        });
-        if in_place {
-            return Some(wire::RunnerWait::CheckoutBusy {
-                cause: Cause::InUse,
-                detail: None,
-            });
+        let occupant = self.folder_occupant(project, None);
+        match occupant {
+            Some(Occupant::Lease(lease)) => return Some(Self::lease_wait(lease)),
+            Some(Occupant::Switching | Occupant::FactoryRun) => {
+                return Some(wire::RunnerWait::CheckoutBusy {
+                    cause: Cause::InUse,
+                    detail: None,
+                });
+            }
+            _ => {}
         }
         if leased {
             let yaml = self
@@ -137,18 +128,15 @@ impl Daemon {
                 return Some(wait.clone());
             }
         }
-        self.tasks
-            .values()
-            .filter(|t| {
-                t.project == project
-                    && t.status == TaskStatus::Running
-                    && self.works_in_project_folder(t)
-            })
-            .find(|t| !self.runner_owns_task(t))
-            .map(|t| wire::RunnerWait::CheckoutBusy {
-                cause: Cause::TaskRunning,
-                detail: Some(t.title.clone()),
-            })
+        match occupant {
+            Some(Occupant::Task(t) | Occupant::Workflow(t)) => {
+                Some(wire::RunnerWait::CheckoutBusy {
+                    cause: Cause::TaskRunning,
+                    detail: Some(t.title.clone()),
+                })
+            }
+            _ => None,
+        }
     }
 
     /// The project checkout a checkout-mode pipeline `task_id` runs in.

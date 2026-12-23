@@ -340,7 +340,8 @@ impl Daemon {
             for (task_id, files_changed, has_worktree, chat) in rows {
                 // A bulk delete never takes files, so a chat holding some stays
                 // where its own delete can still offer them.
-                if (has_worktree && files_changed > 0) || (chat && chat_holds_files(&task_id).await)
+                if !settled_candidate_is_deletable(files_changed, has_worktree, false)
+                    || (chat && chat_holds_files(&task_id).await)
                 {
                     kept += 1;
                     continue;

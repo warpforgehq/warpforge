@@ -100,6 +100,9 @@ pub struct WorkflowRun {
     /// The final summary, set when the run ends.
     #[serde(default)]
     pub report: Option<String>,
+    /// Retained for follow-ups. The durable copy lives in item_runs.
+    #[serde(skip)]
+    pub settled_pull: Option<(String, wire::ItemRunOutcome)>,
 }
 
 impl WorkflowRun {
@@ -150,6 +153,7 @@ impl WorkflowRun {
             fix_base: None,
             verifications: Vec::new(),
             report: None,
+            settled_pull: None,
         }
         .with_attachments(attachments)
     }

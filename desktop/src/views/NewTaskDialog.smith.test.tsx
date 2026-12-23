@@ -122,7 +122,7 @@ describe("NewTaskDialog with a Smith", () => {
     expect(screen.getByRole("button", { name: "Worktree" })).toBeTruthy();
   });
 
-  it("starts the prompt as the Smith's work and opens it", async () => {
+  it("starts a Smith as a lead in a worktree and opens the task", async () => {
     const user = userEvent.setup();
     useUi.setState({ newTaskWorktree: true });
     renderDialog();
@@ -137,6 +137,7 @@ describe("NewTaskDialog with a Smith", () => {
       backlog_item_id: null,
       brief: "Fix the flaky test",
       id: "sm_ada",
+      orchestrator: true,
       project: "warpforge",
       worktree: true,
     });

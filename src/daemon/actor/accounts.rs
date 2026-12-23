@@ -70,12 +70,9 @@ impl Daemon {
     /// are rewritten, the absence is simply read as "the shared home" instead of
     /// "whatever is active", which would send an old Codex thread looking for
     /// itself in an account database that has never heard of it.
-    pub(crate) fn spawn_account<'a>(
-        &'a self,
-        task_id: &str,
-    ) -> crate::daemon::accounts::SpawnAccount<'a> {
+    pub(crate) fn spawn_account<'a>(&'a self, task_id: &str) -> SpawnAccount<'a> {
         let Some(task) = self.tasks.get(task_id) else {
-            return crate::daemon::accounts::SpawnAccount::Active;
+            return SpawnAccount::Active;
         };
         let executor = self
             .advisor_executor_of(task_id)
@@ -370,27 +367,32 @@ impl Daemon {
     }
 }
 
-#[test]
-fn advisor_inherits_the_executors_home_only_until_it_has_its_own_session() {
-    let mut executor = Task::new("demo", "question", "codex", vec![]);
-    let mut advisor = Task::new("demo", "advice", "codex", vec![]);
-    executor.session_id = Some("legacy".into());
-    assert!(matches!(
-        session_account(&advisor, Some(&executor)),
-        SpawnAccount::SharedHome
-    ));
-    assert!(matches!(
-        session_account(&advisor, None),
-        SpawnAccount::Active
-    ));
-    executor.account_id = Some("pinned".into());
-    assert!(matches!(
-        session_account(&advisor, Some(&executor)),
-        SpawnAccount::Pinned("pinned")
-    ));
-    advisor.session_id = Some("existing".into());
-    assert!(matches!(
-        session_account(&advisor, Some(&executor)),
-        SpawnAccount::SharedHome
-    ));
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn advisor_inherits_the_executors_home_only_until_it_has_its_own_session() {
+        let mut executor = Task::new("demo", "question", "codex", vec![]);
+        let mut advisor = Task::new("demo", "advice", "codex", vec![]);
+        executor.session_id = Some("legacy".into());
+        assert!(matches!(
+            session_account(&advisor, Some(&executor)),
+            SpawnAccount::SharedHome
+        ));
+        assert!(matches!(
+            session_account(&advisor, None),
+            SpawnAccount::Active
+        ));
+        executor.account_id = Some("pinned".into());
+        assert!(matches!(
+            session_account(&advisor, Some(&executor)),
+            SpawnAccount::Pinned("pinned")
+        ));
+        advisor.session_id = Some("existing".into());
+        assert!(matches!(
+            session_account(&advisor, Some(&executor)),
+            SpawnAccount::SharedHome
+        ));
+    }
 }

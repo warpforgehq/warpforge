@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import type { AgentConfig, WorkflowMeta } from "../protocol";
 import { AgentLogo } from "./AgentLogo";
 import { SmithAvatar } from "./SmithAvatar";
-import type { TaskMode } from "./TaskComposeBar";
+import type { TaskMode } from "./WorkflowPicker";
 
 /**
  * Shows what pressing Start will actually do, as a strip of blocks rather than

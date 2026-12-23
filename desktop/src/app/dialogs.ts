@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import type { TaskMode } from "@/components/TaskComposeBar";
+import type { TaskMode } from "@/components/WorkflowPicker";
 import { useUi } from "@/store/ui";
 import type { FactorySeed } from "@/views/NewTaskDialog/FactoryItems";
 

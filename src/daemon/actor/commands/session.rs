@@ -111,15 +111,11 @@ impl Daemon {
                 peer_message,
                 reply,
             } => {
-                if let Some(reason) = self.runner_folder_busy_for(&task_id) {
-                    let _ = reply.send(Err(reason));
-                    return;
-                }
-                if let Some(reason) = self.workflow_follow_up_refusal(&task_id) {
-                    let _ = reply.send(Err(reason));
-                    return;
-                }
-                if let Some(reason) = self.borrowed_worktree_refusal(&task_id) {
+                if let Some(reason) = self
+                    .runner_folder_busy_for(&task_id)
+                    .or_else(|| self.workflow_follow_up_refusal(&task_id))
+                    .or_else(|| self.borrowed_worktree_refusal(&task_id))
+                {
                     let _ = reply.send(Err(reason));
                     return;
                 }
