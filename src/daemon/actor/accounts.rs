@@ -4,8 +4,24 @@ use anyhow::Result;
 
 use warpforge_protocol as wire;
 
+use crate::daemon::accounts::SpawnAccount;
 use crate::daemon::actor::{Daemon, Event};
 use crate::daemon::runtime::Ask as PersistAsk;
+use crate::daemon::task::Task;
+
+fn session_account<'a>(task: &'a Task, executor: Option<&'a Task>) -> SpawnAccount<'a> {
+    // Only the first spawn of a same-agent advisor inherits the executor's home.
+    let owner = if task.account_id.is_none() && task.session_id.is_none() {
+        executor.unwrap_or(task)
+    } else {
+        task
+    };
+    match (owner.account_id.as_deref(), owner.session_id.is_some()) {
+        (Some(id), _) => SpawnAccount::Pinned(id),
+        (None, true) => SpawnAccount::SharedHome,
+        (None, false) => SpawnAccount::Active,
+    }
+}
 
 impl Daemon {
     /// Enabled agent ids the orchestrator may delegate to (from the registry).
@@ -61,11 +77,11 @@ impl Daemon {
         let Some(task) = self.tasks.get(task_id) else {
             return crate::daemon::accounts::SpawnAccount::Active;
         };
-        match (task.account_id.as_deref(), task.session_id.is_some()) {
-            (Some(id), _) => crate::daemon::accounts::SpawnAccount::Pinned(id),
-            (None, true) => crate::daemon::accounts::SpawnAccount::SharedHome,
-            (None, false) => crate::daemon::accounts::SpawnAccount::Active,
-        }
+        let executor = self
+            .advisor_executor_of(task_id)
+            .and_then(|id| self.tasks.get(&id))
+            .filter(|parent| self.agent_id_of(&parent.agent) == self.agent_id_of(&task.agent));
+        session_account(task, executor)
     }
 
     /// Extra environment for an agent process: the selected account's home and
@@ -352,4 +368,29 @@ impl Daemon {
         }
         Ok(self.emit_accounts())
     }
+}
+
+#[test]
+fn advisor_inherits_the_executors_home_only_until_it_has_its_own_session() {
+    let mut executor = Task::new("demo", "question", "codex", vec![]);
+    let mut advisor = Task::new("demo", "advice", "codex", vec![]);
+    executor.session_id = Some("legacy".into());
+    assert!(matches!(
+        session_account(&advisor, Some(&executor)),
+        SpawnAccount::SharedHome
+    ));
+    assert!(matches!(
+        session_account(&advisor, None),
+        SpawnAccount::Active
+    ));
+    executor.account_id = Some("pinned".into());
+    assert!(matches!(
+        session_account(&advisor, Some(&executor)),
+        SpawnAccount::Pinned("pinned")
+    ));
+    advisor.session_id = Some("existing".into());
+    assert!(matches!(
+        session_account(&advisor, Some(&executor)),
+        SpawnAccount::SharedHome
+    ));
 }

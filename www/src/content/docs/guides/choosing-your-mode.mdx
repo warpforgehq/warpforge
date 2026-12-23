@@ -31,7 +31,7 @@ The short version:
 
 ## Start with an agent
 
-A regular project task has one agent, one conversation, [runtime tools](/reference/mcp-tools/#runtime--see-and-drive-the-running-app), [memory](/concepts/memory/), and `create_backlog_task`. The agent can also use [delegation tools](/reference/mcp-tools/#delegation), in your project folder or in a worktree. With an advisor, it handles the work itself. Pick its harness and model as usual.
+A regular project task has one agent, one conversation, [runtime tools](/reference/mcp-tools/#runtime--see-and-drive-the-running-app), [memory](/concepts/memory/), and `create_backlog_task`. The agent can also use [delegation tools](/reference/mcp-tools/#delegation), in your project folder or in a worktree. It can also [ask a second agent for advice](#ask-for-a-second-opinion) when you want that. Pick its harness and model as usual.
 
 **It works alone by default.** Most changes are one coherent piece of work, and the agent is told to do those itself. Delegation has real overhead: the agent has to describe the work well enough for another one with none of its context to do it. For a change it could have made directly, that description costs more than it saves.
 
@@ -44,17 +44,23 @@ A regular project task has one agent, one conversation, [runtime tools](/referen
 
 ---
 
-## Add an advisor
+## Ask for a second opinion
 
-An agent task can bring a second opinion along without turning into a pipeline. In New Task, turn on **Advisor** and pick its harness and model — usually the *other* one: Claude Code does the work and Codex advises, or the reverse, or a fast model works while a stronger one advises.
+You can bring in a second agent for advice at any point in an Agent conversation. Just say so:
 
-The agent doing the work gets one extra tool, [`ask_advisor`](/reference/mcp-tools/#ask_advisor), and is told to use it at three moments: **before a big design decision**, **when it's stuck after a couple of failed attempts**, and **before it declares the task done**. It asks, the advisor answers, and the working agent decides what to do with the answer.
+- "Get a second opinion on this approach before you start."
+- "Ask Codex what it thinks of this migration."
+- "Ask Claude with Opus whether this lock is safe."
 
-**The advisor knows the task, not just the diff.** A reviewer that only sees a diff can't tell whether the change does what you asked. The advisor gets your opening message as the goal, and every question comes with what happened since the last one: your recent messages, the working agent's recent messages, and the changed files — a few kilobytes, never the whole transcript. It works in the task's own checkout, so it can open any file or run `git diff` itself. And it's one conversation for the whole task, so it remembers what it said before.
+There is nothing to turn on or install. Your agent puts the question to an **advisor** with the [`ask_advisor`](/reference/mcp-tools/#ask_advisor) tool, reads the answer and carries on. It works in your project folder, in a worktree and in a chat without a project, and your agent can still delegate.
+
+**You choose who answers.** Name an agent, and a model if you like. If you don't, the first question goes to the same agent, model and account as the conversation, so nothing is spent elsewhere without you asking. The advisor stays for later questions. Naming another model continues its conversation; naming another agent starts a new advisor.
+
+**The advisor knows the task, not just the diff.** A reviewer that only sees a diff can't tell whether the change does what you asked. The advisor gets your opening message as the goal, and every question comes with what happened since the last one: your recent messages, the working agent's recent messages, and the changed files — a few kilobytes, never the whole transcript. It works in the task's own checkout, uncommitted changes included, so it can open any file or run `git diff` itself. And it's one conversation, so it remembers what it said before.
 
 **It can't change anything.** Its requests to edit files or run commands are denied automatically, its harness is switched to read-only where it has such a mode (Codex's read-only mode, Claude Code's plan mode), and its Warpforge tools are the ones that only read.
 
-**Where you see it.** Each consultation appears in the chat as a collapsed **Asked advisor** block — expand it for the question and the answer. The advisor's own conversation stays out of your sidebar; open it from the block when you want to see how it got there. The task header shows which advisor the task has.
+**Where you see it.** Each consultation appears in the chat as a collapsed **Asked advisor** block — expand it for the question and the answer. The advisor's own conversation stays out of your sidebar; open it from the block when you want to see how it got there. Once you have asked, the task header shows the advisor.
 
 **Reach for it when:**
 
@@ -63,16 +69,17 @@ The agent doing the work gets one extra tool, [`ask_advisor`](/reference/mcp-too
 - You'd reach for a review pipeline, except the change is small enough that one pass of advice is enough.
 
 <Aside type="caution" title="What an advisor costs">
-  Every question is a turn for a second agent — often a bigger model reading the code — on that agent's own quota. The cost of each answer is shown on its block when the harness reports it. Nothing is asked automatically: the working agent decides when to consult, the advisor's session only starts on the first question, and an advisor that's never asked costs nothing.
+  Every question is a full turn for a second agent reading the code, on the quota of whichever agent answers. The cost of each answer is shown on its block when the harness reports it. Your agent is told to ask only when you ask for a second opinion, and the advisor's session starts on the first question, so a conversation without one costs nothing extra.
 </Aside>
 
 **Limits:**
 
-- Agent tasks only — not pipelines. An advised agent works alone: it does not delegate or start workflows.
+- Agent conversations only. Sub-agents and pipeline stages can't ask, and an advisor can't ask another advisor.
 - Three questions per turn of the working agent; a fourth is refused until its next turn.
 - An answer that takes longer than 15 minutes is given up on, and the working agent carries on without it.
 - If the advisor's account is known to be out of quota, the question is refused rather than left to fail.
 - It's advice. Nothing checks that the working agent follows it.
+- A task you started with an advisor in an earlier version keeps it, and its agent still consults on its own.
 
 ---
 
@@ -137,7 +144,7 @@ That's usually the shape of a big task done well: **one lead, mostly single sub-
 | --- | --- |
 | One coherent change | Agent |
 | You want to steer turn by turn | Agent |
-| One agent should do it, but you want a second opinion on the way | Agent + advisor |
+| One agent should do it, but you want a second opinion on the way | Agent — [ask for one](#ask-for-a-second-opinion) |
 | You're still exploring the problem | Agent |
 | Independent parts that won't collide | Agent — ask it to split the work |
 | You want different harnesses on different pieces | Agent — name the harnesses |

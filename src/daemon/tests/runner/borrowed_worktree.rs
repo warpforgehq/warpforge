@@ -378,3 +378,71 @@ async fn nothing_but_the_leads_own_delegation_gets_its_worktree() {
     assert_ne!(task.worktree.as_deref(), Some(s.worktree.as_str()));
     s.daemon.shutdown().await;
 }
+
+/// The advisor of a lead in a worktree reads that worktree, stays out of the
+/// lead's agents, and leaves delegation and the project folder alone.
+#[tokio::test]
+async fn an_advisor_reads_the_leads_worktree_and_is_not_one_of_its_agents() {
+    let mut s = lead_in_a_worktree().await;
+    let opening = s.prompts()[0]["text"].as_str().unwrap().to_string();
+    assert!(!opening.contains("This task has an advisor"), "{opening}");
+    let ask = |task: &str| json!({ "task_id": task, "question": "Is this safe?" });
+    let reply = try_rpc(&s.daemon, "advisor.ask", ask(&s.lead))
+        .await
+        .unwrap();
+    assert_eq!(reply["status"], "answered", "{reply}");
+    assert_eq!(reply["agent"], s.agent, "the lead's own agent by default");
+    let asked = s.prompts().last().unwrap().clone();
+    assert_eq!(asked["cwd"], s.worktree);
+    assert_eq!(asked["lead"], UNCOMMITTED);
+    assert_eq!(asked["mode"], "advisor");
+
+    let lead = find_task(&s.daemon, &s.lead).await.unwrap();
+    let advisor = lead.advisor.unwrap().task_id.unwrap();
+    let record = find_task(&s.daemon, &advisor).await.unwrap();
+    assert_eq!(record.worktree, None);
+    let owned = json!({ "parent_task_id": s.lead });
+    let listed = rpc(&s.daemon, "orchestrator.listAgents", owned).await;
+    assert_eq!(listed["agents"], json!([]));
+
+    s.restart().await;
+    let child = s.sub_agent("write the docs").await;
+    let done = |t: &Task| t.status == TaskStatus::Waiting;
+    let task = wait_task(&s.daemon, &child, "the sub-agent", done).await;
+    assert_eq!(task.worktree.as_deref(), Some(s.worktree.as_str()));
+    for worker in [&child, &advisor] {
+        let refused = try_rpc(&s.daemon, "advisor.ask", ask(worker))
+            .await
+            .unwrap();
+        assert_eq!(refused["status"], "refused", "{refused}");
+    }
+
+    s.daemon
+        .set_task_status(&advisor, TaskStatus::Running)
+        .await;
+    let archive = json!({ "task_id": s.lead, "remove_worktree": true });
+    let refused = try_rpc(&s.daemon, "task.archive", archive).await;
+    assert!(refused.unwrap_err().contains("finish its turn"));
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    s.daemon
+        .send(Command::Runner(RunnerCommand::FolderReserve {
+            project: "demo".into(),
+            reply: tx,
+        }))
+        .await;
+    rx.await
+        .unwrap()
+        .expect("the advisor is not in the project folder");
+    s.daemon
+        .set_task_status(&advisor, TaskStatus::Waiting)
+        .await;
+    let reply = try_rpc(&s.daemon, "advisor.ask", ask(&s.lead)).await;
+    assert_eq!(
+        reply.unwrap()["status"],
+        "answered",
+        "while the folder switches"
+    );
+    s.daemon.delete_task(&advisor).await.unwrap();
+    s.assert_worktree_kept().await;
+    s.daemon.shutdown().await;
+}

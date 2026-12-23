@@ -97,7 +97,7 @@ export interface TaskInfo {
    *  sends them all at once, joined into a single prompt; that call errors
    *  when this is already empty — nothing is left to hurry along. */
   queuedPrompts?: QueuedPrompt[];
-  /** The advisor this task's agent may consult, when one was picked at creation. */
+  /** The advisor this task's agent consults, once it has one. */
   advisor?: TaskAdvisor | null;
 }
 

@@ -27,6 +27,8 @@
 //!   question (`need_user_input`).
 //! - `decide_workflow(task_id, decision, rounds?, note?)` — decide what an
 //!   owned pipeline does once it has exhausted its review rounds.
+//! - `ask_advisor(question, context?, agent?, model?)` — a read-only second
+//!   agent's advice, for the conversation the user works in.
 //!
 //! Environment (set by the daemon when it starts the session; legacy daemons
 //! set the `WF_ORCH_*` spellings instead):

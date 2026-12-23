@@ -30,8 +30,7 @@ applies; it is never turned on by default.
 
 **2. A lead delegates from its own worktree too.** *(Amended 2026-12-23 by
 0041; a lead in a worktree first worked alone.)* Its children borrow that
-worktree. Advised tasks keep working alone: an advisor and delegation stay
-exclusive.
+worktree. An advisor and delegation were exclusive until 0042.
 
 **3. A run belongs to the task that started it.** A Factory task from
 `spawn_workflow` keeps `parent_task_id` = the originating task, from the queue

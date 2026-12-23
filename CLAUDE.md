@@ -103,7 +103,8 @@ lib/                  — Utilities (38 files: sessionActivity, sessionTiming, e
 - **UI state:** Zustand store with localStorage persistence (panels, toggles, view)
 - **Agent mode:** a `lead` task works alone by default and can delegate over MCP
   (`spawn_agent`, `spawn_workflow`). From a worktree, delegated work borrows that
-  worktree. See `docs/adr/0039` and `docs/adr/0041`.
+  worktree. It can also ask a read-only advisor (`ask_advisor`) when the user wants
+  a second opinion. See `docs/adr/0039`, `docs/adr/0041` and `docs/adr/0042`.
 - **Factory:** pick a configured pipeline (`.warpforge/workflows/*.yaml`) in New
   Task; the daemon runs `plan? → implement → verify? → review ⇄ fix` as child tasks,
   asks you at barriers (stage question, review limit), and supports

@@ -1,5 +1,6 @@
 //! Server dispatcher topic: orchestration.
 
+use crate::daemon::actor::advisor::ADVISOR_ORIGIN;
 use crate::daemon::actor::DaemonHandle;
 use crate::daemon::wire as wireconv;
 use serde_json::json;
@@ -33,6 +34,7 @@ pub(super) async fn orchestrator_list_agents(
         .into_iter()
         .filter(|task| {
             task.parent_task_id.as_deref() == Some(parent_task_id.as_str())
+                && task.origin.as_deref() != Some(ADVISOR_ORIGIN)
                 && project
                     .as_deref()
                     .is_none_or(|project| task.project == project)

@@ -32,7 +32,8 @@ pub(crate) fn forget_inherited_session() {
 pub(crate) enum BridgeMode {
     Single,
     Orchestrator,
-    /// A single session that may consult its advisor (`ask_advisor`).
+    /// May consult an advisor but not delegate: a chat, or a task created with
+    /// an advisor.
     Advised,
     /// An advisor's own session: read-only tools only.
     Advisor,
@@ -74,6 +75,11 @@ impl BridgeMode {
             self,
             BridgeMode::Thread | BridgeMode::Work | BridgeMode::SmithOrchestrator
         )
+    }
+
+    /// @returns whether the session may call `ask_advisor`
+    pub(crate) fn may_consult(self) -> bool {
+        self.is_orchestrator() || self == BridgeMode::Advised
     }
 
     fn parse(value: Option<&str>) -> Self {

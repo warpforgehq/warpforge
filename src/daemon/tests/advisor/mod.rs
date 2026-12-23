@@ -3,6 +3,8 @@ use crate::daemon::actor::advisor::{AdvisorAnswer, AdvisorTicket};
 use tokio::sync::oneshot;
 use warpforge_protocol as wire;
 
+mod on_request;
+
 const ADVISOR: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/fixtures/mock-acp-advisor.mjs"
@@ -17,7 +19,15 @@ struct Setup {
     events: tokio::sync::broadcast::Receiver<Event>,
     executor: String,
     log: std::path::PathBuf,
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
+}
+
+impl Setup {
+    /// Stop the daemon and open its database again.
+    async fn restart(&mut self) {
+        self.daemon.shutdown().await;
+        self.daemon = open_daemon(self.dir.path(), Vec::new()).await;
+    }
 }
 
 pub(super) fn read_only_capable() -> wire::ConfigOption {
@@ -36,36 +46,72 @@ pub(super) fn read_only_capable() -> wire::ConfigOption {
     }
 }
 
-/// An executor that has finished its first turn, with the mock advisor
-/// registered as agent `mockadv`.
-async fn advised_task(limits: Vec<wire::AgentAccountLimits>) -> Setup {
-    let dir = tempfile::tempdir().unwrap();
-    let log = dir.path().join("advisor.log");
+fn models(values: &[&str]) -> wire::ConfigOption {
+    wire::ConfigOption {
+        id: "model".into(),
+        name: "Model".into(),
+        category: Some("model".into()),
+        current_value: values[0].into(),
+        options: values
+            .iter()
+            .map(|value| wire::ConfigChoice {
+                value: (*value).into(),
+                name: (*value).into(),
+            })
+            .collect(),
+    }
+}
+
+/// A daemon on `dir`'s database with mock advisors `mockadv` and `other`, and
+/// `off`, which is disabled. Each logs to `<id>.log`.
+async fn open_daemon(dir: &std::path::Path, limits: Vec<wire::AgentAccountLimits>) -> DaemonHandle {
     let projects = vec![crate::registry::ProjectEntry {
         name: "demo".into(),
-        path: dir.path().to_string_lossy().into_owned(),
+        path: dir.to_string_lossy().into_owned(),
         added_at: "0".into(),
         port_range: None,
         port_range_override: None,
     }];
-    let store = Store::open_at(std::path::Path::new(":memory:")).ok();
-    let daemon = Daemon::spawn(projects, store);
-    let mut events = daemon.subscribe();
-    daemon
-        .send(Command::UpdateAgents {
-            agents: vec![wire::AgentConfig {
-                id: "mockadv".into(),
-                display_name: "Mock advisor".into(),
-                acp_command: format!("node {ADVISOR} {}", log.display()),
-                enabled: true,
-                models: vec![read_only_capable()],
-                last_model: None,
-            }],
-        })
-        .await;
+    let daemon = Daemon::spawn(projects, Store::open_at(&dir.join("warpforge.db")).ok());
+    let agent = |id: &str, enabled: bool| wire::AgentConfig {
+        id: id.into(),
+        display_name: format!("Mock {id}"),
+        acp_command: format!("node {ADVISOR} {}", dir.join(format!("{id}.log")).display()),
+        enabled,
+        models: vec![read_only_capable(), models(&["small", "large"])],
+        last_model: None,
+    };
+    let agents = vec![
+        agent("mockadv", true),
+        agent("other", true),
+        agent("off", false),
+    ];
+    daemon.send(Command::UpdateAgents { agents }).await;
     daemon
         .send(Command::AgentLimitsUpdated { accounts: limits })
         .await;
+    daemon
+}
+
+/// A task from before consultation was built in: created with an advisor and
+/// without the lead's tools.
+async fn advised_task(limits: Vec<wire::AgentAccountLimits>) -> Setup {
+    let pick = wire::AdvisorPick {
+        agent: "mockadv".into(),
+        model: None,
+    };
+    executor(limits, Some(pick), &[]).await
+}
+
+/// An executor that has finished its first turn.
+async fn executor(
+    limits: Vec<wire::AgentAccountLimits>,
+    advisor: Option<wire::AdvisorPick>,
+    tags: &[&str],
+) -> Setup {
+    let dir = tempfile::tempdir().unwrap();
+    let daemon = open_daemon(dir.path(), limits).await;
+    let mut events = daemon.subscribe();
     let (tx, rx) = oneshot::channel();
     daemon
         .send(Command::CreateTask {
@@ -73,7 +119,7 @@ async fn advised_task(limits: Vec<wire::AgentAccountLimits>) -> Setup {
             kind: Default::default(),
             prompt: "Build the parser".into(),
             agent: format!("node {EXECUTOR}"),
-            tags: Vec::new(),
+            tags: tags.iter().map(|tag| tag.to_string()).collect(),
             include_runtime_context: false,
             worktree: false,
             worktree_base: Default::default(),
@@ -84,10 +130,7 @@ async fn advised_task(limits: Vec<wire::AgentAccountLimits>) -> Setup {
             backlog_item_id: None,
             origin: None,
             start: true,
-            advisor: Some(wire::AdvisorPick {
-                agent: "mockadv".into(),
-                model: None,
-            }),
+            advisor,
             smith_id: None,
             checkout: None,
             reply: tx,
@@ -109,18 +152,32 @@ async fn advised_task(limits: Vec<wire::AgentAccountLimits>) -> Setup {
         daemon,
         events,
         executor,
-        log,
-        _dir: dir,
+        log: dir.path().join("mockadv.log"),
+        dir,
     }
 }
 
 async fn ask(daemon: &DaemonHandle, task: &str, question: &str) -> Result<AdvisorAnswer, String> {
+    ask_agent(daemon, task, question, None, None).await
+}
+
+async fn ask_agent(
+    daemon: &DaemonHandle,
+    task: &str,
+    question: &str,
+    agent: Option<&str>,
+    model: Option<&str>,
+) -> Result<AdvisorAnswer, String> {
     let (tx, rx) = oneshot::channel();
     daemon
         .send(Command::AdvisorAsk {
-            task_id: task.into(),
-            question: question.into(),
-            context: None,
+            request: wire::AdvisorQuestion {
+                task_id: task.into(),
+                question: question.into(),
+                context: None,
+                agent: agent.map(str::to_string),
+                model: model.map(str::to_string),
+            },
             reply: tx,
         })
         .await;
@@ -233,7 +290,7 @@ async fn the_advisor_is_one_read_only_session_that_answers_in_the_executors_chat
     setup.daemon.shutdown().await;
 }
 
-/// A turn gets three questions; a task without an advisor gets none.
+/// A turn gets three questions; a task that works alone gets none.
 #[tokio::test]
 async fn questions_are_capped_per_turn() {
     let setup = advised_task(Vec::new()).await;
@@ -247,7 +304,7 @@ async fn questions_are_capped_per_turn() {
     let other = daemon
         .create_task(
             "demo",
-            "no advisor here",
+            "works alone",
             &format!("node {EXECUTOR}"),
             vec![],
             false,
@@ -260,7 +317,7 @@ async fn questions_are_capped_per_turn() {
         )
         .await;
     let refused = ask(daemon, &other, "anyone?").await.unwrap_err();
-    assert!(refused.contains("no advisor"), "{refused}");
+    assert!(refused.contains("cannot ask an advisor"), "{refused}");
     setup.daemon.shutdown().await;
 }
 
@@ -283,9 +340,13 @@ async fn an_answer_outlives_the_wait_that_gave_up_on_it() {
     let (tx, rx) = oneshot::channel();
     daemon
         .send(Command::AdvisorAsk {
-            task_id: executor.into(),
-            question: "Slow one?".into(),
-            context: Some("tried twice".into()),
+            request: wire::AdvisorQuestion {
+                task_id: executor.into(),
+                question: "Slow one?".into(),
+                context: Some("tried twice".into()),
+                agent: None,
+                model: None,
+            },
             reply: tx,
         })
         .await;

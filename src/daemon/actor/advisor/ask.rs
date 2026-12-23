@@ -9,6 +9,7 @@ use super::prompt::{consultation_prompt, digest, Digest};
 use super::{
     AdvisorTicket, Consultation, ADVISOR_ORIGIN, DEADLINE, MAX_QUESTIONS_PER_TURN, SHORT_WAIT,
 };
+use crate::daemon::accounts::SpawnAccount;
 use crate::daemon::acp::TurnInitiator;
 use crate::daemon::actor::{Command, Daemon, Event};
 use crate::daemon::task::TaskStatus;
@@ -18,13 +19,23 @@ const GIT_STATUS_TIMEOUT: Duration = Duration::from_secs(10);
 impl Daemon {
     pub(super) fn advisor_ask(
         &mut self,
-        task_id: &str,
-        question: String,
-        context: Option<String>,
+        request: warpforge_protocol::AdvisorQuestion,
     ) -> Result<AdvisorTicket, String> {
-        let Some(advisor) = self.tasks.get(task_id).and_then(|t| t.advisor.clone()) else {
-            return Err("This task has no advisor.".into());
-        };
+        let warpforge_protocol::AdvisorQuestion {
+            task_id,
+            question,
+            context,
+            agent,
+            model,
+        } = request;
+        let task_id = task_id.as_str();
+        if !self.session_bridge_mode(task_id).may_consult() {
+            return Err(
+                "This session cannot ask an advisor: only the conversation the user works \
+                 in can, not an agent working for it."
+                    .into(),
+            );
+        }
         if question.trim().is_empty() {
             return Err("Ask a question: `question` is empty.".into());
         }
@@ -42,10 +53,12 @@ impl Daemon {
                  the most one turn allows. Decide with what you have, or ask the user."
             ));
         }
-        let account = self.spawn_account(advisor.task_id.as_deref().unwrap_or_default());
+        let advisor = self.pick_advisor(task_id, agent.as_deref(), model.as_deref())?;
+        let account = self.advisor_account(task_id, &advisor);
         if let Some(reason) = self.dispatch_refusal(&advisor.agent, account) {
             return Err(format!("The advisor cannot start: {reason}."));
         }
+        self.set_advisor(task_id, advisor);
         self.advisors.next_id += 1;
         let id = self.advisors.next_id;
         let wait = self.advisor_wait_window(task_id);
@@ -113,6 +126,11 @@ impl Daemon {
         let store = self.store.clone();
         let cmd_tx = self.cmd_tx.clone();
         let cwd = self.task_repo_path(executor);
+        let advisor = self
+            .tasks
+            .get(executor)
+            .and_then(|task| task.advisor.as_ref()?.task_id.clone())
+            .filter(|child| self.tasks.contains_key(child));
         let executor = executor.to_string();
         tokio::spawn(async move {
             persist.flush().await;
@@ -130,7 +148,7 @@ impl Daemon {
                 .send(Command::AdvisorContextReady {
                     executor,
                     consultation,
-                    digest: digest(&updates, &status),
+                    digest: digest(&updates, &status, advisor.as_deref()),
                 })
                 .await;
         });
@@ -198,11 +216,16 @@ impl Daemon {
             "" => "Advisor".to_string(),
             title => format!("Advisor · {title}"),
         };
+        let account = match self.advisor_account(executor, advisor) {
+            SpawnAccount::Pinned(id) => Some(id.to_string()),
+            _ => None,
+        };
         let mut task = self.new_task(&project, &text, &advisor.agent, vec![ADVISOR_ORIGIN.into()]);
         task.title = title;
         task.parent_task_id = Some(executor.to_string());
         task.origin = Some(ADVISOR_ORIGIN.to_string());
         task.model = advisor.model.clone();
+        task.account_id = account;
         let child = task.id.clone();
         self.tasks.insert(child.clone(), task.clone());
         self.persist(&task);

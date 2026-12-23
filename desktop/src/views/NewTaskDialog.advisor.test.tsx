@@ -81,58 +81,25 @@ afterEach(() => {
   useUi.setState({ openTaskId: null });
 });
 
-describe("NewTaskDialog advisor", () => {
-  it("sends no advisor unless one was turned on", async () => {
-    const user = userEvent.setup();
-    renderDialog();
+describe("NewTaskDialog without an advisor choice", () => {
+  it.each([false, true])(
+    "starts a lead with worktree=%s and offers no advisor",
+    async (worktree) => {
+      useUi.setState({ newTaskWorktree: worktree });
+      const user = userEvent.setup();
+      renderDialog();
 
-    expect(screen.getByRole("button", { name: "Advisor" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
-    await user.type(screen.getByPlaceholderText("What should the agent do?"), "Ship it");
-    await user.click(screen.getByRole("button", { name: "Start task" }));
+      expect(screen.queryByRole("button", { name: /advisor/i })).toBeNull();
+      expect(screen.getByText(/delegates or starts a review workflow/)).toHaveTextContent(
+        "Ask for a second opinion any time.",
+      );
+      await user.type(screen.getByPlaceholderText("What should the agent do?"), "Go");
+      await user.click(screen.getByRole("button", { name: "Start task" }));
 
-    await waitFor(() => expect(createParams().prompt).toBe("Ship it"));
-    expect(createParams().advisor).toBeUndefined();
-  });
-
-  it("defaults to another harness and sends the picked model", async () => {
-    const user = userEvent.setup();
-    renderDialog();
-
-    await user.click(screen.getByRole("button", { name: "Advisor" }));
-    expect(screen.getByRole("button", { name: "Advisor harness" })).toHaveTextContent("Codex");
-    await user.click(screen.getByRole("button", { name: "Advisor model: Default" }));
-    await user.click(screen.getByRole("button", { name: "gpt-5" }));
-    await user.type(screen.getByPlaceholderText("What should the agent do?"), "Ship it");
-    await user.click(screen.getByRole("button", { name: "Start task" }));
-
-    await waitFor(() => expect(createParams().advisor).toEqual({ agent: "codex", model: "gpt-5" }));
-  });
-
-  it("starts an advised task without the lead's delegation", async () => {
-    const user = userEvent.setup();
-    renderDialog();
-
-    await user.click(screen.getByRole("button", { name: "Advisor" }));
-    await user.type(screen.getByPlaceholderText("What should the agent do?"), "Go");
-    await user.click(screen.getByRole("button", { name: "Start task" }));
-
-    await waitFor(() => expect(createParams().prompt).toBe("Go"));
-    expect(createParams().advisor).toEqual(expect.objectContaining({ agent: "codex" }));
-    expect(createParams().tags).not.toContain("lead");
-  });
-
-  it("starts a lead when no advisor is picked", async () => {
-    const user = userEvent.setup();
-    renderDialog();
-
-    await user.type(screen.getByPlaceholderText("What should the agent do?"), "Go");
-    await user.click(screen.getByRole("button", { name: "Start task" }));
-
-    await waitFor(() => expect(createParams().prompt).toBe("Go"));
-    expect(createParams().advisor).toBeUndefined();
-    expect(createParams().tags).toContain("lead");
-  });
+      await waitFor(() => expect(createParams().prompt).toBe("Go"));
+      expect(createParams()).not.toHaveProperty("advisor");
+      expect(createParams().tags).toContain("lead");
+      expect(createParams().worktree).toBe(worktree);
+    },
+  );
 });

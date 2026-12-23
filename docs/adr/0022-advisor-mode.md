@@ -1,6 +1,6 @@
 # 0022 — An advisor is a hidden, read-only child session the executor consults
 
-**Status:** accepted (2026-09-29)
+**Status:** accepted (2026-09-29) · who may ask, when and whom is amended by 0042
 
 ## Context
 
@@ -28,6 +28,7 @@ task records no `worktree`, because deleting, archiving or merging a task
 removes the worktree it records.
 
 **The executor learns about the advisor at session start, not per turn.**
+*(Amended 2026-12-23 by 0042: only in a task created with an advisor.)*
 `EXECUTOR_NUDGE` is prepended to the opening prompt the way the runtime and
 memory preambles are (`start_session`), telling it to consult before a big
 design decision, when stuck, and before declaring the task done. v1 has no
@@ -99,8 +100,9 @@ Per-agent spend still counts the advisor under its own agent.
 - **Relying on the harness's tool-call rendering for the chat block.** Whether
   a tool result is shown, and how, differs per harness; the daemon writes its
   own record.
-- **An advisor for orchestrator or workflow tasks.** `task.create` refuses the
-  combination; both already have their own second opinions.
+- **An advisor for workflow tasks.** `task.create` refuses the combination; a
+  pipeline has its own reviewers. Orchestrator tasks were refused too, until
+  0042.
 
 ## Invariants
 

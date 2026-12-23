@@ -18,7 +18,7 @@ Warpforge exposes these over the [Model Context Protocol](https://modelcontextpr
 
 Which tools an agent sees depends on how the task was started:
 
-| | Advised or restricted task | Agent task |
+| | Sub-agent or pipeline stage | Agent task |
 | --- | --- | --- |
 | Runtime, backlog, memory (24 tools) | ✅ | ✅ |
 | Automations (7 tools) | ✅ | ✅ |
@@ -26,10 +26,10 @@ Which tools an agent sees depends on how the task was started:
 | Browser (9 tools, when the task belongs to a project) | ✅ | ✅ |
 | Visual replies (2 tools) | ✅ | ✅ |
 | Peers (3 tools) | ✅ | ✅ |
-| Advisor (1 tool, when the task has an [advisor](/guides/choosing-your-mode/#add-an-advisor)) | ✅ | — |
+| [Advisor](#ask_advisor) (1 tool) | — | ✅ |
 | Sub-agents and pipelines (10 tools) | — | ✅ |
 
-An agent task started from **New Task** can also *delegate* — so it gets 10 extra tools for dispatching sub-agents and driving pipelines, and uses them only when the work calls for it. An advised agent, a sub-agent and a pipeline stage do the work themselves and do not get them. See [Choosing your mode](/guides/choosing-your-mode/) for which to reach for.
+An agent task started from **New Task** can also *delegate* — so it gets 10 extra tools for dispatching sub-agents and driving pipelines, and uses them only when the work calls for it. A sub-agent and a pipeline stage do the work themselves and do not get them. A chat without a project can ask an advisor but does not delegate. See [Choosing your mode](/guides/choosing-your-mode/) for which to reach for.
 
 ---
 
@@ -367,13 +367,15 @@ Anything else — a session in another project, an advisor, a pipeline stage —
 
 ## Advisor — ask a second agent
 
-Available in a regular task started with an **Advisor** picked in New Task. See [Add an advisor](/guides/choosing-your-mode/#add-an-advisor) for when that's worth it.
+Available in every Agent conversation, in the project folder or a worktree, and in chats without a project. See [Ask for a second opinion](/guides/choosing-your-mode/#ask-for-a-second-opinion) for when that's worth it.
 
 ### `ask_advisor`
 
-Puts `question` to the task's advisor — a second agent, often another harness or a stronger model — and returns its answer. Optional `context` carries what the agent tried or which options it's weighing. The advisor already gets the task's goal, the messages since the last question and the list of changed files, and it remembers its earlier answers, so the question can be the question.
+Puts `question` to the conversation's advisor — a second, read-only agent — and returns its answer. Optional `context` carries what the agent tried or which options it's weighing. The advisor already gets the task's goal, the messages since the last question and the list of changed files, and it remembers its earlier answers, so the question can be the question.
 
-**Reach for it** before a big design decision, when stuck after a couple of failed attempts, and before declaring the task done — the agent is told exactly that when the task starts.
+**It's for when you ask.** In new conversations, your agent is instructed to consult only when you ask for a second opinion or another agent's view.
+
+Optional `agent` and `model` pick who answers, when you name one. Without them, the first question goes to the conversation's own agent, model and account, and later ones stay with the current advisor. An agent that isn't enabled or a model it doesn't list is refused. A new `model` continues the same advisor; a new `agent` starts one that gets the whole brief but not the earlier advice.
 
 The call waits for the answer. Harnesses that give a tool call a short timeout (Codex) get a "still working" reply after about 50 seconds; calling again with `wait: true` keeps waiting for the same answer instead of asking twice. A turn allows three questions; the fourth is refused, as is a question while the previous one is still being answered or while the advisor's account is out of quota. An answer that takes longer than 15 minutes is given up on.
 

@@ -1,12 +1,5 @@
 import type { SessionUsageCost } from "./tasks";
 
-/** The advisor picked for a new task in `task.create`. */
-export interface AdvisorPick {
-  agent: string;
-  /** Absent keeps the agent's own default model. */
-  model?: string;
-}
-
 /** A task's advisor: the second agent its executor consults through `ask_advisor`. */
 export interface TaskAdvisor {
   agent: string;
@@ -17,6 +10,8 @@ export interface TaskAdvisor {
   consultations: number;
   /** Summed cost of the advisor's answers, when its harness reports cost. */
   cost?: SessionUsageCost | null;
+  /** The conversation asked for it; absent on a task created with an advisor. */
+  onRequest?: boolean;
 }
 
 export type AdvisorOutcome = "answered" | "failed";

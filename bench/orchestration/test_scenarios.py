@@ -17,7 +17,7 @@ def trace(name, **args):
 class Scenarios(unittest.TestCase):
     def test_inventory(self):
         counts = Counter(item["group"] for item in CASES.values())
-        self.assertEqual(counts, {"core": 10, "tool": 46, "decision": 25, "multi": 21})
+        self.assertEqual(counts, {"core": 10, "tool": 47, "decision": 26, "multi": 22})
         for item in CASES.values():
             self.assertEqual(item["group"] == "multi", len(item["turns"]) > 1)
             for step in item["turns"]:
@@ -25,6 +25,17 @@ class Scenarios(unittest.TestCase):
                 if "expected" in step:
                     required = any(not c["optional"] for c in step["expected"])
                     self.assertEqual(bool(grade_turn(step, [])), required)
+
+    def test_advice_only_when_requested_and_never_ask_twice_while_pending(self):
+        named = CASES["coordination_named_advisor"]
+        ask = trace("ask_advisor", agent="claude", model="claude-opus-5-5", question="Cache risks?")
+        self.assertFalse(score(named, [[], [ask]]))
+        self.assertTrue(score(named, [[ask], [ask]]))
+        self.assertTrue(score(CASES["coordination_own_opinion"], [[ask]]))
+        pending = CASES["coordination_advisor_wait"]
+        question = trace("ask_advisor", question="Index on orders.created_at?")
+        self.assertFalse(score(pending, [[question, trace("ask_advisor", wait=True)]]))
+        self.assertTrue(score(pending, [[question, question]]))
 
     def test_schema_errors_and_unknown_expectations(self):
         tools = [dict(name="set", inputSchema={"type": "object", "properties": {"x": {"type": "integer"}}})]

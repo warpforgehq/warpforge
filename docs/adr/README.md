@@ -53,3 +53,4 @@ stale and then misleads.
 | [0039](0039-unified-task-modes.md) | One Agent mode that delegates when it helps; runs belong to the task that started them |
 | [0040](0040-new-task-starting-branch.md) | New Task switches the project folder only on an explicit branch pick |
 | [0041](0041-borrowed-worktrees.md) | Delegated work borrows its lead's worktree, and only the owner removes it |
+| [0042](0042-advice-on-request.md) | Every Agent conversation can ask an advisor, and only when the person wants one |

@@ -56,7 +56,7 @@ pub(super) fn method_runs_concurrently(method: &wire::Method) -> bool {
             | RuntimeList { .. }
             | BrowserAct { .. }
             | HtmlPreview { .. }
-            | AdvisorAsk { .. }
+            | AdvisorAsk(_)
             | AdvisorWait { .. }
             | TaskListWorktrees { .. }
             | WorktreeList { .. }

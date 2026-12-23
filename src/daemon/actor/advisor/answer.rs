@@ -10,7 +10,7 @@ impl Daemon {
     /// An advisor's turn ended. Only the turn that answered the pending
     /// question closes it; its closing message is the advice.
     pub(crate) fn advisor_turn_ended(&mut self, task_id: &str, success: bool) {
-        let Some(executor) = self.advisor_executor_of(task_id) else {
+        let Some(executor) = self.current_advisor_executor(task_id) else {
             return;
         };
         let answering = self
@@ -37,14 +37,15 @@ impl Daemon {
 
     /// The advisor's session died; a pending consultation fails with it.
     pub(crate) fn advisor_session_failed(&mut self, task_id: &str, reason: &str) {
-        let Some(executor) = self.advisor_executor_of(task_id) else {
+        let Some(executor) = self.current_advisor_executor(task_id) else {
             return;
         };
         if self
             .advisors
             .states
             .get(&executor)
-            .is_some_and(|state| state.pending.is_some())
+            .and_then(|state| state.pending.as_ref())
+            .is_some_and(|pending| pending.dispatched)
         {
             self.finish_consultation(&executor, Err(format!("the advisor failed: {reason}")));
         }

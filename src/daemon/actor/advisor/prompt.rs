@@ -3,7 +3,8 @@
 
 use warpforge_protocol as wire;
 
-/// Added to the executor's opening prompt when its task has an advisor.
+/// Added to the opening prompt of a task created with an advisor. Every other
+/// session learns about `ask_advisor` from the tool's own description.
 pub(crate) const EXECUTOR_NUDGE: &str = "\
 This task has an advisor: a second agent, with a read-only view of this \
 checkout, that you can consult with the ask_advisor(question, context?) tool. \
@@ -43,14 +44,22 @@ pub(crate) struct Digest {
     pub(crate) changed_files: String,
 }
 
-/// Summarise the executor's transcript since its last consultation.
+/// Summarise the executor's transcript since this advisor's last consultation.
 /// @param updates the executor's whole persisted transcript, oldest first
 /// @param status the checkout's `git status --short` output
+/// @param advisor the advisor's task, or None for one not started yet
 /// @returns the bounded digest
-pub(crate) fn digest(updates: &[wire::SessionUpdate], status: &str) -> Digest {
+pub(crate) fn digest(
+    updates: &[wire::SessionUpdate],
+    status: &str,
+    advisor: Option<&str>,
+) -> Digest {
     let since = updates
         .iter()
-        .rposition(|update| matches!(update, wire::SessionUpdate::AdvisorConsultation { .. }))
+        .rposition(|update| {
+            matches!(update, wire::SessionUpdate::AdvisorConsultation { advisor_task_id, .. }
+                if Some(advisor_task_id.as_str()) == advisor)
+        })
         .map_or(0, |index| index + 1);
     let mut user_messages = Vec::new();
     let mut executor_messages: Vec<String> = Vec::new();
@@ -259,7 +268,9 @@ mod tests {
             said("Comments now "),
             said("skip to end of line."),
         ];
-        let digest = digest(&updates, " M src/lexer.rs\n");
+        let started_later = digest(&updates, "", Some("t_other"));
+        assert_eq!(started_later.user_messages.len(), 2, "it has seen nothing");
+        let digest = digest(&updates, " M src/lexer.rs\n", Some("t_adv"));
         assert_eq!(digest.user_messages, ["also handle comments"]);
         assert_eq!(
             digest.executor_messages,
@@ -277,7 +288,7 @@ mod tests {
             updates.push(said(&long));
         }
         let status: String = (0..100).map(|i| format!(" M f{i}.rs\n")).collect();
-        let digest = digest(&updates, &status);
+        let digest = digest(&updates, &status, None);
         let prompt = consultation_prompt(Some(("T", &long)), &digest, "q?", Some(&long));
         assert_eq!(digest.user_messages.len(), USER_MESSAGES);
         assert_eq!(digest.executor_messages.len(), EXECUTOR_MESSAGES);
@@ -287,7 +298,7 @@ mod tests {
 
     #[test]
     fn only_the_first_question_carries_the_goal_and_the_role() {
-        let empty = digest(&[], "");
+        let empty = digest(&[], "", None);
         let first = consultation_prompt(Some(("Parser", "build it")), &empty, "which crate?", None);
         assert!(first.contains("You only advise"));
         assert!(first.contains("build it"));
