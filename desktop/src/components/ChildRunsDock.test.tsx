@@ -97,11 +97,76 @@ describe("ChildRunsDock", () => {
     expect(reply).toHaveBeenCalledWith("t_ask", "Yes", "b_1");
   });
 
-  it("folds an ended run to one line that opens its task", async () => {
-    const onOpenTask = renderDock([child("t_done", { stage: "done" })]);
+  it("folds finished runs into one summary and keeps their tasks reachable", async () => {
+    const user = userEvent.setup();
+    const onOpenTask = renderDock([
+      child("t_done", { stage: "done" }),
+      child("t_done2", { stage: "done" }),
+      child("t_stopped", { stage: "failed" }, { status: "interrupted" }),
+    ]);
 
-    expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: /t_done/ }));
+    const toggle = screen.getByRole("button", {
+      name: /3 runs · 2 done · 1 stopped/,
+      expanded: false,
+    });
+    expect(screen.queryByRole("button", { name: /t_done/ })).not.toBeInTheDocument();
+    await user.tab();
+    expect(toggle).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await user.click(screen.getByRole("button", { name: /t_done · done/ }));
     expect(onOpenTask).toHaveBeenCalledWith("t_done");
+  });
+
+  it("keeps a draft while folded and reveals new questions and review decisions", async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient();
+    const dock = (waiting?: WorkflowRunInfo["waiting"]) => (
+      <QueryClientProvider client={client}>
+        <ChildRunsDock
+          runs={[child("t_ask", { waiting })]}
+          onOpenTask={vi.fn<(id: string) => void>()}
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(dock());
+    const toggle = screen.getByRole("button", { name: /1 run · active/, expanded: true });
+    await user.click(toggle);
+    const panel = document.getElementById(toggle.getAttribute("aria-controls")!);
+    expect(panel).toHaveAttribute("inert");
+    expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
+
+    const question = { barrierId: "q", kind: "question", question: "Which branch?" } as const;
+    rerender(dock(question));
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await user.type(screen.getByRole("textbox"), "main");
+    await user.click(toggle);
+    rerender(dock({ ...question }));
+    expect(toggle).toHaveTextContent("needs input");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    await user.click(toggle);
+    expect(screen.getByRole("textbox")).toHaveValue("main");
+    await user.click(toggle);
+    rerender(dock({ barrierId: "limit", kind: "limit" }));
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(panel).not.toHaveAttribute("inert");
+  });
+
+  it("folds automatically when work ends and resets a manual choice in another chat", async () => {
+    const user = userEvent.setup();
+    const dock = (run: TaskInfo) => (
+      <ChildRunsDock runs={[run]} onOpenTask={vi.fn<(id: string) => void>()} />
+    );
+    const { rerender } = render(dock(child("run", {})));
+    rerender(dock(child("run", { stage: "failed" })));
+    const toggle = screen.getByRole("button", { name: /1 run · failed/, expanded: false });
+    await user.click(toggle);
+    rerender(dock(child("run", { stage: "failed" })));
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    rerender(dock(child("other", { stage: "done" }, { parentTaskId: "other-chat" })));
+    expect(screen.getByRole("button", { name: /1 run · done/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
   });
 });
