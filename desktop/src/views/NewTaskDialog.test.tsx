@@ -410,7 +410,9 @@ describe("NewTaskDialog", () => {
     await user.type(screen.getByRole("textbox", { name: "Search" }), "login");
     await user.click(screen.getByRole("menuitem", { name: "origin/feature/login" }));
 
-    expect(screen.getByText("origin/feature/login")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Worktree base" })).toHaveTextContent(
+      "On origin/feature/login",
+    );
     await user.type(screen.getByPlaceholderText("What should the agent do?"), "Fix it");
     await user.click(screen.getByRole("button", { name: "Start task" }));
     await waitFor(() =>

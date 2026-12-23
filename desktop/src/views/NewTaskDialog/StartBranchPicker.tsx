@@ -13,7 +13,7 @@ import { pickableBranches } from "@/lib/worktreeBase";
 
 import type { CheckoutTarget, GitBranchList, TaskPullRequest } from "../../protocol";
 import { daemonQuery } from "../../query";
-import { CHIP } from "./chips";
+import { BRANCH_CHIP, CHIP } from "./chips";
 
 interface Row {
   key: string;
@@ -125,10 +125,10 @@ export function StartBranchPicker({
             type="button"
             aria-label="Starting branch"
             title="The branch the task starts on. Another branch switches your project folder when the task starts."
-            className={CHIP}
+            className={BRANCH_CHIP}
           >
             <GitBranch aria-hidden className="size-3 shrink-0" />
-            <span className="max-w-40 truncate">{startBranchLabel(value, current)}</span>
+            <span className="max-w-48 truncate">{startBranchLabel(value, current)}</span>
             <ChevronDown aria-hidden className="size-3 shrink-0 opacity-60" />
           </button>
         </DropdownMenuTrigger>
@@ -178,7 +178,7 @@ export function StartBranchPicker({
       {merged && target && (
         <button
           type="button"
-          className={cn(CHIP, "text-warn")}
+          className={cn(CHIP, "max-w-full text-warn")}
           title={`Pull request #${merged.number} from ${target} is already merged, so this task would continue old work. Start on a new branch from origin instead.`}
           onClick={() => onChange({ kind: "fresh" })}
         >
