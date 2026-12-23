@@ -1,5 +1,5 @@
 import { ChevronRight, GitPullRequestDraft, Workflow } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -27,30 +27,111 @@ export function childRunsOf(tasks: TaskInfo[], taskId: string): TaskInfo[] {
   );
 }
 
+type DockProps = {
+  runs: TaskInfo[];
+  onOpenTask: (taskId: string) => void;
+};
+
 /**
- * The runs a conversation started, docked above its composer: each run's
- * stages and controls stay in the chat that asked for them, and an ended run
- * folds to one line that opens its task.
+ * The runs a conversation started, docked above its composer. Keep disclosure
+ * state scoped to this conversation even when the chat is reused.
  * @param props.runs The runs, from `childRunsOf`.
  * @param props.onOpenTask Opens a run's task or one of its stages.
  * @returns The dock, or nothing without runs.
  */
-export function ChildRunsDock({
-  runs,
-  onOpenTask,
-}: {
-  runs: TaskInfo[];
-  onOpenTask: (taskId: string) => void;
-}) {
-  if (runs.length === 0) return null;
+export function ChildRunsDock(props: DockProps) {
+  if (props.runs.length === 0) return null;
+  return <RunsPanel key={props.runs[0].parentTaskId} {...props} />;
+}
+
+function runState(run: TaskInfo) {
+  const stage = run.workflowRun?.stage;
+  if (run.status === "interrupted") return "stopped";
+  if (stage === "failed" || stage === "done") return stage;
+  if (run.workflowRun?.waiting?.kind === "paused") return "paused";
+  if (run.workflowRun?.waiting) return "need input";
+  if (run.status === "blocked" || run.status === "queued") return run.status;
+  return "active";
+}
+
+function RunsPanel({ runs, onOpenTask }: DockProps) {
+  const panelId = useId();
+  // Remember which requests the user explicitly folded. A new one must be visible.
+  const [choice, setChoice] = useState<"auto" | "open" | Set<string>>("auto");
+  const counts = {
+    "need input": 0,
+    blocked: 0,
+    paused: 0,
+    active: 0,
+    queued: 0,
+    done: 0,
+    stopped: 0,
+    failed: 0,
+  };
+  const requests: string[] = [];
+  for (const run of runs) {
+    counts[runState(run)]++;
+    const wait = run.workflowRun?.waiting;
+    if (wait && wait.kind !== "paused") {
+      requests.push(`${run.id}:${wait.barrierId ?? `${wait.kind}:${wait.question ?? ""}`}`);
+    }
+  }
+  const finished = counts.done + counts.failed + counts.stopped === runs.length;
+  const open =
+    choice === "auto" ? !finished : choice === "open" || requests.some((id) => !choice.has(id));
+
   return (
-    <section
-      aria-label="Runs started here"
-      className="max-h-[35vh] shrink-0 overflow-y-auto border-t border-rule"
-    >
-      {runs.map((run) => (
-        <ChildRun key={run.id} run={run} onOpenTask={onOpenTask} />
-      ))}
+    <section aria-label="Runs started here" className="shrink-0 border-t border-rule">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setChoice(open ? new Set(requests) : "open")}
+        className="flex h-7 w-full items-center gap-1.5 px-3 text-xs text-muted-foreground hover:bg-secondary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <ChevronRight
+          aria-hidden
+          className={cn(
+            "size-3.5 shrink-0 transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none",
+            open && "rotate-90",
+          )}
+        />
+        <span className="shrink-0 font-medium text-foreground">
+          {runs.length} {runs.length === 1 ? "run" : "runs"}
+        </span>
+        <span className="truncate">
+          {Object.entries(counts).map(
+            ([state, count]) =>
+              count > 0 && (
+                <span
+                  key={state}
+                  className={cn(["need input", "failed", "blocked"].includes(state) && "text-warn")}
+                >
+                  {" · "}
+                  {runs.length > 1 && `${count} `}
+                  {state === "need input" && count === 1 ? "needs input" : state}
+                </span>
+              ),
+          )}
+        </span>
+      </button>
+      <div
+        id={panelId}
+        inert={!open}
+        aria-hidden={!open}
+        className={cn(
+          "grid transition-[grid-template-rows,opacity] duration-200 ease-[var(--ease-out)] motion-reduce:transition-opacity",
+          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+        )}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="max-h-[calc(35vh-1.75rem)] overflow-y-auto">
+            {runs.map((run) => (
+              <ChildRun key={run.id} run={run} onOpenTask={onOpenTask} />
+            ))}
+          </div>
+        </div>
+      </div>
     </section>
   );
 }
@@ -76,7 +157,7 @@ function ChildRun({ run, onOpenTask }: { run: TaskInfo; onOpenTask: (taskId: str
           <span
             className={cn("shrink-0", ended === "failed" ? "text-warn" : "text-muted-foreground")}
           >
-            · {workflowStageLabel(ended)}
+            · {run.status === "interrupted" ? "stopped" : workflowStageLabel(ended)}
           </span>
         )}
         <ChevronRight aria-hidden className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
