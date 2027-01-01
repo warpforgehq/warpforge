@@ -4,10 +4,22 @@ export interface PatchFile {
   path: string;
   /** Lines with their `+`, `-` or ` ` prefix, as one hunk. */
   lines: string[];
-  /** Where the hunk starts in the old file; 0 for a file the PR adds. */
+  /** Where the hunk starts in the old file; 0 for an added file. */
   oldStart: number;
   newStart?: number;
 }
+
+/**
+ * A file the run creates.
+ * @param path Where the file goes.
+ * @param text Its contents.
+ * @returns The file as one added hunk.
+ */
+export const added = (path: string, text: string): PatchFile => ({
+  lines: text.trimEnd().split("\n").map((line) => `+${line}`),
+  oldStart: 0,
+  path,
+});
 
 const count = (lines: string[], sign: string) => lines.filter((l) => l.startsWith(sign)).length;
 
@@ -54,7 +66,7 @@ export function pullDiff(files: PatchFile[]): PullRequestDiff {
 }
 
 /**
- * The same change as the task's working copy reports it.
+ * A change as the task's working copy reports it, with the added files still untracked.
  * @param files The changed files, one hunk each.
  * @param taskId The task whose worktree holds them.
  * @param branch The worktree's branch.
@@ -74,6 +86,6 @@ export function taskDiff(files: PatchFile[], taskId: string, branch: string): Ta
     ignoredTruncated: false,
     taskId,
     untrackedAvailable: true,
-    untrackedPaths: [],
+    untrackedPaths: files.filter((file) => file.oldStart === 0).map((file) => file.path),
   };
 }

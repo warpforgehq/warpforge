@@ -16,8 +16,8 @@ import type {
   TaskPullRequest,
 } from "@app/protocol";
 
+import { type PatchFile, pullDiff, taskDiff } from "../patch";
 import { agents, PROJECT, project, services, task } from "../world";
-import { type PatchFile, pullDiff, taskDiff } from "./patch";
 
 export const PR_TASK_ID = "tsk_seat_billing";
 export const REPO = "atlas-dev/atlas";
@@ -167,7 +167,11 @@ export const fixDiff = pullDiff([
   },
 ]);
 export const diffAt = (fixed: boolean) => pullDiff(filesAt(fixed));
-export const worktreeDiffAt = (fixed: boolean) => taskDiff(filesAt(fixed), PR_TASK_ID, BRANCH);
+/** The task's diff; its added files are already committed to the PR. */
+export const worktreeDiffAt = (fixed: boolean) => ({
+  ...taskDiff(filesAt(fixed), PR_TASK_ID, BRANCH),
+  untrackedPaths: [],
+});
 
 export const failingCheck: PullCheckRun = {
   name: "ci / test",

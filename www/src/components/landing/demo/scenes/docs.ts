@@ -5,28 +5,6 @@ import { unchangedDoc } from "./orchestrate/files";
 
 type Hunks = TaskDiff["files"][number]["hunks"];
 
-/**
- * A file the run creates, as its diff shows it.
- * @param path Where the file goes.
- * @param text Its contents.
- * @returns The diff entry.
- */
-export const added = (path: string, text: string) => ({
-  hunks: [
-    {
-      lines: text.trimEnd().split("\n").map((line) => `+${line}`),
-      newLines: text.trimEnd().split("\n").length,
-      newStart: 1,
-      oldLines: 0,
-      oldStart: 0,
-      resolution: null,
-    },
-  ],
-  oldPath: null,
-  path,
-  status: "added" as const,
-});
-
 const side = (hunk: Hunks[number], dropped: "+" | "-") =>
   hunk.lines.filter((line) => !line.startsWith(dropped)).map((line) => line.slice(1));
 

@@ -13,7 +13,8 @@ import { daemon } from "@app/daemon";
 import type { FileDoc, Snapshot, TaskDiff } from "@app/protocol";
 
 import { agents, project, services, task } from "../world";
-import { added, docFromDiff } from "../docs";
+import { docFromDiff } from "../docs";
+import { added, type PatchFile, taskDiff } from "../patch";
 import { LEAD_TASK_ID, PAGE_PATH, WORKFLOW_ID } from "./workflow";
 
 export { LEAD_TASK_ID };
@@ -97,86 +98,46 @@ export function RateLimits() {
 }
 `;
 
-export const diff: TaskDiff = {
-  branch: "feat/per-tenant-rate-limit",
-  files: [
-    added("api/src/middleware/rate-limit.ts", RATE_LIMIT_TS),
-    {
-      hunks: [
-        {
-          lines: [
-            ' import { json } from "express";',
-            '+import { rateLimit } from "./middleware/rate-limit";',
-            " ",
-            " export const router = Router();",
-            "+router.use(rateLimit());",
-            " router.use(json());",
-          ],
-          newLines: 6,
-          newStart: 8,
-          oldLines: 4,
-          oldStart: 8,
-          resolution: null,
-        },
-      ],
-      oldPath: null,
-      path: "api/src/router.ts",
-      status: "modified",
-    },
-    {
-      hunks: [
-        {
-          lines: [
-            '+test("refills after the window", async () => {',
-            "+  const bucket = new TokenBucket(2, 50);",
-            "+  expect(bucket.take()).toBe(true);",
-            "+  expect(bucket.take()).toBe(true);",
-            "+  expect(bucket.take()).toBe(false);",
-            "+  await sleep(60);",
-            "+  expect(bucket.take()).toBe(true);",
-            "+});",
-          ],
-          newLines: 8,
-          newStart: 1,
-          oldLines: 0,
-          oldStart: 0,
-          resolution: null,
-        },
-      ],
-      oldPath: null,
-      path: "api/test/rate-limit.test.ts",
-      status: "added",
-    },
-    {
-      hunks: [
-        {
-          lines: [
-            " ## Limits",
-            " ",
-            "-The public API is unmetered.",
-            "+Each tenant gets 120 requests per minute. Exceeding it returns",
-            "+`429` with a `Retry-After` header.",
-          ],
-          newLines: 4,
-          newStart: 9,
-          oldLines: 3,
-          oldStart: 9,
-          resolution: null,
-        },
-      ],
-      oldPath: null,
-      path: "docs/api/limits.md",
-      status: "modified",
-    },
-    added(PAGE_PATH, RATE_LIMITS_TSX),
-  ],
-  ignored: [],
-  ignoredAvailable: true,
-  ignoredTruncated: false,
-  taskId: LEAD_TASK_ID,
-  untrackedAvailable: true,
-  untrackedPaths: ["api/src/middleware/rate-limit.ts", "api/test/rate-limit.test.ts", PAGE_PATH],
-};
+const TEST_TS = `test("refills after the window", async () => {
+  const bucket = new TokenBucket(2, 50);
+  expect(bucket.take()).toBe(true);
+  expect(bucket.take()).toBe(true);
+  expect(bucket.take()).toBe(false);
+  await sleep(60);
+  expect(bucket.take()).toBe(true);
+});
+`;
+
+const FILES: PatchFile[] = [
+  added("api/src/middleware/rate-limit.ts", RATE_LIMIT_TS),
+  {
+    lines: [
+      ' import { json } from "express";',
+      '+import { rateLimit } from "./middleware/rate-limit";',
+      " ",
+      " export const router = Router();",
+      "+router.use(rateLimit());",
+      " router.use(json());",
+    ],
+    oldStart: 8,
+    path: "api/src/router.ts",
+  },
+  added("api/test/rate-limit.test.ts", TEST_TS),
+  {
+    lines: [
+      " ## Limits",
+      " ",
+      "-The public API is unmetered.",
+      "+Each tenant gets 120 requests per minute. Exceeding it returns",
+      "+`429` with a `Retry-After` header.",
+    ],
+    oldStart: 9,
+    path: "docs/api/limits.md",
+  },
+  added(PAGE_PATH, RATE_LIMITS_TSX),
+];
+
+export const diff = taskDiff(FILES, LEAD_TASK_ID, "feat/per-tenant-rate-limit");
 
 /** Until the workflow's fix stage edits it, the page lacks the check its reviewer asks for. */
 function currentDiff(): TaskDiff {

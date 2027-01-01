@@ -6,6 +6,7 @@ import type { TaskInfo, WorkflowVerification } from "@app/protocol";
 
 import { card, say, tool } from "../beats";
 import type { Beat } from "../types";
+import { settle } from "../workflow";
 
 export const VERIFY_ID = "tsk_invoice_csv_verify_1";
 export const RECHECK_ID = "tsk_invoice_csv_verify_2";
@@ -117,8 +118,7 @@ function verifyStage({ parentId, child, steps, seen = [], verdict, detail, passe
     ]),
     ...seen,
     { after: 500, event: say(child.id, { kind: "agent_text", text: verdict }) },
-    { after: 200, event: say(child.id, { kind: "turn_ended", stop_reason: "end_turn" }) },
-    { after: 100, event: { data: { ...child, status: "done" }, event: "task.updated" } },
+    ...settle(child, 200, 100),
     {
       after: 100,
       event: card(
