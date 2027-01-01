@@ -135,7 +135,13 @@ await must("the work session runs as that Smith", () =>
 // The landing page itself: the frame loads, and its buttons reach the player.
 await page.goto(`${origin}/`, { waitUntil: "load" });
 await must("the page's Pause button follows the player", async () => {
-  await page.locator("#demo").scrollIntoViewIfNeeded();
+  // The frame loads once the app is on screen.
+  await page.locator("#demo-app").scrollIntoViewIfNeeded();
+  await page
+    .frameLocator("#demo-app iframe")
+    .getByText("Conversation")
+    .first()
+    .waitFor({ timeout: RUN_MS });
   await page.getByRole("button", { name: "Pause" }).click({ timeout: RUN_MS });
   await page.getByRole("button", { name: "Play", exact: true }).waitFor({ timeout: 5_000 });
 });
