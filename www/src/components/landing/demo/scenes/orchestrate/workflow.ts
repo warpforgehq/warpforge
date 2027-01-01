@@ -8,6 +8,7 @@ import { card, say, tool } from "../beats";
 import type { Beat } from "../types";
 import { T0, task } from "../world";
 
+export const LEAD_TASK_ID = "tsk_rate_limit";
 export const WORKFLOW_ID = "tsk_rate_limit_page";
 export const PAGE_PATH = "web/src/settings/RateLimits.tsx";
 const BUILD_ID = "tsk_rate_limit_page_implement";
@@ -30,8 +31,8 @@ const build = stageTask(BUILD_ID, "implement", "claude");
 const review = stageTask(REVIEW_ID, "review", "codex");
 const fix = stageTask(FIX_ID, "fix", "claude");
 
-const node = (id: string, kind: OrchNodeInfo["kind"], agent: string, taskId: string) =>
-  ({ agent, id, kind, status: "running", taskId }) as OrchNodeInfo;
+const node = (id: string, kind: OrchNodeInfo["kind"], agent: string, taskId: string): OrchNodeInfo =>
+  ({ agent, id, kind, status: "running", taskId });
 
 const NODES: OrchNodeInfo[] = [
   node("implement", "implement", "claude", BUILD_ID),
@@ -40,12 +41,12 @@ const NODES: OrchNodeInfo[] = [
   node("reviewer (codex), round 2/3", "review", "codex", REVIEW_ID),
 ];
 
-function workflowAt(run: Partial<WorkflowRunInfo>, done: number, over: Partial<TaskInfo> = {}) {
+function workflowAt(run: Partial<WorkflowRunInfo>, done: number, over: Partial<TaskInfo> = {}): TaskInfo {
   const shown = NODES.slice(0, run.stage === "done" ? done : done + 1);
   return {
     ...task({
       id: WORKFLOW_ID,
-      parentTaskId: "tsk_rate_limit",
+      parentTaskId: LEAD_TASK_ID,
       prompt: "Add a settings page where a tenant admin sees and changes the limit.",
       status: "running",
       tags: ["workflow:review-loop"],
@@ -55,20 +56,20 @@ function workflowAt(run: Partial<WorkflowRunInfo>, done: number, over: Partial<T
       goal: "Review loop",
       id: WORKFLOW_ID,
       nodes: shown.map((entry, index) =>
-        index < done ? { ...entry, status: "complete" as const } : entry,
+        index < done ? { ...entry, status: "complete" } : entry,
       ),
     },
     updatedAt: T0 + 1000 * (1 + done),
     workflowRun: {
       maxRounds: 3,
       round: 0,
-      stage: "implement" as const,
+      stage: "implement",
       workflowId: "review-loop",
       workflowName: "Review loop",
       ...run,
     },
     ...over,
-  } satisfies TaskInfo;
+  };
 }
 
 const BUILDER = { agent: "claude", label: "implement", taskId: BUILD_ID };

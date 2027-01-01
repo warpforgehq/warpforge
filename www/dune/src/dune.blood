@@ -88,7 +88,7 @@ pub fn push(mut h: [f32], cell: u32, radius: f32, depth: f32) {
         for dx in 0 - r..=r {
             let x = cx + dx
             let y = cy + dy
-            if x < 1 || y < 1 || x > 518 || y > 318 { continue }
+            if x < 1 || y < 1 || x > W.to_i64() - 2 || y > N.to_i64() - 2 { continue }
             let q = (dx * dx + dy * dy).to_f32() / (radius * radius)
             let i = y.to_u64() * W + x.to_u64()
             h[i] = h[i] - depth * (1.0f32 - q) * std.f32.exp(0.0f32 - q)
@@ -176,9 +176,9 @@ pub fn draw(h: [f32], lit: [f32], mut px: [u8], mut hit: [u32], w: u32, rows: u3
         let dir = (u - 0.5f32) * wf / scale
         let floor = rows.to_i32()
         let z = 16.0f32
-        while z < 318.0 && floor > 0 {
+        while z < NF - 2.0f32 && floor > 0 {
             let at = 160.0f32 + dir * z
-            let wx = std.f32.clamp(at + LEFT, 0.0, 518.9)
+            let wx = std.f32.clamp(at + LEFT, 0.0, W.to_f32() - 1.1f32)
             let x0 = std.f32.floor(wx)
             let y0 = std.f32.floor(z)
             let i = y0.to_u64() * W + x0.to_u64()
@@ -208,7 +208,7 @@ pub fn draw(h: [f32], lit: [f32], mut px: [u8], mut hit: [u32], w: u32, rows: u3
         }
         for y in 0i32..floor {
             let p = y.to_u64() * width + sx
-let base = sky(y.to_f32() / (horizon * 1.08f32), u, night)
+            let base = sky(y.to_f32() / (horizon * 1.08f32), u, night)
             let c = if night { mix3(base, rgb(226.0, 228.0, 214.0), std.f32.clamp(lamp(sx.to_f32(), y.to_f32(), wf, hf, fr), 0.0, 1.0)) } else { base }
             put(mut px, p * 4, c, (hash(sx.to_i32() + fr * 7, y + fr * 13) - 0.5f32) * grain)
             hit[p] = std.u32.MAX

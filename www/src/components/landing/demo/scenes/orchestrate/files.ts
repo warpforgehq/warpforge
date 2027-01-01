@@ -1,8 +1,8 @@
 /**
  * The project the demo's Files surface browses.
  *
- * `diffFor` only knows the four files this run touched, which would leave the
- * file tree showing a repository of four files. This is the rest of `atlas` —
+ * `diffFor` only knows the files this run touched, which would leave the file
+ * tree showing nothing else. This is the rest of `atlas` —
  * enough of a real Node service that the tree, the tabs and the editor have
  * something worth looking at, including the `.warpforge/` directory the docs
  * talk about.
@@ -15,7 +15,7 @@ import type { FileDoc, ProjectFile } from "@app/protocol";
 
 import { BASES } from "../bases";
 
-/** Every file in the demo project, excluding the four the run changed. */
+/** Every file in the demo project, excluding the ones the run changed. */
 const UNCHANGED = [
   ".warpforge/workflows/review-loop.yaml",
   ".warpforge/workspace.yaml",

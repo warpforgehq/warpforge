@@ -13,10 +13,10 @@ import { daemon } from "@app/daemon";
 import type { FileDoc, Snapshot, TaskDiff } from "@app/protocol";
 
 import { agents, project, services, task } from "../world";
-import { docFromDiff } from "../docs";
-import { PAGE_PATH, WORKFLOW_ID } from "./workflow";
+import { added, docFromDiff } from "../docs";
+import { LEAD_TASK_ID, PAGE_PATH, WORKFLOW_ID } from "./workflow";
 
-export const LEAD_TASK_ID = "tsk_rate_limit";
+export { LEAD_TASK_ID };
 const API_TASK_ID = "tsk_rate_limit_api";
 const TEST_TASK_ID = "tsk_rate_limit_tests";
 
@@ -100,23 +100,7 @@ export function RateLimits() {
 export const diff: TaskDiff = {
   branch: "feat/per-tenant-rate-limit",
   files: [
-    {
-      hunks: [
-        {
-          lines: RATE_LIMIT_TS.trimEnd()
-            .split("\n")
-            .map((line) => `+${line}`),
-          newLines: RATE_LIMIT_TS.trimEnd().split("\n").length,
-          newStart: 1,
-          oldLines: 0,
-          oldStart: 0,
-          resolution: null,
-        },
-      ],
-      oldPath: null,
-      path: "api/src/middleware/rate-limit.ts",
-      status: "added",
-    },
+    added("api/src/middleware/rate-limit.ts", RATE_LIMIT_TS),
     {
       hunks: [
         {
@@ -184,23 +168,7 @@ export const diff: TaskDiff = {
       path: "docs/api/limits.md",
       status: "modified",
     },
-    {
-      hunks: [
-        {
-          lines: RATE_LIMITS_TSX.trimEnd()
-            .split("\n")
-            .map((line) => `+${line}`),
-          newLines: RATE_LIMITS_TSX.trimEnd().split("\n").length,
-          newStart: 1,
-          oldLines: 0,
-          oldStart: 0,
-          resolution: null,
-        },
-      ],
-      oldPath: null,
-      path: PAGE_PATH,
-      status: "added",
-    },
+    added(PAGE_PATH, RATE_LIMITS_TSX),
   ],
   ignored: [],
   ignoredAvailable: true,

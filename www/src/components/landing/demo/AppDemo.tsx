@@ -215,20 +215,6 @@ export default function AppDemo() {
     return () => window.removeEventListener("hashchange", handler);
   }, []);
 
-  // Receive theme from parent landing page
-  useEffect(() => {
-    const handler = (e: MessageEvent) => {
-      if (e.data?.type !== "wf-theme" || !e.data?.theme) return;
-      const t = e.data.theme as { colors: Record<string,string>; mode: string; id: string };
-      const root = document.documentElement;
-      for (const [k, v] of Object.entries(t.colors)) root.style.setProperty(`--${k}`, v);
-      root.dataset.theme = t.id;
-      root.classList.toggle("dark", t.mode === "dark");
-    };
-    window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
-  }, []);
-
   // The landing page's Pause, Play and Replay buttons.
   const playback = useRef<Playback | null>(null);
   useEffect(() => {
