@@ -21,6 +21,8 @@ export const added = (path: string, text: string): PatchFile => ({
   path,
 });
 
+const isAdded = (file: PatchFile) => file.oldStart === 0;
+
 const count = (lines: string[], sign: string) => lines.filter((l) => l.startsWith(sign)).length;
 
 function stats(file: PatchFile): PullRequestFile {
@@ -37,12 +39,11 @@ function spans(file: PatchFile) {
 }
 
 function block(file: PatchFile): string {
-  const added = file.oldStart === 0;
   const { newLines, newStart, oldLines } = spans(file);
   return [
     `diff --git a/${file.path} b/${file.path}`,
-    ...(added ? ["new file mode 100644"] : []),
-    `--- ${added ? "/dev/null" : `a/${file.path}`}`,
+    ...(isAdded(file) ? ["new file mode 100644"] : []),
+    `--- ${isAdded(file) ? "/dev/null" : `a/${file.path}`}`,
     `+++ b/${file.path}`,
     `@@ -${file.oldStart},${oldLines} +${newStart},${newLines} @@`,
     ...file.lines,
@@ -79,13 +80,13 @@ export function taskDiff(files: PatchFile[], taskId: string, branch: string): Ta
       hunks: [{ ...spans(file), lines: file.lines, resolution: null }],
       oldPath: null,
       path: file.path,
-      status: file.oldStart === 0 ? ("added" as const) : ("modified" as const),
+      status: isAdded(file) ? ("added" as const) : ("modified" as const),
     })),
     ignored: [],
     ignoredAvailable: true,
     ignoredTruncated: false,
     taskId,
     untrackedAvailable: true,
-    untrackedPaths: files.filter((file) => file.oldStart === 0).map((file) => file.path),
+    untrackedPaths: files.filter(isAdded).map((file) => file.path),
   };
 }
