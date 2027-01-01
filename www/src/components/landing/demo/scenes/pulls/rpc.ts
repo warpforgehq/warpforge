@@ -6,6 +6,9 @@ import { type Phase, pullAt } from "./phases";
 
 type World = ReturnType<typeof timeline>;
 
+/** How the feedback notice's prompt opens. The script plays the agent's reply to it. */
+const FEEDBACK_PROMPT = "New feedback on your pull request #";
+
 /**
  * Answer the inbox's `tracker.pulls.*` reads from the scene's world, and take
  * the prompt the feedback notice sends.
@@ -57,7 +60,8 @@ export function servePulls(
     case "tracker.pulls.checks":
       return Promise.resolve({ items: ours ? state.checks : [] });
     case "session.prompt": {
-      const text = String((params as { text?: unknown }).text);
+      const { task_id, text } = params as { task_id: string; text: string };
+      if (task_id !== PR_TASK_ID || !text.startsWith(FEEDBACK_PROMPT)) return undefined;
       daemon.demoEvent(say(PR_TASK_ID, { kind: "user_message", text }));
       return Promise.resolve({});
     }

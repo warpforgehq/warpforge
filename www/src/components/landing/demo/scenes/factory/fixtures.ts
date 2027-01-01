@@ -1,8 +1,7 @@
 /**
- * A backlog item run through Factory: one parent task carrying the workflow
- * run, and the stage tasks the daemon spawns under it (`workflow-stage`,
- * titled `<stage> · <parent title>`). It runs in the project folder rather
- * than a worktree: the browser check needs the running dev services (ADR 0024).
+ * A backlog item run through Factory: a parent task and its stage tasks. It
+ * runs in the project folder rather than a worktree: the browser check needs
+ * the running dev services (ADR 0024).
  */
 import { daemon } from "@app/daemon";
 import type {
@@ -18,7 +17,7 @@ import type {
   WorkflowRunInfo,
 } from "@app/protocol";
 
-import { docFromDiff } from "../docs";
+import { added, docFromDiff } from "../docs";
 import { RECHECK_ID, VERIFY_ID } from "./verify";
 import { agents, PROJECT, project, services, T0, task } from "../world";
 
@@ -208,22 +207,6 @@ export function invoicesToCsv(invoices: Invoice[]): string {
 }
 `;
 
-const added = (path: string, text: string) => ({
-  hunks: [
-    {
-      lines: text.trimEnd().split("\n").map((line) => `+${line}`),
-      newLines: text.trimEnd().split("\n").length,
-      newStart: 1,
-      oldLines: 0,
-      oldStart: 0,
-      resolution: null,
-    },
-  ],
-  oldPath: null,
-  path,
-  status: "added" as const,
-});
-
 const TEST_TS = `test("quotes a customer name with a comma", () => {
   const csv = invoicesToCsv([invoice({ customerName: "Acme, Inc." })]);
   expect(csv.split("\\r\\n")[1]).toContain('"Acme, Inc."');
@@ -315,7 +298,7 @@ function currentDiff(): TaskDiff {
 
 export const fileDocFor = (path: string): FileDoc => docFromDiff(currentDiff(), path);
 
-/** The shared worktree's diff: the files any stage has reported editing so far. */
+/** The run's diff: the files any stage has reported editing so far. */
 export function diffFor(): TaskDiff {
   const updates = daemon.getState().sessionUpdates;
   const edited = new Set(

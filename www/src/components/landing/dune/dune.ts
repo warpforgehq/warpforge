@@ -7,13 +7,12 @@ import wasmUrl from "./dune.wasm?url";
 
 interface Dune {
   memory: WebAssembly.Memory;
-  __wasm_call_ctors?: () => void;
+  __wasm_call_ctors: () => void;
   blood_alloc: (bytes: number, align: number) => number;
   dune_init: (h: number, hLen: number, rest: number, restLen: number) => void;
   dune_step: (h: number, hLen: number, rest: number, restLen: number, wind: number) => void;
   dune_push: (h: number, hLen: number, cell: number, radius: number, depth: number) => void;
   dune_light: (h: number, hLen: number, lit: number, litLen: number) => void;
-  // prettier-ignore
   dune_draw: (h: number, hLen: number, lit: number, litLen: number, px: number, pxLen: number, hit: number, hitLen: number, w: number, rows: number, frame: number, drift: number, night: number) => void;
 }
 
@@ -43,7 +42,7 @@ export async function startDune() {
   const response = await fetch(wasmUrl);
   const { instance } = await WebAssembly.instantiate(await response.arrayBuffer());
   const wasm = instance.exports as unknown as Dune;
-  wasm.__wasm_call_ctors?.();
+  wasm.__wasm_call_ctors();
   const alloc = (bytes: number) => wasm.blood_alloc(bytes, 16) >>> 0;
   const height = alloc(CELLS * 4);
   const rest = alloc(CELLS * 4);
@@ -96,7 +95,6 @@ export async function startDune() {
     root.style.setProperty("--veil", String(night ? 1 : 1 - k * 0.75));
     root.style.setProperty("--copy", String(night ? 1 : 1 - clamp(progress * 3)));
     root.classList.toggle("dissolved", !night && progress > 0.34);
-    // prettier-ignore
     wasm.dune_draw(height, CELLS, lit, CELLS, pixels, count * 4, hits, count, w, rows, calm ? 1 : frame % 4096, calm ? 0 : now * 0.00006, Number(night));
     drawn = view;
     const image = new Uint8ClampedArray(wasm.memory.buffer, pixels, count * 4).slice();
@@ -128,7 +126,7 @@ export async function startDune() {
     if (x < 0 || y < 0 || x >= width || y >= rows) return;
     if (drawn !== view) draw(view, last);
     const sand = new Uint32Array(wasm.memory.buffer, hits, width * rows)[y * width + x];
-    if (sand === NO_SAND || sand === undefined) return;
+    if (sand === NO_SAND) return;
     wasm.dune_push(height, CELLS, sand, radius, depth);
     settling = SETTLE_FRAMES;
   };
