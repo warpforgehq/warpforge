@@ -55,14 +55,25 @@ export function mountDemo(root: HTMLElement) {
   });
 
   let playing = true;
+  /** The player reports in once it has loaded; until then it cannot hear a click. */
+  let ready = false;
+  const show = (on: boolean) => {
+    playing = on;
+    toggle.textContent = on ? "Pause" : "Play";
+  };
   const send = (action: "pause" | "play" | "replay") =>
     frame.contentWindow?.postMessage({ action, type: "wf-demo" }, location.origin);
-  toggle.addEventListener("click", () => send(playing ? "pause" : "play"));
+  toggle.addEventListener("click", () => {
+    if (ready) send(playing ? "pause" : "play");
+    else show(!playing);
+  });
   find("[data-replay]").addEventListener("click", () => send("replay"));
   addEventListener("message", (event) => {
     if (event.source !== frame.contentWindow || event.data?.type !== "wf-demo") return;
-    playing = Boolean(event.data.playing);
-    toggle.textContent = playing ? "Pause" : "Play";
+    const pausedEarly = !ready && !playing;
+    ready = true;
+    if (pausedEarly) send("pause");
+    else show(Boolean(event.data.playing));
   });
 
   let phone: boolean | null = null;
