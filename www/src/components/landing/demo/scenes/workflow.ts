@@ -53,10 +53,16 @@ interface Workflow {
 /**
  * A workflow's own task as the daemon reports it while the run advances.
  * @param workflow The task, the workflow it runs and its graph.
- * @returns The full task after `done` nodes have completed, as `task.updated` carries it.
+ * @returns A function giving the full task at one point of the run, as `task.updated` carries it.
  */
 export const workflowAt =
   ({ parent, id, name, nodes }: Workflow) =>
+  /**
+   * @param run The workflow run's state at this point.
+   * @param done How many graph nodes have completed.
+   * @param over Any other fields of the task that changed.
+   * @returns The full task.
+   */
   (run: Partial<WorkflowRunInfo>, done: number, over: Partial<TaskInfo> = {}): TaskInfo => ({
     ...parent,
     orchestrationGraph: {
