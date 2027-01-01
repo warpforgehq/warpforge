@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/warpforgehq/warpforge/releases/latest"><img src="https://img.shields.io/github/v/release/warpforgehq/warpforge?display_name=tag&label=download%20for%20macOS&color=7c9cff" alt="Latest release"></a>
+  <a href="https://github.com/warpforgehq/warpforge/releases/latest"><img src="https://img.shields.io/github/v/release/warpforgehq/warpforge?display_name=tag&label=download&color=7c9cff" alt="Latest release"></a>
   <a href="https://github.com/warpforgehq/warpforge/actions/workflows/ci.yml"><img src="https://github.com/warpforgehq/warpforge/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8bcf6a" alt="MIT license"></a>
 </p>
@@ -70,7 +70,7 @@ brew install --cask ephor/tap/warpforge
 
 ```bash
 # Fedora / RHEL / openSUSE
-sudo dnf install ./Warpforge_<version>_amd64.rpm
+sudo dnf install ./Warpforge-<version>-1.x86_64.rpm
 # Debian / Ubuntu
 sudo dpkg -i ./Warpforge_<version>_amd64.deb
 # Any distro (AppImage)
