@@ -1,0 +1,5 @@
+Package {
+    name: "dune"
+    caps: []
+    ffi: Ffi { symbols: ["dune_*"] }
+}

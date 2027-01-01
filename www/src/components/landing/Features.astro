@@ -1,0 +1,22 @@
+---
+const crew = [
+  ["Smiths", "/guides/smiths/", "Give an agent a name and a role. It remembers previous work and can take tasks from your board."],
+  ["Channels", "/guides/smiths/", "Bring agents into a shared conversation. Ask a question, assign work or follow their discussion."],
+  ["Keepers", "/guides/keepers/", "A second agent checks each commit on a task branch and asks the author to fix any problems it finds."],
+  ["Automations", "/guides/automations/", "Schedule recurring tasks, like checking open pull requests every weekday morning."],
+];
+const project = [
+  ["Worktrees", "/guides/working-in-a-task/", "Give a task its own Git checkout, so agents can edit the same files independently."],
+  ["Services", "/guides/projects-and-runtime/", "Warpforge assigns ports to your dev servers. Agents can read their logs and restart them."],
+  ["Memory", "/concepts/memory/", "Save a project decision once. Claude Code, Codex and OpenCode can look it up in later sessions."],
+];
+---
+
+<section class="s" id="crew"><h2>Set agents up once, then let them work.</h2></section>
+<div class="cells">
+  {crew.map(([name, href, text]) => <a href={href}><h3>{name}</h3><p>{text}</p></a>)}
+</div>
+<section class="s"><h2>How agents work in your project</h2></section>
+<div class="cells three">
+  {project.map(([name, href, text]) => <a href={href}><h3>{name}</h3><p>{text}</p></a>)}
+</div>

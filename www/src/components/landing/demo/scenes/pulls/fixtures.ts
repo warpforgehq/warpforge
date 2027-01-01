@@ -25,6 +25,8 @@ const NUMBER = 12;
 const TITLE = "Bill tenants per seat";
 const BRANCH = "feat/seat-billing";
 const HEAD = "9c1d2e7b4a";
+export const FIX_HEAD = "3fa1b20c6d";
+export const MIGRATION = "db/migrations/0042_seat_billing.sql";
 const URL = `https://github.com/${REPO}/pull/${NUMBER}`;
 const AUTHOR = { login: "dev" };
 const REVIEWER = { login: "mara" };
@@ -68,7 +70,7 @@ const FILES: PatchFile[] = [
       "+                 WHERE m.tenant_id = s.tenant_id AND m.active);",
     ],
     oldStart: 0,
-    path: "db/migrations/0042_seat_billing.sql",
+    path: MIGRATION,
   },
   {
     lines: [
@@ -114,8 +116,8 @@ const FILES: PatchFile[] = [
     path: ".github/workflows/ci.yml",
   },
   {
-    lines: [' "dependencies": {', '-    "pg": "8.12.0",', '+    "pg": "8.13.1",'],
-    oldStart: 88,
+    lines: ['       "dependencies": {', '-        "pg": "8.12.0",', '+        "pg": "8.13.1",'],
+    oldStart: 6,
     path: "bun.lock",
   },
   {
@@ -130,8 +132,42 @@ const FILES: PatchFile[] = [
   },
 ];
 
-export const diff = pullDiff(FILES);
-export const worktreeDiff = taskDiff(FILES, PR_TASK_ID, BRANCH);
+const BATCHED: PatchFile = {
+  lines: [
+    "+ALTER TABLE subscriptions ADD COLUMN seats integer NOT NULL DEFAULT 1;",
+    "+",
+    "+DO $$",
+    "+DECLARE t uuid;",
+    "+BEGIN",
+    "+  FOR t IN SELECT id FROM tenants LOOP",
+    "+    UPDATE subscriptions SET seats = (SELECT count(*) FROM memberships m",
+    "+                                       WHERE m.tenant_id = t AND m.active)",
+    "+     WHERE tenant_id = t;",
+    "+    COMMIT;",
+    "+  END LOOP;",
+    "+END $$;",
+  ],
+  oldStart: 0,
+  path: MIGRATION,
+};
+
+const filesAt = (fixed: boolean) => (fixed ? [BATCHED, ...FILES.slice(1)] : FILES);
+
+const diff = pullDiff(FILES);
+/** What the second commit alone changes. */
+export const fixDiff = pullDiff([
+  {
+    lines: [
+      ...FILES[0].lines.slice(0, 2).map((line) => ` ${line.slice(1)}`),
+      ...FILES[0].lines.slice(2).map((line) => `-${line.slice(1)}`),
+      ...BATCHED.lines.slice(2),
+    ],
+    oldStart: 1,
+    path: MIGRATION,
+  },
+]);
+export const diffAt = (fixed: boolean) => pullDiff(filesAt(fixed));
+export const worktreeDiffAt = (fixed: boolean) => taskDiff(filesAt(fixed), PR_TASK_ID, BRANCH);
 
 export const failingCheck: PullCheckRun = {
   name: "ci / test",
@@ -166,7 +202,7 @@ export function timeline(now: number) {
     id: "rc_301",
     kind: "review_comment",
     line: 3,
-    path: "db/migrations/0042_seat_billing.sql",
+    path: MIGRATION,
     replies: [],
     resolved: false,
     threadId: "th_301",
@@ -273,7 +309,25 @@ export function timeline(now: number) {
     },
   ];
 
-  return { commits, details, pulls: [summary, ...others], reviewComment, summary, thread };
+  const fixCommit: PullCommit = {
+    abbreviatedOid: FIX_HEAD.slice(0, 7),
+    author: AUTHOR,
+    committedDate: iso(now),
+    messageHeadline: "fix(billing): backfill seats tenant by tenant",
+    oid: `${FIX_HEAD}${"0".repeat(30)}`,
+    parentOid: commits[0].oid,
+  };
+
+  const fixReply: PullComment["replies"][number] = {
+    ...reviewComment,
+    author: AUTHOR,
+    body: "Done in 3fa1b20: it commits after each tenant, so no lock outlives one of them.",
+    createdAt: iso(now),
+    id: "rc_302",
+    url: `${URL}#discussion_r302`,
+  };
+
+  return { commits, details, fixCommit, fixReply, pulls: [summary, ...others], reviewComment, summary, thread };
 }
 
 /**

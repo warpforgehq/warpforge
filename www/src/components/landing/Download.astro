@@ -1,0 +1,17 @@
+---
+/**
+ * The download button. Every platform's variant is in the markup and CSS
+ * shows one by `html[data-os]`, which `index.astro` sets before first paint.
+ */
+import { INSTALL, INSTALL_LINUX, RELEASES } from "./links";
+---
+
+<a class="btn os-mac" href={RELEASES}>Download for macOS</a>
+<a class="btn os-linux" href={INSTALL_LINUX}>Download for Linux</a>
+<a class="btn os-other" href={INSTALL}>Download</a>
+<slot />
+<p class="also">
+  <span class="os-mac">Also for <a href={INSTALL_LINUX}>Linux</a></span>
+  <span class="os-linux">Also for <a href={RELEASES}>macOS</a></span>
+  <span class="os-other">For macOS and Linux</span>
+</p>

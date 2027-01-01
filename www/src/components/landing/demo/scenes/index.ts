@@ -4,7 +4,7 @@ import { pulls } from "./pulls";
 import { smiths } from "./smiths";
 import type { Scene } from "./types";
 
-export const SCENES: Scene[] = [orchestrate, factory, pulls, smiths];
+export const SCENES: Scene[] = [factory, orchestrate, pulls, smiths];
 
 /**
  * @param id A scene id, possibly from a URL or a message.

@@ -1,0 +1,63 @@
+.stage {
+  position: relative;
+  height: 165vh;
+}
+.dune {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg) center / cover;
+  image-rendering: pixelated;
+}
+.stage .dune {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  min-height: 560px;
+}
+.dune canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  cursor: crosshair;
+  image-rendering: pixelated;
+  touch-action: pan-y;
+}
+.dune-grid,
+.dune-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.dune-grid {
+  background-image:
+    linear-gradient(to right, rgb(12 13 12 / 0.55) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(12 13 12 / 0.55) 1px, transparent 1px);
+  background-size: var(--cell, 4px) var(--cell, 4px);
+  opacity: var(--grid, 0);
+}
+.dune-veil {
+  background:
+    linear-gradient(to top, var(--bg) 0, rgb(12 13 12 / 0.72) 16%, transparent 46%),
+    linear-gradient(to right, rgb(12 13 12 / 0.5), transparent 52%);
+  opacity: var(--veil, 1);
+}
+.end {
+  height: 100vh;
+  height: 100svh;
+  min-height: 560px;
+}
+
+@media (max-width: 820px) {
+  .stage {
+    height: 130vh;
+  }
+  .dune-veil {
+    background: linear-gradient(to top, var(--bg) 0, rgb(12 13 12 / 0.78) 34%, transparent 68%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage {
+    height: auto;
+  }
+}

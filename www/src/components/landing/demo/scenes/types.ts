@@ -12,11 +12,18 @@ import type { TaskSurface, UiState } from "@app/store/ui";
 
 import type { SceneId } from "./meta";
 
-/** A daemon event for the reducer, or a navigation the visitor could have made. */
+/** One step of a scene: a daemon event, or something the visitor could have done. */
 export type Beat = {
   /** Milliseconds to wait before dispatching this beat. */
   after: number;
-} & ({ event: DaemonEvent } | { ui: Partial<UiState> });
+} & (
+  | { event: DaemonEvent }
+  | { ui: Partial<UiState> }
+  /** Press the control this selector finds, with a visible pointer. */
+  | { press: string }
+  /** Change what the scene's RPCs answer; the pull request reads refetch. */
+  | { world: () => void }
+);
 
 /** What `daemon.enableDemoMode` is seeded with. */
 export interface Seed {
@@ -45,6 +52,8 @@ export interface Scene {
   hold?: number;
   /** The task open in the detail pane when the scene starts. */
   openTaskId: string | null;
+  /** Tasks whose subtasks the tree opens as they appear. */
+  expand?: string[];
   /** Where the scene starts in the shell; reapplied on every replay. */
   nav?: Partial<UiState>;
   /** UI state applied when the scene is picked, over the demo's defaults. */

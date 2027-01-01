@@ -1,0 +1,27 @@
+---
+import night from "./dune/night.webp";
+import Download from "./Download.astro";
+import { REPO } from "./links";
+---
+
+<section class="dune end" data-dune="night" style={`background-image:url(${night.src})`}>
+  <canvas aria-hidden="true"></canvas>
+  <div class="dune-grid"></div>
+  <div class="dune-veil"></div>
+  <div class="copy">
+    <h2 class="px">Give them the next issue</h2>
+    <p>
+      Free and open source. Runs on macOS and Linux with the coding agent accounts you already have.
+    </p>
+    <div class="actions"><Download /></div>
+  </div>
+</section>
+<footer class="foot">
+  <span>Warpforge</span>
+  <nav aria-label="Footer">
+    <a href="/overview/">Docs</a>
+    <a href={REPO}>GitHub</a>
+    <a href={`${REPO}/blob/main/CHANGELOG.md`}>Changelog</a>
+    <a href={`${REPO}/blob/main/LICENSE`}>MIT license</a>
+  </nav>
+</footer>
