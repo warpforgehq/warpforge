@@ -1,10 +1,12 @@
 /**
  * A backlog item run through Factory: one parent task carrying the workflow
  * run, and the stage tasks the daemon spawns under it (`workflow-stage`,
- * titled `<stage> · <parent title>`), on the project's review-loop workflow.
+ * titled `<stage> · <parent title>`). It runs in the project folder rather
+ * than a worktree: the browser check needs the running dev services (ADR 0024).
  */
 import { daemon } from "@app/daemon";
 import type {
+  CheckoutLease,
   FileDoc,
   OrchNodeInfo,
   RunnerEntry,
@@ -16,7 +18,8 @@ import type {
   WorkflowRunInfo,
 } from "@app/protocol";
 
-import { unchangedDoc } from "../orchestrate/files";
+import { docFromDiff } from "../docs";
+import { RECHECK_ID, VERIFY_ID } from "./verify";
 import { agents, PROJECT, project, services, T0, task } from "../world";
 
 export const FACTORY_TASK_ID = "tsk_invoice_csv";
@@ -25,15 +28,15 @@ export const REVIEW_ID = "tsk_invoice_csv_review";
 export const FIX_ID = "tsk_invoice_csv_fix";
 
 const TITLE = "Export invoices as CSV";
-const WORKTREE = `/Users/dev/code/atlas/.warpforge/worktrees/${FACTORY_TASK_ID}`;
+const BRANCH = `warpforge/task/${FACTORY_TASK_ID}`;
 const T0_SECS = Math.floor(T0 / 1000);
 
-/** As the backlog item was queued: no worktree until it starts. */
+/** As the backlog item was queued. */
 export const queuedTask = task({
   id: FACTORY_TASK_ID,
   prompt:
     "#128 Export invoices as CSV\n\nFinance wants a CSV download of a tenant's invoices for a date range, from the invoices page.",
-  tags: ["runner", "workflow:review-loop"],
+  tags: ["runner", "workflow:verify-review-loop"],
   title: TITLE,
   worktree: null,
 });
@@ -47,10 +50,12 @@ const stageTask = (id: string, stage: string, agent: string): TaskInfo =>
     status: "running",
     tags: ["workflow-stage"],
     title: `${stage} · ${TITLE}`,
-    worktree: WORKTREE,
+    worktree: null,
   });
 
 export const implementTask = stageTask(IMPLEMENT_ID, "implement", "claude");
+export const verifyTask = stageTask(VERIFY_ID, "verify", "claude");
+export const recheckTask = stageTask(RECHECK_ID, "verify", "claude");
 export const reviewTask = stageTask(REVIEW_ID, "review", "codex");
 export const fixTask = stageTask(FIX_ID, "fix", "claude");
 
@@ -58,8 +63,8 @@ const RUN: WorkflowRunInfo = {
   maxRounds: 3,
   round: 0,
   stage: "implement",
-  workflowId: "review-loop",
-  workflowName: "Review loop",
+  workflowId: "verify-review-loop",
+  workflowName: "Implement + verify + review loop",
 };
 
 const node = (id: string, kind: OrchNodeInfo["kind"], agent: string, taskId: string) =>
@@ -67,10 +72,10 @@ const node = (id: string, kind: OrchNodeInfo["kind"], agent: string, taskId: str
 
 const NODES: OrchNodeInfo[] = [
   node("implement", "implement", "claude", IMPLEMENT_ID),
+  node("verify 1/2", "verify", "claude", VERIFY_ID),
+  node("fix (verify 1/2)", "fix", "claude", FIX_ID),
+  node("verify 2/2", "verify", "claude", RECHECK_ID),
   node("reviewer (codex), round 1/3", "review", "codex", REVIEW_ID),
-  node("fix (round 1)", "fix", "claude", FIX_ID),
-  // Round two follows up in the round-one reviewer's own session.
-  node("reviewer (codex), round 2/3", "review", "codex", REVIEW_ID),
 ];
 
 /**
@@ -99,11 +104,21 @@ export function parentAt(
     status: "running",
     // Each stage change touches the task, which is what refetches its diff.
     updatedAt: T0 + 1000 * (1 + done * 10 + (run.round ?? 0)),
-    worktree: WORKTREE,
     workflowRun: { ...RUN, ...run },
     ...over,
   };
 }
+
+/** Factory's hold on the project folder while the task runs in it. */
+const LEASE: CheckoutLease = {
+  branch: BRANCH,
+  itemNumber: 128,
+  project: PROJECT,
+  returnBranch: "main",
+  state: "running",
+  taskId: FACTORY_TASK_ID,
+  updatedAt: T0_SECS,
+};
 
 const entryAt = (over: Partial<RunnerEntry>): RunnerEntry => ({
   deliver: true,
@@ -118,7 +133,7 @@ const entryAt = (over: Partial<RunnerEntry>): RunnerEntry => ({
   taskId: FACTORY_TASK_ID,
   title: TITLE,
   updatedAt: T0_SECS,
-  workflow: "review-loop",
+  workflow: "verify-review-loop",
   ...over,
 });
 
@@ -128,8 +143,9 @@ const entryAt = (over: Partial<RunnerEntry>): RunnerEntry => ({
  * @returns What `runner.status` answers and `runner.updated` carries.
  */
 export function runnerAt(over: Partial<RunnerEntry>): RunnerStatus {
+  const busy = over.state === "running" || over.state === "delivering";
   return {
-    checkout: null,
+    checkout: busy ? LEASE : null,
     dispatchedToday: over.state === "queued" ? 0 : 1,
     entries: [entryAt(over)],
     hold: null,
@@ -142,9 +158,9 @@ export function runnerAt(over: Partial<RunnerEntry>): RunnerStatus {
       minFreeGb: 25,
       model: null,
       project: PROJECT,
-      runLocation: "worktree",
+      runLocation: "auto",
       updatedAt: T0_SECS,
-      workflow: "review-loop",
+      workflow: "verify-review-loop",
     },
   };
 }
@@ -215,15 +231,19 @@ const TEST_TS = `test("quotes a customer name with a comma", () => {
 `;
 
 export const diff: TaskDiff = {
-  branch: "factory/128-export-invoices-csv",
+  branch: BRANCH,
   files: [
     added("api/src/export/csv.ts", CSV_TS),
     {
       hunks: [
         {
           lines: [
+            ' import { Router } from "express";',
             ' import { listInvoices } from "../billing/invoices";',
             '+import { invoicesToCsv } from "../export/csv";',
+            ' import { range, tenantOf } from "../tenancy";',
+            " ",
+            " export const invoices = Router();",
             " ",
             ' invoices.get("/", async (req, res) => {',
             "+  if (req.query.format === \"csv\") {",
@@ -232,10 +252,10 @@ export const diff: TaskDiff = {
             "+  }",
             "   res.json(await listInvoices(tenantOf(req), range(req)));",
           ],
-          newLines: 9,
-          newStart: 3,
-          oldLines: 4,
-          oldStart: 3,
+          newLines: 13,
+          newStart: 1,
+          oldLines: 8,
+          oldStart: 1,
           resolution: null,
         },
       ],
@@ -244,6 +264,29 @@ export const diff: TaskDiff = {
       status: "modified",
     },
     added("api/test/export-csv.test.ts", TEST_TS),
+    {
+      hunks: [
+        {
+          lines: [
+            "       <h1>Invoices</h1>",
+            "       <DateRange value={range} onChange={setRange} />",
+            "+      <a href={`/api/invoices?format=csv&from=${range.from}&to=${range.to}`} download>",
+            "+        Export CSV",
+            "+      </a>",
+            "       <InvoiceTable range={range} />",
+            "     </main>",
+          ],
+          newLines: 7,
+          newStart: 8,
+          oldLines: 4,
+          oldStart: 8,
+          resolution: null,
+        },
+      ],
+      oldPath: null,
+      path: "web/src/pages/Invoices.tsx",
+      status: "modified",
+    },
   ],
   ignored: [],
   ignoredAvailable: true,
@@ -253,11 +296,24 @@ export const diff: TaskDiff = {
   untrackedPaths: ["api/src/export/csv.ts", "api/test/export-csv.test.ts"],
 };
 
-export function fileDocFor(path: string): FileDoc {
-  return path === "api/src/export/csv.ts"
-    ? { newText: CSV_TS, oldText: "", path, status: "added" }
-    : unchangedDoc(path);
+/** Until the fix stage edits the route, its CSV branch skips the range check. */
+function currentDiff(): TaskDiff {
+  const fixed = (daemon.getState().sessionUpdates[FIX_ID] ?? []).some(
+    (update) => update.kind === "file_edit",
+  );
+  if (fixed) return diff;
+  const unchecked = (line: string) =>
+    line.includes("invoicesToCsv(await") ? line.replace("range(req)", "req.query") : line;
+  return {
+    ...diff,
+    files: diff.files.map((file) => ({
+      ...file,
+      hunks: file.hunks.map((hunk) => ({ ...hunk, lines: hunk.lines.map(unchecked) })),
+    })),
+  };
 }
+
+export const fileDocFor = (path: string): FileDoc => docFromDiff(currentDiff(), path);
 
 /** The shared worktree's diff: the files any stage has reported editing so far. */
 export function diffFor(): TaskDiff {
@@ -267,5 +323,5 @@ export function diffFor(): TaskDiff {
       (updates[id] ?? []).flatMap((update) => (update.kind === "file_edit" ? [update.path] : [])),
     ),
   );
-  return { ...diff, files: diff.files.filter((file) => edited.has(file.path)) };
+  return { ...diff, files: currentDiff().files.filter((file) => edited.has(file.path)) };
 }

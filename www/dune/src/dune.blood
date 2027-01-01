@@ -1,0 +1,217 @@
+namespace dune
+
+/// Columns and rows of the heightfield. It has to span the widest view at its far
+/// edge: a dig shows up in every place that draws the same cell.
+const W: u64 = 520
+const N: u64 = 320
+const NF: f32 = 320.0
+/// Column where the dune's own coordinates start.
+const LEFT: f32 = 100.0
+
+@overflow(wrap)
+fn hash(x: i32, y: i32) -> f32 {
+    let h = x.cast_unsigned() * 374761393u32 + y.cast_unsigned() * 668265263u32
+    h = (h ^ (h >> 13u32)) * 1274126177u32
+    h = h ^ (h >> 16u32)
+    (h & 65535u32).to_f32() / 65535.0f32
+}
+
+fn noise(x: f32, y: f32) -> f32 {
+    let fx = std.f32.floor(x)
+    let fy = std.f32.floor(y)
+    let ix = fx.to_i32()
+    let iy = fy.to_i32()
+    let u = std.f32.smoothstep(0.0, 1.0, x - fx)
+    let v = std.f32.smoothstep(0.0, 1.0, y - fy)
+    let a = std.f32.lerp(hash(ix, iy), hash(ix + 1, iy), u)
+    let b = std.f32.lerp(hash(ix, iy + 1), hash(ix + 1, iy + 1), u)
+    std.f32.lerp(a, b, v)
+}
+
+fn ridge(y: f32, crest: f32, front: f32, back: f32) -> f32 {
+    let d = y - crest
+    let t = if d < 0.0 { 1.0f32 + d / front } else { 1.0f32 - d / back }
+    let c = std.f32.clamp(t, 0.0, 1.0)
+    c * c * (1.6f32 - 0.6f32 * c)
+}
+
+fn shape(x: f32, y: f32) -> f32 {
+    let u = x / NF
+    let crest = 170.0f32 + 46.0f32 * std.f32.sin(u * 5.2f32 + 0.5f32)
+    let high = 66.0f32 - 44.0f32 * std.f32.smoothstep(0.34, 0.74, u) + 20.0f32 * std.f32.smoothstep(0.74, 1.0, u)
+    let main = high * ridge(y, crest, 150.0, 120.0)
+    let near = 34.0f32 * (1.0f32 - std.f32.smoothstep(0.3, 0.62, u)) * ridge(y, 62.0f32 + 30.0f32 * u, 70.0, 60.0)
+    let far = (30.0f32 + 22.0f32 * std.f32.sin(u * 4.0f32 + 3.6f32)) * ridge(y, 286.0, 90.0, 80.0)
+    std.f32.max(main, far) + near * 0.7f32 + 2.4f32 * noise(x * 0.03f32, y * 0.03f32)
+}
+
+@export("dune_init")
+pub fn init(mut h: [f32], mut rest: [f32]) {
+    for y in 0u64..N {
+        for x in 0u64..W {
+            let v = shape(x.to_f32() - LEFT, y.to_f32())
+            h[y * W + x] = v
+            rest[y * W + x] = v
+        }
+    }
+}
+
+/// Lets slopes above the angle of repose slide, and the wind slowly restores the dune.
+@export("dune_step")
+pub fn step(mut h: [f32], rest: [f32], wind: f32) {
+    let talus = 0.95f32
+    for y in 1u64..N - 1 {
+        for x in 1u64..W - 1 {
+            let i = y * W + x
+            let c = h[i]
+            let out = 0.0f32
+            for j in [i - 1, i + 1, i - W, i + W] {
+                let d = c - h[j] - talus
+                if d > 0.0 {
+                    let m = d * 0.2f32
+                    h[j] = h[j] + m
+                    out = out + m
+                }
+            }
+            h[i] = c - out + (rest[i] - c) * wind
+        }
+    }
+}
+
+/// Digs at `cell` and throws the same volume up as a rim around it.
+@export("dune_push")
+pub fn push(mut h: [f32], cell: u32, radius: f32, depth: f32) {
+    let cx = (cell.to_u64() % W).to_i64()
+    let cy = (cell.to_u64() / W).to_i64()
+    let r = std.f32.ceil(radius * 2.6f32).to_i64()
+    for dy in 0 - r..=r {
+        for dx in 0 - r..=r {
+            let x = cx + dx
+            let y = cy + dy
+            if x < 1 || y < 1 || x > 518 || y > 318 { continue }
+            let q = (dx * dx + dy * dy).to_f32() / (radius * radius)
+            let i = y.to_u64() * W + x.to_u64()
+            h[i] = h[i] - depth * (1.0f32 - q) * std.f32.exp(0.0f32 - q)
+        }
+    }
+}
+
+/// Light from a low sun on the right, with the shadows dunes throw on each other.
+@export("dune_light")
+pub fn light(h: [f32], mut lit: [f32]) {
+    for y in 0u64..N {
+        let top = 0.0f32
+        for k in 0u64..W {
+            let x = W - 1 - k
+            let i = y * W + x
+            let c = h[i]
+            top = std.f32.max(top - 0.2f32, c)
+            let xr = if x + 1 < W { h[i + 1] } else { c }
+            let xl = if x > 0 { h[i - 1] } else { c }
+            let yf = if y + 1 < N { h[i + W] } else { c }
+            let yn = if y > 0 { h[i - W] } else { c }
+            let gx = (xr - xl) * 0.5f32
+            let gy = (yf - yn) * 0.5f32
+            let inv = 1.0f32 / std.f32.sqrt(1.0f32 + gx * gx + gy * gy)
+            let d = (0.0f32 - gx * 0.84f32 + gy * 0.34f32 + 0.3f32) * inv
+            let shade = 1.0f32 - std.f32.clamp((top - c) * 0.4f32, 0.0, 1.0)
+            lit[i] = std.f32.clamp(d * 1.5f32, 0.0, 1.0) * shade
+        }
+    }
+}
+
+fn mix3(a: simd<f32, 4>, b: simd<f32, 4>, t: f32) -> simd<f32, 4> { a + (b - a) * std.simd.f32x4.splat(t) }
+
+fn rgb(r: f32, g: f32, b: f32) -> simd<f32, 4> { std.simd.f32x4.from_array([r, g, b, 0.0f32]) }
+
+fn ramp(l: f32, low: simd<f32, 4>, mid: simd<f32, 4>, high: simd<f32, 4>, top: simd<f32, 4>) -> simd<f32, 4> {
+    if l < 0.3 { return mix3(low, mid, l / 0.3f32) }
+    if l < 0.68 { return mix3(mid, high, (l - 0.3f32) / 0.38f32) }
+    mix3(high, top, (l - 0.68f32) / 0.32f32)
+}
+
+fn sand(l: f32, night: bool) -> simd<f32, 4> {
+    if night { return ramp(l, rgb(9.0, 11.0, 13.0), rgb(20.0, 30.0, 40.0), rgb(62.0, 88.0, 104.0), rgb(186.0, 202.0, 200.0)) }
+    ramp(l, rgb(13.0, 15.0, 15.0), rgb(84.0, 30.0, 14.0), rgb(226.0, 82.0, 22.0), rgb(255.0, 168.0, 98.0))
+}
+
+fn sky(v: f32, u: f32, night: bool) -> simd<f32, 4> {
+    let t = std.f32.clamp(v, 0.0, 1.0)
+    if night { return mix3(rgb(12.0, 13.0, 12.0), rgb(34.0, 48.0, 58.0), t * t) }
+    let c = if t < 0.5 { mix3(rgb(28.0, 48.0, 51.0), rgb(128.0, 84.0, 72.0), t * 2.0f32) } else { mix3(rgb(128.0, 84.0, 72.0), rgb(226.0, 142.0, 86.0), t * 2.0f32 - 1.0f32) }
+    c * std.simd.f32x4.splat(0.72f32 + 0.28f32 * u)
+}
+
+/// How much of the night sky's light a pixel gets: a low moon, or a star that flickers.
+fn lamp(x: f32, y: f32, w: f32, hf: f32, frame: i32) -> f32 {
+    let dx = x - w * 0.8f32
+    let dy = y - hf * 0.17f32
+    let d = std.f32.sqrt(dx * dx + dy * dy) / (std.f32.min(w, hf) * 0.045f32)
+    if d < 1.0 { return 1.0f32 }
+    let glow = 0.16f32 * std.f32.exp(0.0f32 - (d - 1.0f32) * 0.6f32)
+    let seed = hash(x.to_i32() * 3 + 11, y.to_i32() * 5 + 7)
+    if seed < 0.9955 { return glow }
+    glow + 0.35f32 + 0.3f32 * hash(x.to_i32() + frame / 9, y.to_i32())
+}
+
+fn put(mut px: [u8], at: u64, c: simd<f32, 4>, grain: f32) {
+    let a = c.to_array()
+    for k in 0u64..3 { px[at + k] = std.f32.clamp(a[k] + grain, 0.0, 255.0).to_u8() }
+    px[at + 3] = 255u8
+}
+
+/// Draws the dune by day or night into `px` and writes the sand cell under every pixel into `hit`.
+@export("dune_draw")
+pub fn draw(h: [f32], lit: [f32], mut px: [u8], mut hit: [u32], w: u32, rows: u32, frame: u32, drift: f32, night: bool) {
+    let wf = w.to_f32()
+    let hf = rows.to_f32()
+    let horizon = hf * 0.4f32
+    let scale = std.f32.max(wf * 0.62f32, hf * 0.9f32)
+    let eye = 62.0f32
+    let width = w.to_u64()
+    let fr = frame.to_i32()
+    let grain = if night { 7.0f32 } else { 14.0f32 }
+    for sx in 0u64..width {
+        let u = sx.to_f32() / wf
+        let dir = (u - 0.5f32) * wf / scale
+        let floor = rows.to_i32()
+        let z = 16.0f32
+        while z < 318.0 && floor > 0 {
+            let at = 160.0f32 + dir * z
+            let wx = std.f32.clamp(at + LEFT, 0.0, 518.9)
+            let x0 = std.f32.floor(wx)
+            let y0 = std.f32.floor(z)
+            let i = y0.to_u64() * W + x0.to_u64()
+            let fx = wx - x0
+            let fz = z - y0
+            let a = std.f32.lerp(h[i], h[i + 1], fx)
+            let b = std.f32.lerp(h[i + W], h[i + W + 1], fx)
+            let height = std.f32.lerp(a, b, fz)
+            let sy = std.f32.clamp(horizon + (eye - height) * scale / z, 0.0, hf).to_i32()
+            if sy < floor {
+                let la = std.f32.lerp(lit[i], lit[i + 1], fx)
+                let lb = std.f32.lerp(lit[i + W], lit[i + W + 1], fx)
+                let l = std.f32.lerp(la, lb, fz)
+                let streak = noise(at * 0.05f32 + drift, height * 1.5f32 + z * 0.22f32) - 0.5f32
+                let fine = noise(at * 0.16f32 - drift, height * 3.6f32 + z * 0.5f32) - 0.5f32
+                let haze = std.f32.smoothstep(120.0, 420.0, z) * 0.5f32
+                let far = if night { rgb(36.0, 50.0, 60.0) } else { rgb(196.0, 104.0, 66.0) }
+                let c = mix3(sand(std.f32.clamp(l * (0.92f32 + streak * 0.55f32 + fine * 0.3f32), 0.0, 1.0), night), far, haze)
+                for y in sy..floor {
+                    let p = y.to_u64() * width + sx
+                    put(mut px, p * 4, c, (hash(sx.to_i32() + fr * 7, y + fr * 13) - 0.5f32) * grain)
+                    hit[p] = i.to_u32()
+                }
+                floor = sy
+            }
+            z = z + 0.35f32 + z * 0.003f32
+        }
+        for y in 0i32..floor {
+            let p = y.to_u64() * width + sx
+let base = sky(y.to_f32() / (horizon * 1.08f32), u, night)
+            let c = if night { mix3(base, rgb(226.0, 228.0, 214.0), std.f32.clamp(lamp(sx.to_f32(), y.to_f32(), wf, hf, fr), 0.0, 1.0)) } else { base }
+            put(mut px, p * 4, c, (hash(sx.to_i32() + fr * 7, y + fr * 13) - 0.5f32) * grain)
+            hit[p] = std.u32.MAX
+        }
+    }
+}

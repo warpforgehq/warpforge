@@ -1,0 +1,55 @@
+---
+/**
+ * The desktop app, running in a frame: `/embed/app-demo/` mounts components
+ * straight out of `desktop/src` against a seeded daemon and plays a scene.
+ */
+import { SCENE_META } from "./demo/scenes/meta";
+---
+
+<section class="s" id="demo">
+  <h2>
+    This is the real app.{" "}
+    <span class="wide">Pick an example and watch it play, or click around yourself.</span>
+    <span class="narrow">Pick an example and watch it play.</span>
+  </h2>
+</section>
+<div class="demo" data-demo>
+  <div class="tabs" role="tablist" aria-label="Demo scene">
+    {
+      SCENE_META.map((scene, index) => (
+        <button
+          type="button"
+          role="tab"
+          id={`tab-${scene.id}`}
+          aria-controls="demo-app"
+          aria-selected={index === 0 ? "true" : "false"}
+          tabindex={index === 0 ? 0 : -1}
+          data-scene={scene.id}
+        >
+          {scene.label}
+        </button>
+      ))
+    }
+  </div>
+  <div class="bar">
+    <div class="rail">
+      <div class="track">
+        {SCENE_META.map((scene, index) => <p inert={index > 0}>{scene.caption}</p>)}
+      </div>
+    </div>
+    <div class="controls">
+      <button type="button" data-toggle>Pause</button>
+      <button type="button" data-replay>Replay</button>
+    </div>
+  </div>
+  <div class="app" id="demo-app" role="tabpanel" aria-labelledby={`tab-${SCENE_META[0].id}`}>
+    <div class="sheet"><iframe inert title="Warpforge, playing the example"></iframe></div>
+    <button type="button" class="use"><span>Click to use the app</span></button>
+  </div>
+</div>
+
+<script>
+  import { mountDemo } from "./demo-frame";
+
+  for (const root of document.querySelectorAll<HTMLElement>("[data-demo]")) mountDemo(root);
+</script>

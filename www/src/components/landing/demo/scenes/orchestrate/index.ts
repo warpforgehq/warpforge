@@ -2,12 +2,14 @@ import type { Scene } from "../types";
 import { projectFiles } from "./files";
 import { diffFor, fileDocFor, LEAD_TASK_ID, snapshot } from "./fixtures";
 import { script } from "./script";
+import { WORKFLOW_ID } from "./workflow";
 
 /** Pre-opened in the editor so the Files surface is never an empty pane. */
 const OPEN_FILE = "api/src/middleware/rate-limit.ts";
 
-/** One orchestrator task that delegates to two sub-agents and lands one diff. */
+/** One orchestrator task that delegates to two sub-agents and a workflow, and lands one diff. */
 export const orchestrate: Scene = {
+  expand: [LEAD_TASK_ID, WORKFLOW_ID],
   id: "orchestrate",
   openTaskId: LEAD_TASK_ID,
   /**

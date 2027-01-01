@@ -1,6 +1,7 @@
 import { daemon } from "@app/daemon";
 
-import { diff, fileDocFor } from "../factory/fixtures";
+import { docFromDiff } from "../docs";
+import { diff } from "../factory/fixtures";
 import type { Scene } from "../types";
 import { CHANNEL_KEY, channel, detailOf, SMITHS, snapshot, WORK_TASK_ID } from "./fixtures";
 import { smithsScript } from "./script";
@@ -14,7 +15,7 @@ function diffFor() {
       update.kind === "file_edit" ? [update.path] : [],
     ),
   );
-  return { ...diff, files: diff.files.filter((file) => edited.has(file.path)), taskId: WORK_TASK_ID };
+  return { ...diff, branch: "ada/invoice-csv", files: diff.files.filter((file) => edited.has(file.path)), taskId: WORK_TASK_ID };
 }
 
 /** A request in a channel, agreed between Smiths, then worked on as one of them. */
@@ -41,6 +42,6 @@ export const smiths: Scene = {
   script: () => smithsScript(now),
   seed: () => {
     now = Math.floor(Date.now() / 1000);
-    return { channels: [channel], diffFor, fileDocFor, sessionUpdates: {}, smiths: SMITHS, snapshot };
+    return { channels: [channel], diffFor, fileDocFor: (path) => docFromDiff(diff, path), sessionUpdates: {}, smiths: SMITHS, snapshot };
   },
 };

@@ -13,6 +13,8 @@
  */
 import type { FileDoc, ProjectFile } from "@app/protocol";
 
+import { BASES } from "../bases";
+
 /** Every file in the demo project, excluding the four the run changed. */
 const UNCHANGED = [
   ".warpforge/workflows/review-loop.yaml",
@@ -24,6 +26,7 @@ const UNCHANGED = [
   "api/src/routes/tenants.ts",
   "api/src/routes/usage.ts",
   "api/src/server.ts",
+  "api/src/settings.ts",
   "api/src/tenancy.ts",
   "api/test/tenancy.test.ts",
   "docs/api/auth.md",
@@ -52,7 +55,7 @@ export class TokenBucket {
   private lastRefill = Date.now();
 
   constructor(
-    private readonly limit: number,
+    readonly limit: number,
     private readonly windowMs: number,
   ) {
     this.tokens = limit;
@@ -82,6 +85,8 @@ export class TokenBucket {
 
 const TENANCY = `import type { Request } from "express";
 
+import { settings } from "./settings";
+
 /**
  * The tenant a request belongs to. Falls back to the API key's owner when no
  * explicit header is present, and to "anonymous" for unauthenticated routes.
@@ -91,6 +96,11 @@ export function tenantOf(req: Request): string {
   if (header) return header.trim().toLowerCase();
   const key = req.get("authorization")?.replace(/^Bearer /, "");
   return key ? ownerOfKey(key) : "anonymous";
+}
+
+/** Requests per minute the tenant saved in settings, 120 until it does. */
+export function limitOf(tenant: string): number {
+  return settings.get(tenant)?.requestsPerMinute ?? 120;
 }
 
 function ownerOfKey(key: string): string {
@@ -131,7 +141,7 @@ const CONTENTS: Record<string, string> = {
 
 /** Text for a file the tree opens, or a short stand-in for the rest. */
 export function contentsFor(path: string): string | null {
-  return CONTENTS[path] ?? null;
+  return CONTENTS[path] ?? BASES[path] ?? null;
 }
 
 /** A `file.contents` reply for a file this run did not change. */

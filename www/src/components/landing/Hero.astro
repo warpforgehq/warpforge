@@ -1,0 +1,22 @@
+---
+import day from "./dune/day.webp";
+import Download from "./Download.astro";
+---
+
+<div class="stage" data-stage>
+  <div class="dune" data-dune="day" style={`background-image:url(${day.src})`}>
+    <canvas aria-hidden="true"></canvas>
+    <div class="dune-grid"></div>
+    <div class="dune-veil"></div>
+    <div class="copy">
+      <h1 class="px">From issue to draft PR</h1>
+      <p>
+        Run several coding agents from one desktop app. They write code, test it in a browser and
+        review each other’s changes. You decide what to merge.
+      </p>
+      <div class="actions">
+        <Download><a class="btn quiet" href="#demo">Try the demo</a></Download>
+      </div>
+    </div>
+  </div>
+</div>

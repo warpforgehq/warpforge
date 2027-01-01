@@ -8,9 +8,8 @@
  * call, the site still builds, and the front page ships an empty pane.
  *
  * A build alone cannot catch that. So this loads the built page like a visitor
- * and insists the run actually happened: the conversation arrives, the agent
- * delegates, the diff fills to every file the fixture changes, and the console
- * stays clean throughout.
+ * and insists every scene actually played: its conversation arrives, its diffs
+ * and checks fill in, and the console stays clean throughout.
  */
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -20,8 +19,8 @@ import { chromium } from "playwright";
 
 const DIST = resolve(import.meta.dirname, "../dist");
 const PAGE = "/embed/app-demo/";
-/** Long enough for the fixture's run to finish; it is ~17s of scripted beats. */
-const RUN_MS = 22_000;
+/** Long enough for any scene's run to finish. */
+const RUN_MS = 60_000;
 
 const TYPES = {
   ".css": "text/css",
@@ -29,6 +28,8 @@ const TYPES = {
   ".js": "text/javascript",
   ".json": "application/json",
   ".svg": "image/svg+xml",
+  ".wasm": "application/wasm",
+  ".webp": "image/webp",
   ".woff2": "font/woff2",
 };
 
@@ -70,25 +71,13 @@ await must("the task detail renders", () =>
   page.getByText("Conversation").first().waitFor({ timeout: 15_000 }),
 );
 
-// The run reaches the end: the lead delegates, and the diff fills up. The
-// file count is the load-bearing one — it only moves if `diff.get` is still
-// being served and the app is still invalidating it on every file edit.
-await must("the lead delegates to a sub-agent", () =>
-  page.getByText(/Delegating/).first().waitFor({ timeout: RUN_MS }),
+// Factory is the scene the page opens on.
+await must("factory's browser check fails first", () =>
+  page.getByText("Verification failed").first().waitFor({ timeout: RUN_MS }),
 );
-await must("the diff fills to 4 files", () =>
-  page.getByText("4 files").first().waitFor({ timeout: RUN_MS }),
+await must("factory's second browser check passes", () =>
+  page.getByText("Verification passed").first().waitFor({ timeout: RUN_MS }),
 );
-// The rail is counting against the same four files. Not `4/4`: the app only
-// auto-stages while nothing is staged yet, so files that appear later in a run
-// stay unchecked — real behaviour, and the demo inherits it.
-await must("the changes rail counts them", () =>
-  page.getByText(/\/4 files/).first().waitFor({ timeout: RUN_MS }),
-);
-
-// The other scenes, picked the way the landing page picks them: the frame's
-// fragment. Each has to reach the state only its events and RPCs produce.
-await page.evaluate(() => (window.location.hash = "factory"));
 await must("factory reaches review round 1", () =>
   page.getByText("Reviewing · round 1/3").first().waitFor({ timeout: RUN_MS }),
 );
@@ -96,9 +85,34 @@ await must("factory opens the draft PR", () =>
   page.getByText("PR #41").first().waitFor({ timeout: RUN_MS }),
 );
 
+// The other scenes, picked the way the landing page picks them: the frame's
+// fragment. Each has to reach the state only its events and RPCs produce.
+await page.evaluate(() => (window.location.hash = "orchestrate"));
+// The run reaches the end: the lead delegates, and the diff fills up. The
+// file count is the load-bearing one — it only moves if `diff.get` is still
+// being served and the app is still invalidating it on every file edit.
+await must("the lead delegates to a sub-agent", () =>
+  page.getByText(/Delegating/).first().waitFor({ timeout: RUN_MS }),
+);
+await must("the lead's workflow runs as a sub-task", () =>
+  page.getByText("reviewer (codex): changes requested").first().waitFor({ timeout: RUN_MS }),
+);
+await must("the diff fills to 5 files", () =>
+  page.getByText("5 files").first().waitFor({ timeout: RUN_MS }),
+);
+// The rail is counting against the same five files. Not `5/5`: the app only
+// auto-stages while nothing is staged yet, so files that appear later in a run
+// stay unchecked — real behaviour, and the demo inherits it.
+await must("the changes rail counts them", () =>
+  page.getByText(/\/5 files/).first().waitFor({ timeout: RUN_MS }),
+);
+
 await page.evaluate(() => (window.location.hash = "pulls"));
 await must("the PR feedback reaches the task", () =>
   page.getByText("PR #12: 1 check failed · 1 new comment").first().waitFor({ timeout: RUN_MS }),
+);
+await must("the agent's fix turns the PR green", () =>
+  page.getByText(/checks are green/).first().waitFor({ timeout: RUN_MS }),
 );
 await must("the PR review groups its files", () =>
   page.getByText("Migrations", { exact: true }).first().waitFor({ timeout: RUN_MS }),
@@ -117,6 +131,14 @@ await must("a Smith takes the work", () =>
 await must("the work session runs as that Smith", () =>
   page.getByText(/CSV export is in/).first().waitFor({ timeout: RUN_MS }),
 );
+
+// The landing page itself: the frame loads, and its buttons reach the player.
+await page.goto(`${origin}/`, { waitUntil: "load" });
+await must("the page's Pause button follows the player", async () => {
+  await page.locator("#demo").scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Pause" }).click({ timeout: RUN_MS });
+  await page.getByRole("button", { name: "Play", exact: true }).waitFor({ timeout: 5_000 });
+});
 
 await browser.close();
 server.close();
