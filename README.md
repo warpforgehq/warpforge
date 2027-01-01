@@ -57,4 +57,6 @@ Prerequisites and checks: **[Build from source](https://warpforge.app/getting-st
 
 Warpforge is young and built in the open. Bug reports, design feedback and focused pull requests are welcome, especially from real work with several agents.
 
+## License
+
 [MIT](LICENSE)
