@@ -2,11 +2,10 @@
  * The workflow the lead starts as a sub-task: the settings page goes through
  * a review loop of its own while the other two sub-agents work.
  */
-import type { OrchNodeInfo, TaskInfo, WorkflowRunInfo } from "@app/protocol";
-
 import { card, say, tool } from "../beats";
 import type { Beat } from "../types";
-import { T0, task } from "../world";
+import { node, settle, stageTask, workflowAt } from "../workflow";
+import { task } from "../world";
 
 export const LEAD_TASK_ID = "tsk_rate_limit";
 export const WORKFLOW_ID = "tsk_rate_limit_page";
@@ -14,76 +13,38 @@ export const PAGE_PATH = "web/src/settings/RateLimits.tsx";
 const BUILD_ID = "tsk_rate_limit_page_implement";
 const REVIEW_ID = "tsk_rate_limit_page_review";
 const FIX_ID = "tsk_rate_limit_page_fix";
-const TITLE = "Rate-limit settings page";
 
-const stageTask = (id: string, stage: string, agent: string): TaskInfo =>
-  task({
-    agent,
-    id,
-    parentTaskId: WORKFLOW_ID,
-    prompt: `${stage} stage of ${TITLE}`,
-    status: "running",
-    tags: ["workflow-stage"],
-    title: `${stage} · ${TITLE}`,
-  });
+const parent = task({
+  id: WORKFLOW_ID,
+  parentTaskId: LEAD_TASK_ID,
+  prompt: "Add a settings page where a tenant admin sees and changes the limit.",
+  tags: ["workflow:review-loop"],
+  title: "Rate-limit settings page",
+});
 
-const build = stageTask(BUILD_ID, "implement", "claude");
-const review = stageTask(REVIEW_ID, "review", "codex");
-const fix = stageTask(FIX_ID, "fix", "claude");
+const build = stageTask(parent, BUILD_ID, "implement", "claude");
+const review = stageTask(parent, REVIEW_ID, "review", "codex");
+const fix = stageTask(parent, FIX_ID, "fix", "claude");
 
-const node = (id: string, kind: OrchNodeInfo["kind"], agent: string, taskId: string): OrchNodeInfo =>
-  ({ agent, id, kind, status: "running", taskId });
-
-const NODES: OrchNodeInfo[] = [
-  node("implement", "implement", "claude", BUILD_ID),
-  node("reviewer (codex), round 1/3", "review", "codex", REVIEW_ID),
-  node("fix (round 1)", "fix", "claude", FIX_ID),
-  node("reviewer (codex), round 2/3", "review", "codex", REVIEW_ID),
-];
-
-function workflowAt(run: Partial<WorkflowRunInfo>, done: number, over: Partial<TaskInfo> = {}): TaskInfo {
-  const shown = NODES.slice(0, run.stage === "done" ? done : done + 1);
-  return {
-    ...task({
-      id: WORKFLOW_ID,
-      parentTaskId: LEAD_TASK_ID,
-      prompt: "Add a settings page where a tenant admin sees and changes the limit.",
-      status: "running",
-      tags: ["workflow:review-loop"],
-      title: TITLE,
-    }),
-    orchestrationGraph: {
-      goal: "Review loop",
-      id: WORKFLOW_ID,
-      nodes: shown.map((entry, index) =>
-        index < done ? { ...entry, status: "complete" } : entry,
-      ),
-    },
-    updatedAt: T0 + 1000 * (1 + done),
-    workflowRun: {
-      maxRounds: 3,
-      round: 0,
-      stage: "implement",
-      workflowId: "review-loop",
-      workflowName: "Review loop",
-      ...run,
-    },
-    ...over,
-  };
-}
+const parentAt = workflowAt({
+  id: "review-loop",
+  name: "Review loop",
+  nodes: [
+    node("implement", "implement", build),
+    node("reviewer (codex), round 1/3", "review", review),
+    node("fix (round 1)", "fix", fix),
+    node("reviewer (codex), round 2/3", "review", review),
+  ],
+  parent,
+});
 
 const BUILDER = { agent: "claude", label: "implement", taskId: BUILD_ID };
 const REVIEWER = { agent: "codex", label: "reviewer (codex)", taskId: REVIEW_ID };
 const FIXER = { agent: "claude", label: "fix (round 1)", taskId: FIX_ID };
 
-const settle = (stage: TaskInfo, after: number): Beat[] => [
-  { after, event: say(stage.id, { kind: "turn_ended", stop_reason: "end_turn" }) },
-  { after: 0, event: { data: { ...stage, status: "done" }, event: "task.updated" } },
-];
-
 /** The lead's call: the workflow and its first stage appear in the tree. */
 export const startWorkflow: Beat[] = [
-  { after: 400, event: { data: workflowAt({}, 0), event: "task.created" } },
+  { after: 400, event: { data: parentAt({}, 0), event: "task.created" } },
   {
     after: 0,
     event: card(WORKFLOW_ID, "workflow_started", "Workflow started: Review loop", "info", {
@@ -123,7 +84,7 @@ export const finishWorkflow: Beat[] = [
       stage: "implement",
     }),
   },
-  { after: 500, event: { data: workflowAt({ round: 1, stage: "review" }, 1), event: "task.updated" } },
+  { after: 500, event: { data: parentAt({ round: 1, stage: "review" }, 1), event: "task.updated" } },
   { after: 0, event: { data: review, event: "task.created" } },
   {
     after: 100,
@@ -144,7 +105,7 @@ export const finishWorkflow: Beat[] = [
   {
     after: 900,
     event: {
-      data: workflowAt({ round: 1, stage: "fix", verdict: "request_changes" }, 2),
+      data: parentAt({ round: 1, stage: "fix", verdict: "request_changes" }, 2),
       event: "task.updated",
     },
   },
@@ -174,7 +135,7 @@ export const finishWorkflow: Beat[] = [
       stage: "fix",
     }),
   },
-  { after: 400, event: { data: workflowAt({ round: 2, stage: "review" }, 3), event: "task.updated" } },
+  { after: 400, event: { data: parentAt({ round: 2, stage: "review" }, 3), event: "task.updated" } },
   { after: 0, event: { data: review, event: "task.updated" } },
   ...settle(review, 1100),
   {
@@ -187,7 +148,7 @@ export const finishWorkflow: Beat[] = [
   {
     after: 300,
     event: {
-      data: workflowAt({ round: 2, stage: "done", verdict: "approve" }, 4, {
+      data: parentAt({ round: 2, stage: "done", verdict: "approve" }, 4, {
         filesChanged: 1,
         status: "done",
       }),

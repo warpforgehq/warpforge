@@ -7,18 +7,17 @@ import { daemon } from "@app/daemon";
 import type {
   CheckoutLease,
   FileDoc,
-  OrchNodeInfo,
   RunnerEntry,
   RunnerStatus,
   Snapshot,
   TaskDiff,
-  TaskInfo,
   TaskPullRequest,
-  WorkflowRunInfo,
 } from "@app/protocol";
 
-import { added, docFromDiff } from "../docs";
+import { docFromDiff } from "../docs";
+import { added, type PatchFile, taskDiff } from "../patch";
 import { RECHECK_ID, VERIFY_ID } from "./verify";
+import { node, stageTask, workflowAt } from "../workflow";
 import { agents, PROJECT, project, services, T0, task } from "../world";
 
 export const FACTORY_TASK_ID = "tsk_invoice_csv";
@@ -40,73 +39,25 @@ export const queuedTask = task({
   worktree: null,
 });
 
-const stageTask = (id: string, stage: string, agent: string): TaskInfo =>
-  task({
-    agent,
-    id,
-    parentTaskId: FACTORY_TASK_ID,
-    prompt: `${stage} stage of ${TITLE}`,
-    status: "running",
-    tags: ["workflow-stage"],
-    title: `${stage} · ${TITLE}`,
-    worktree: null,
-  });
+export const implementTask = stageTask(queuedTask, IMPLEMENT_ID, "implement", "claude");
+export const verifyTask = stageTask(queuedTask, VERIFY_ID, "verify", "claude");
+export const recheckTask = stageTask(queuedTask, RECHECK_ID, "verify", "claude");
+export const reviewTask = stageTask(queuedTask, REVIEW_ID, "review", "codex");
+export const fixTask = stageTask(queuedTask, FIX_ID, "fix", "claude");
 
-export const implementTask = stageTask(IMPLEMENT_ID, "implement", "claude");
-export const verifyTask = stageTask(VERIFY_ID, "verify", "claude");
-export const recheckTask = stageTask(RECHECK_ID, "verify", "claude");
-export const reviewTask = stageTask(REVIEW_ID, "review", "codex");
-export const fixTask = stageTask(FIX_ID, "fix", "claude");
-
-const RUN: WorkflowRunInfo = {
-  maxRounds: 3,
-  round: 0,
-  stage: "implement",
-  workflowId: "verify-review-loop",
-  workflowName: "Implement + verify + review loop",
-};
-
-const node = (id: string, kind: OrchNodeInfo["kind"], agent: string, taskId: string) =>
-  ({ agent, id, kind, status: "running", taskId }) as OrchNodeInfo;
-
-const NODES: OrchNodeInfo[] = [
-  node("implement", "implement", "claude", IMPLEMENT_ID),
-  node("verify 1/2", "verify", "claude", VERIFY_ID),
-  node("fix (verify 1/2)", "fix", "claude", FIX_ID),
-  node("verify 2/2", "verify", "claude", RECHECK_ID),
-  node("reviewer (codex), round 1/3", "review", "codex", REVIEW_ID),
-];
-
-/**
- * The parent as the daemon reports it after `done` graph nodes have
- * completed and the next one is running.
- * @param run The workflow run's state at this point.
- * @param done How many graph nodes have completed.
- * @param over Any other fields of the parent that changed.
- * @returns The full task, as `task.updated` carries it.
- */
-export function parentAt(
-  run: Partial<WorkflowRunInfo>,
-  done: number,
-  over: Partial<TaskInfo> = {},
-): TaskInfo {
-  const finished = run.stage === "done";
-  return {
-    ...queuedTask,
-    orchestrationGraph: {
-      goal: RUN.workflowName,
-      id: FACTORY_TASK_ID,
-      nodes: NODES.slice(0, finished ? done : done + 1).map((entry, index) =>
-        index < done ? { ...entry, status: "complete" } : entry,
-      ),
-    },
-    status: "running",
-    // Each stage change touches the task, which is what refetches its diff.
-    updatedAt: T0 + 1000 * (1 + done * 10 + (run.round ?? 0)),
-    workflowRun: { ...RUN, ...run },
-    ...over,
-  };
-}
+/** The parent at each point of the run. */
+export const parentAt = workflowAt({
+  id: "verify-review-loop",
+  name: "Implement + verify + review loop",
+  nodes: [
+    node("implement", "implement", implementTask),
+    node("verify 1/2", "verify", verifyTask),
+    node("fix (verify 1/2)", "fix", fixTask),
+    node("verify 2/2", "verify", recheckTask),
+    node("reviewer (codex), round 1/3", "review", reviewTask),
+  ],
+  parent: queuedTask,
+});
 
 /** Factory's hold on the project folder while the task runs in it. */
 const LEASE: CheckoutLease = {
@@ -213,71 +164,44 @@ const TEST_TS = `test("quotes a customer name with a comma", () => {
 });
 `;
 
-export const diff: TaskDiff = {
-  branch: BRANCH,
-  files: [
-    added("api/src/export/csv.ts", CSV_TS),
-    {
-      hunks: [
-        {
-          lines: [
-            ' import { Router } from "express";',
-            ' import { listInvoices } from "../billing/invoices";',
-            '+import { invoicesToCsv } from "../export/csv";',
-            ' import { range, tenantOf } from "../tenancy";',
-            " ",
-            " export const invoices = Router();",
-            " ",
-            ' invoices.get("/", async (req, res) => {',
-            "+  if (req.query.format === \"csv\") {",
-            '+    res.type("text/csv").attachment("invoices.csv");',
-            "+    return res.send(invoicesToCsv(await listInvoices(tenantOf(req), range(req))));",
-            "+  }",
-            "   res.json(await listInvoices(tenantOf(req), range(req)));",
-          ],
-          newLines: 13,
-          newStart: 1,
-          oldLines: 8,
-          oldStart: 1,
-          resolution: null,
-        },
-      ],
-      oldPath: null,
-      path: "api/src/routes/invoices.ts",
-      status: "modified",
-    },
-    added("api/test/export-csv.test.ts", TEST_TS),
-    {
-      hunks: [
-        {
-          lines: [
-            "       <h1>Invoices</h1>",
-            "       <DateRange value={range} onChange={setRange} />",
-            "+      <a href={`/api/invoices?format=csv&from=${range.from}&to=${range.to}`} download>",
-            "+        Export CSV",
-            "+      </a>",
-            "       <InvoiceTable range={range} />",
-            "     </main>",
-          ],
-          newLines: 7,
-          newStart: 8,
-          oldLines: 4,
-          oldStart: 8,
-          resolution: null,
-        },
-      ],
-      oldPath: null,
-      path: "web/src/pages/Invoices.tsx",
-      status: "modified",
-    },
-  ],
-  ignored: [],
-  ignoredAvailable: true,
-  ignoredTruncated: false,
-  taskId: FACTORY_TASK_ID,
-  untrackedAvailable: true,
-  untrackedPaths: ["api/src/export/csv.ts", "api/test/export-csv.test.ts"],
-};
+const FILES: PatchFile[] = [
+  added("api/src/export/csv.ts", CSV_TS),
+  {
+    lines: [
+      ' import { Router } from "express";',
+      ' import { listInvoices } from "../billing/invoices";',
+      '+import { invoicesToCsv } from "../export/csv";',
+      ' import { range, tenantOf } from "../tenancy";',
+      " ",
+      " export const invoices = Router();",
+      " ",
+      ' invoices.get("/", async (req, res) => {',
+      "+  if (req.query.format === \"csv\") {",
+      '+    res.type("text/csv").attachment("invoices.csv");',
+      "+    return res.send(invoicesToCsv(await listInvoices(tenantOf(req), range(req))));",
+      "+  }",
+      "   res.json(await listInvoices(tenantOf(req), range(req)));",
+    ],
+    oldStart: 1,
+    path: "api/src/routes/invoices.ts",
+  },
+  added("api/test/export-csv.test.ts", TEST_TS),
+  {
+    lines: [
+      "       <h1>Invoices</h1>",
+      "       <DateRange value={range} onChange={setRange} />",
+      "+      <a href={`/api/invoices?format=csv&from=${range.from}&to=${range.to}`} download>",
+      "+        Export CSV",
+      "+      </a>",
+      "       <InvoiceTable range={range} />",
+      "     </main>",
+    ],
+    oldStart: 8,
+    path: "web/src/pages/Invoices.tsx",
+  },
+];
+
+export const diff = taskDiff(FILES, FACTORY_TASK_ID, BRANCH);
 
 /** Until the fix stage edits the route, its CSV branch skips the range check. */
 function currentDiff(): TaskDiff {

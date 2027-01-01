@@ -7,6 +7,7 @@ import type { DaemonEvent } from "@app/protocol";
 
 import { card, say, tool } from "../beats";
 import type { Beat } from "../types";
+import { settle } from "../workflow";
 import {
   FACTORY_TASK_ID,
   FIX_ID,
@@ -118,8 +119,7 @@ export const script: Beat[] = [
       text: "The invoices page has an Export CSV button, backed by `GET /invoices?format=csv`. Quoting is covered by a test; the suite passes.",
     }),
   },
-  { after: 200, event: say(IMPLEMENT_ID, { kind: "turn_ended", stop_reason: "end_turn" }) },
-  { after: 100, event: { data: { ...implementTask, status: "done" }, event: "task.updated" } },
+  ...settle(implementTask, 200, 100),
   {
     after: 100,
     event: card(FACTORY_TASK_ID, "agent_output", "Implement completed", "success", {
@@ -178,8 +178,7 @@ export const script: Beat[] = [
       text: "Both formats now go through the same validated range; a reversed one is a `400` for CSV too.",
     }),
   },
-  { after: 200, event: say(FIX_ID, { kind: "turn_ended", stop_reason: "end_turn" }) },
-  { after: 100, event: { data: { ...fixTask, status: "done" }, event: "task.updated" } },
+  ...settle(fixTask, 200, 100),
   {
     after: 100,
     event: card(FACTORY_TASK_ID, "agent_output", "Fix completed", "success", { agents: [FIXER], stage: "fix" }),
@@ -220,8 +219,7 @@ export const script: Beat[] = [
       text: "**Approved.** The range is validated before either format is produced.",
     }),
   },
-  { after: 200, event: say(REVIEW_ID, { kind: "turn_ended", stop_reason: "end_turn" }) },
-  { after: 100, event: { data: { ...reviewTask, status: "done" }, event: "task.updated" } },
+  ...settle(reviewTask, 200, 100),
   {
     after: 100,
     event: card(FACTORY_TASK_ID, "review_result", "reviewer (codex): approved", "success", {
